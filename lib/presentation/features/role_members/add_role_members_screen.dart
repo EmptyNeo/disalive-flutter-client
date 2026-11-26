@@ -1,6 +1,5 @@
 import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/domain/enums/entity_type.dart';
-import 'package:disalive/domain/models/member.dart';
 import 'package:disalive/domain/models/role_member.dart';
 import 'package:disalive/presentation/features/members/bloc/members_bloc.dart';
 import 'package:disalive/presentation/features/role_members/bloc/role_members_bloc.dart';
@@ -68,13 +67,7 @@ class _AddRoleMembersScreenState extends State<AddRoleMembersScreen> {
         if (state is MembersLoaded) {
           final updated = state.members
               .where((member) => _selected.contains(member.fkUser))
-              .map(
-                (member) => Member.fromMap({
-                  ...member.toMap(),
-                  'fkRole': widget.role.id,
-                  'role': widget.role.toMap(),
-                }),
-              )
+              .map((member) => member.withAssignedRole(widget.role))
               .toList();
           widget.membersBloc.add(
             MemberUpdatedEvent(
@@ -127,7 +120,7 @@ class _AddRoleMembersScreenState extends State<AddRoleMembersScreen> {
                     .where(
                       (member) =>
                           member.fkUser != null &&
-                          member.fkRole != widget.role.id,
+                          !member.hasRole(widget.role.id),
                     )
                     .where((member) {
                       final user = member.user;

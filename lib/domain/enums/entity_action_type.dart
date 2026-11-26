@@ -5,14 +5,15 @@ enum EntityActionType {
   joined("Joined"),
   lefted("Lefted"),
   cameout("Cameout"),
-  excluded("Excluded");
+  excluded("Excluded"),
+  pinned("Pinned");
 
   final String value;
   const EntityActionType(this.value);
 
   static EntityActionType fromString(String? value) {
     return EntityActionType.values.firstWhere(
-          (type) => type.value == value,
+      (type) => type.value == value,
       orElse: () => EntityActionType.called,
     );
   }

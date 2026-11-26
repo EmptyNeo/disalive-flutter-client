@@ -19,8 +19,10 @@ import 'package:disalive/domain/repositories/server_repository.dart';
 import 'package:disalive/domain/repositories/user_repository.dart';
 import 'package:disalive/presentation/features/chat/bloc/chat_bloc.dart';
 import 'package:disalive/presentation/features/chat/chat_screen.dart';
+import 'package:disalive/presentation/features/calls/bloc/call_bloc.dart';
 import 'package:disalive/presentation/features/complaints/complaint_screen.dart';
 import 'package:disalive/presentation/features/chat_server/bloc/chat_server_bloc.dart';
+import 'package:disalive/presentation/features/emojis/bloc/preferred_emojis_bloc.dart';
 import 'package:disalive/presentation/features/gifs/bloc/gif_bloc.dart';
 import 'package:disalive/presentation/features/home/home_screen.dart';
 import 'package:disalive/presentation/features/invites/bloc/invites_bloc.dart';
@@ -69,9 +71,11 @@ class UserProfileScreen extends StatelessWidget {
     final gifBloc = scope.read<GifBloc>();
     final stickersBloc = scope.read<StickersPackBloc>();
     final reactionsBloc = scope.read<PreferredReactionsBloc>();
+    final preferredEmojisBloc = scope.read<PreferredEmojisBloc>();
     final invitesBloc = scope.read<InvitesBloc>();
     final mediaStatsBloc = scope.read<MediaStatsBloc>();
     final serversBloc = scope.read<ServersBloc>();
+    final callBloc = scope.read<CallBloc>();
     return SwipeToDismissRoute.push(
       context,
       (context) => MultiBlocProvider(
@@ -84,9 +88,11 @@ class UserProfileScreen extends StatelessWidget {
           BlocProvider.value(value: gifBloc),
           BlocProvider.value(value: stickersBloc),
           BlocProvider.value(value: reactionsBloc),
+          BlocProvider.value(value: preferredEmojisBloc),
           BlocProvider.value(value: invitesBloc),
           BlocProvider.value(value: mediaStatsBloc),
           BlocProvider.value(value: serversBloc),
+          BlocProvider.value(value: callBloc),
         ],
         child: UserProfileScreen(username: username, initialUser: initialUser),
       ),

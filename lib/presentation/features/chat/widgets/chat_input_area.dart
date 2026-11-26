@@ -1,3 +1,5 @@
+import 'package:disalive/presentation/features/chat/widgets/message_formatting_menu.dart';
+import 'package:disalive/presentation/widgets/message_editing_controller.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -8,6 +10,9 @@ import 'package:disalive/domain/models/channel_server.dart';
 import 'package:disalive/domain/models/entity_key.dart';
 import 'package:disalive/domain/models/member.dart';
 import 'package:disalive/domain/models/message.dart';
+import 'package:disalive/domain/models/emojis/emoji_definition.dart';
+import 'package:disalive/domain/repositories/server_emoji_pack_repository.dart';
+import 'package:disalive/domain/services/emojis_handler.dart';
 import 'package:disalive/domain/models/ui/chat_attachment.dart';
 import 'package:disalive/domain/enums/entity_type.dart';
 import 'package:disalive/domain/repositories/channel_server_repository.dart';
@@ -21,6 +26,7 @@ import 'package:disalive/presentation/features/chat/widgets/voice/voice_record_o
 import 'package:disalive/presentation/widgets/buttons/glass_icon_button.dart';
 import 'package:disalive/presentation/widgets/emoji_text_editing_controller.dart';
 import 'package:disalive/presentation/widgets/build_avatar.dart';
+import 'package:disalive/presentation/widgets/emoji_widget.dart';
 import 'package:flutter/cupertino.dart';
 
 const double _kFloatingPanelMargin = 8;
@@ -90,6 +96,7 @@ class _ChatInputAreaState extends State<ChatInputArea> {
   OverlayEntry? _voiceOverlayEntry;
   ChannelMentionQuery? _mentionQuery;
   UserMentionQuery? _userMentionQuery;
+  ({int start, int end, String text})? _emojiQuery;
   bool _loadingChannels = false;
   List<Member> _mentionMembers = const [];
   EntityKey? _loadedMembersKey;
@@ -101,7 +108,37 @@ class _ChatInputAreaState extends State<ChatInputArea> {
   void initState() {
     super.initState();
     widget.textController.addListener(_updateMentionQuery);
+    _loadEmojiData();
     _syncSlowMode();
+  }
+
+  Future<void> _loadEmojiData() async {
+    await EmojisHandler.instance.initialize();
+    try {
+      await EmojisHandler.instance.loadServerEmojiPacks(
+        sl<ServerEmojiPackRepository>(),
+      );
+    } catch (_) {
+      // Built-in emojis remain available if server packs cannot be loaded.
+    }
+    if (mounted) setState(() {});
+  }
+
+  ({int start, int end, String text})? _emojiQueryAtCaret() {
+    final value = widget.textController.value;
+    final selection = value.selection;
+    if (!selection.isValid || !selection.isCollapsed) return null;
+    final caret = selection.extentOffset;
+    if (caret < 2 || caret > value.text.length) return null;
+    final beforeCaret = value.text.substring(0, caret);
+    final match = RegExp(r':([a-zA-Z0-9_]+)$').firstMatch(beforeCaret);
+    if (match == null) return null;
+    final start = match.start;
+    if (start > 0 &&
+        RegExp(r'[a-zA-Z0-9_/:]').hasMatch(value.text[start - 1])) {
+      return null;
+    }
+    return (start: start, end: caret, text: match.group(1)!);
   }
 
   @override
@@ -160,6 +197,7 @@ class _ChatInputAreaState extends State<ChatInputArea> {
   }
 
   void _updateMentionQuery() {
+    final emojiQuery = widget.canSendMessages ? _emojiQueryAtCaret() : null;
     final userQuery = widget.canSendMessages
         ? UserMention.queryAtCaret(widget.textController.value)
         : null;
@@ -171,12 +209,16 @@ class _ChatInputAreaState extends State<ChatInputArea> {
         query?.text == _mentionQuery?.text &&
         userQuery?.start == _userMentionQuery?.start &&
         userQuery?.end == _userMentionQuery?.end &&
-        userQuery?.text == _userMentionQuery?.text) {
+        userQuery?.text == _userMentionQuery?.text &&
+        emojiQuery?.start == _emojiQuery?.start &&
+        emojiQuery?.end == _emojiQuery?.end &&
+        emojiQuery?.text == _emojiQuery?.text) {
       return;
     }
     setState(() {
       _mentionQuery = query;
       _userMentionQuery = userQuery;
+      _emojiQuery = emojiQuery;
     });
     if (userQuery != null) _loadMentionMembers();
     final serverId = widget.serverId;
@@ -231,6 +273,21 @@ class _ChatInputAreaState extends State<ChatInputArea> {
       widget.textController.value,
       query,
       channel,
+    );
+    widget.inputFocusNode.requestFocus();
+  }
+
+  void _insertEmojiSuggestion(EmojiDefinition emoji) {
+    final query = _emojiQuery;
+    if (query == null) return;
+    final value = widget.textController.value;
+    final suffix = value.text.substring(query.end);
+    final token = emoji.token;
+    final inserted =
+        '$token${suffix.isEmpty || !RegExp(r'\s').hasMatch(suffix[0]) ? ' ' : ''}';
+    widget.textController.value = TextEditingValue(
+      text: value.text.replaceRange(query.start, query.end, inserted),
+      selection: TextSelection.collapsed(offset: query.start + inserted.length),
     );
     widget.inputFocusNode.requestFocus();
   }
@@ -409,6 +466,77 @@ class _ChatInputAreaState extends State<ChatInputArea> {
     );
   }
 
+  Widget _buildEmojiSuggestions(String query) {
+    final emojis = EmojisHandler.instance
+        .search(query)
+        .where(
+          (emoji) =>
+              emoji.name?.toLowerCase().contains(query.toLowerCase()) == true,
+        )
+        .take(6)
+        .toList();
+    if (emojis.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      constraints: const BoxConstraints(maxHeight: 260),
+      decoration: BoxDecoration(
+        color: AppColors.lightGrey,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.white.withValues(alpha: 0.08)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 9, 14, 4),
+            child: Text(
+              'Эмодзи по запросу :$query',
+              style: AppText.lowTextStyle.copyWith(color: AppColors.greyple),
+            ),
+          ),
+          Flexible(
+            child: ListView.builder(
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(bottom: 5),
+              itemCount: emojis.length,
+              itemBuilder: (context, index) {
+                final emoji = emojis[index];
+                final sheet = EmojisHandler.instance.getSheetDataByCategory(
+                  emoji.categoryName ?? '',
+                );
+                if (sheet == null) return const SizedBox.shrink();
+                return CupertinoButton(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 5,
+                  ),
+                  onPressed: () => _insertEmojiSuggestion(emoji),
+                  child: Row(
+                    children: [
+                      EmojiWidget(emoji: emoji, sheetData: sheet, size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          emoji.token,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.mediumTextStyle.copyWith(
+                            color: AppColors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _removeVoiceOverlay() {
     if (_voiceOverlayEntry != null) {
       _voiceOverlayEntry!.remove();
@@ -458,6 +586,7 @@ class _ChatInputAreaState extends State<ChatInputArea> {
             _buildChannelSuggestions(widget.serverId!, _mentionQuery!),
           if (_userMentionQuery != null)
             _buildUserSuggestions(_userMentionQuery!),
+          if (_emojiQuery != null) _buildEmojiSuggestions(_emojiQuery!.text),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -513,6 +642,12 @@ class _ChatInputAreaState extends State<ChatInputArea> {
                           )
                         : CupertinoTextField(
                             controller: widget.textController,
+                            contextMenuBuilder: (context, state) =>
+                                MessageFormattingMenu.toolbar(
+                                  context,
+                                  state,
+                                  widget.textController,
+                                ),
                             inputFormatters: const [
                               EmojiAtomicDeletionFormatter(),
                             ],
@@ -563,7 +698,10 @@ class _ChatInputAreaState extends State<ChatInputArea> {
                   behavior: HitTestBehavior.opaque,
                   onTap: () {
                     final message = Message(
-                      text: widget.textController.value.text,
+                      text: widget.textController is MessageEditingController
+                          ? (widget.textController as MessageEditingController)
+                                .formattedText
+                          : widget.textController.text,
                     );
                     if (widget.hasEdit) {
                       widget.onApplyEdit(message);
@@ -606,7 +744,13 @@ class _ChatInputAreaState extends State<ChatInputArea> {
                         filled: hasText || widget.hasEdit,
                         onTap: () {
                           final message = Message(
-                            text: widget.textController.value.text,
+                            text:
+                                widget.textController
+                                    is MessageEditingController
+                                ? (widget.textController
+                                          as MessageEditingController)
+                                      .formattedText
+                                : widget.textController.text,
                           );
                           if (widget.hasEdit) {
                             widget.onApplyEdit(message);

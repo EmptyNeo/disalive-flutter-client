@@ -24,6 +24,7 @@ import 'package:disalive/domain/models/sticker_content.dart';
 import 'package:disalive/domain/models/ui/chat_attachment.dart';
 import 'package:disalive/domain/models/ui/meta_file_message.dart';
 import 'package:disalive/domain/repositories/chat_repository.dart';
+import 'package:disalive/domain/repositories/chat_server_repository.dart';
 import 'package:disalive/domain/repositories/channel_server_repository.dart';
 import 'package:disalive/domain/repositories/members_repository.dart';
 import 'package:disalive/domain/repositories/calls_repository.dart';
@@ -40,6 +41,7 @@ import 'package:disalive/presentation/features/calls/bloc/call_bloc.dart';
 import 'package:disalive/presentation/features/calls/call_screen.dart';
 import 'package:disalive/presentation/features/calls/widgets/call_activity_banner.dart';
 import 'package:disalive/presentation/features/chat/screens/search_messages_screen.dart';
+import 'package:disalive/presentation/features/chat/screens/pinned_messages_screen.dart';
 import 'package:disalive/presentation/features/chat/widgets/chat_header.dart';
 import 'package:disalive/presentation/features/chat/widgets/chat_input_area.dart';
 import 'package:disalive/presentation/features/chat/widgets/messages_list.dart';
@@ -62,6 +64,7 @@ import 'package:disalive/presentation/utils/id_generator.dart';
 import 'package:disalive/presentation/utils/data_parser.dart';
 import 'package:disalive/presentation/utils/ui/util_file.dart';
 import 'package:disalive/presentation/widgets/emoji_text_editing_controller.dart';
+import 'package:disalive/presentation/widgets/message_editing_controller.dart';
 import 'package:disalive/presentation/widgets/adult_content_notice.dart';
 import 'package:disalive/presentation/widgets/media_picker_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
@@ -310,7 +313,7 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   final GlobalKey<MessagesListState> _messagesListKey =
       GlobalKey<MessagesListState>();
-  late final EmojiTextEditingController _textController;
+  late final MessageEditingController _textController;
   final ValueNotifier<bool> _hasNeedSend = ValueNotifier(false);
   final FocusNode _inputFocusNode = FocusNode();
   List<ChatAttachment> _attachments = [];
@@ -320,6 +323,13 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   bool isReconnect = false;
   late final int? _draftUserId;
   Timer? _draftTimer;
+  Timer? _typingIdleTimer;
+  DateTime? _lastTypingSentAt;
+  String _lastTypingText = '';
+  bool _typingActive = false;
+  final Map<int, String> _typingUsers = {};
+  final Map<int, Timer> _typingExpiryTimers = {};
+  StreamSubscription? _typingSubscription;
   bool _restoringDraft = false;
   int? _initialPositionId;
   ChatPosition? _initialPosition;
@@ -355,7 +365,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
   bool get _hasAnswer => _answerMessage != null;
 
-  Future<void> _openCall() async {
+  Future<void> _openCall({bool withVideo = false}) async {
     if (!_canAccessChannel) return;
     final chat = _currentChat;
     final announceCall = !_callParticipantsBloc.state.hasParticipants(chat.id);
@@ -368,6 +378,22 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       entityType: serverId == null ? EntityType.chat : EntityType.server,
     );
     _callParticipantsBloc.add(const StopWatchingCallParticipants());
+    StreamSubscription<CallState>? cameraSubscription;
+    if (withVideo) {
+      final callBloc = context.read<CallBloc>();
+      if (callBloc.state.status == CallStatus.connected) {
+        if (!callBloc.state.cameraEnabled) {
+          callBloc.add(const ToggleCallCamera());
+        }
+      } else {
+        cameraSubscription = callBloc.stream.listen((state) {
+          if (state.status == CallStatus.connected) {
+            if (!state.cameraEnabled) callBloc.add(const ToggleCallCamera());
+            cameraSubscription?.cancel();
+          }
+        });
+      }
+    }
     try {
       await CallScreen.open(
         context,
@@ -378,6 +404,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         announceCall: announceCall,
       );
     } finally {
+      await cameraSubscription?.cancel();
       if (mounted) {
         _callParticipantsBloc.add(
           WatchCallParticipants(entityKey, chatId: chat.id),
@@ -473,6 +500,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
   void _hideRestrictedInput() {
     if (_canSendMessages) return;
+    _stopTyping();
     _inputFocusNode.unfocus();
     if (_isExtraPanelOpen) setState(() => _isExtraPanelOpen = false);
   }
@@ -663,7 +691,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         unawaited(_restoreServerMuteFromMemberCache(_channelServerId!));
       }
     }
-    _textController = EmojiTextEditingController();
+    _textController = MessageEditingController();
     _textController.addListener(_onTextChanged);
 
     _messageBloc = context.read<MessageBloc>();
@@ -689,6 +717,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     }
     if (_currentChat.type == ChatType.channel) _listenToChannelEvents();
     _listenToModerationEvents();
+    _listenToTypingEvents();
     _restoreDraft();
     final savedPosition = sl<LocalChatStateRepository>().getChatPosition(
       _draftUserId,
@@ -912,6 +941,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   void _handleFocusChange() {
+    if (!_inputFocusNode.hasFocus) _stopTyping();
     if (_isExtraPanelOpen && _inputFocusNode.hasFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _isExtraPanelOpen && _inputFocusNode.hasFocus) {
@@ -924,7 +954,81 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   void _onTextChanged() {
     _onChangedNeedSend();
     _scheduleDraftSave();
+    _updateTypingFromText();
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureInput());
+  }
+
+  bool _sendTyping(bool isTyping) {
+    final socket = sl<ChatServerRepository>();
+    if (!socket.isConnected) return false;
+    socket.send({
+      'nameAction': 'UpdateTyping',
+      'chatId': _currentChat.id,
+      'isTyping': isTyping,
+    });
+    return true;
+  }
+
+  void _stopTyping() {
+    _typingIdleTimer?.cancel();
+    _typingIdleTimer = null;
+    if (!_typingActive) return;
+    _typingActive = false;
+    _lastTypingSentAt = null;
+    _sendTyping(false);
+  }
+
+  void _updateTypingFromText() {
+    final text = _textController.text;
+    if (text == _lastTypingText) return;
+    _lastTypingText = text;
+    if (_restoringDraft ||
+        !_canSendMessages ||
+        _currentChat.isSoloChat == true ||
+        text.trim().isEmpty) {
+      _stopTyping();
+      return;
+    }
+
+    final now = DateTime.now();
+    if (!_typingActive ||
+        _lastTypingSentAt == null ||
+        now.difference(_lastTypingSentAt!) >= const Duration(seconds: 3)) {
+      if (_sendTyping(true)) {
+        _typingActive = true;
+        _lastTypingSentAt = now;
+      }
+    }
+    _typingIdleTimer?.cancel();
+    _typingIdleTimer = Timer(const Duration(seconds: 3), _stopTyping);
+  }
+
+  void _listenToTypingEvents() {
+    _typingSubscription = sl<WsEventBus>().subscribeToTable(
+      table: 'Typing',
+      onData: (event) {
+        if (!mounted ||
+            DataParser.parseInt(event.data['chatId']) != _currentChat.id) {
+          return;
+        }
+        final userId = DataParser.parseInt(event.data['userId']);
+        if (userId == null || userId == _currentUserId) return;
+        _typingExpiryTimers.remove(userId)?.cancel();
+        if (event.data['isTyping'] != true) {
+          if (_typingUsers.remove(userId) != null) setState(() {});
+          return;
+        }
+        final name = (event.data['displayName'] as String?)?.trim();
+        final displayName = name == null || name.isEmpty ? 'Участник' : name;
+        if (_typingUsers[userId] != displayName) {
+          setState(() => _typingUsers[userId] = displayName);
+        }
+        _typingExpiryTimers[userId] = Timer(const Duration(seconds: 6), () {
+          _typingExpiryTimers.remove(userId);
+          if (mounted && _typingUsers.remove(userId) != null) setState(() {});
+        });
+      },
+    );
   }
 
   void _restoreDraft() {
@@ -960,7 +1064,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       _draftUserId,
       widget.chat.id,
       ChatDraft(
-        text: _textController.text,
+        text: _textController.formattedText,
         attachments: List.of(_attachments),
         deletedAttachments: List.of(_deletedAttachments),
         answerMessage: _answerMessage,
@@ -973,6 +1077,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
+      _stopTyping();
       _saveDraft();
     }
   }
@@ -1079,6 +1184,21 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _onPinnedTap() async {
+    final selectedMessage = await PinnedMessagesScreen.open(
+      context,
+      _currentChat,
+      onTapSticker,
+      _sendInviteRequest,
+    );
+    if (selectedMessage != null && mounted) {
+      _messagesListKey.currentState?.navigateToPublic(
+        selectedMessage.id,
+        highlight: true,
+      );
+    }
+  }
+
   void _openMessageFromMediaFilter(int messageId) {
     if (!mounted) return;
     final chatRoute = ModalRoute.of(context);
@@ -1121,6 +1241,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _stopTyping();
+    _typingSubscription?.cancel();
+    for (final timer in _typingExpiryTimers.values) {
+      timer.cancel();
+    }
     _callParticipantsBloc.close();
     _channelReadSubscription?.cancel();
     _channelMessageSubscription?.cancel();
@@ -1241,7 +1366,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(24),
-                  color: AppColors.mainBackground,
+                  color: AppColors.backgroundGradient == null
+                      ? AppColors.mainBackground
+                      : null,
+                  gradient: AppColors.backgroundGradient,
                   border: Border.all(
                     color: AppColors.white.withValues(alpha: 0.12),
                     width: 1,
@@ -1352,6 +1480,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                           ChatHeader(
                                             chat: _currentChat,
                                             isReconnect: isReconnect,
+                                            typingNames: _typingUsers.values
+                                                .toList(),
                                             hasActiveCall: callState
                                                 .hasParticipants(
                                                   _currentChat.id,
@@ -1368,6 +1498,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                                       _openMessageFromMediaFilter,
                                                 ),
                                             onSearchTap: _onSearchTap,
+                                            onPinnedTap: _onPinnedTap,
+                                            onVideoCallTap:
+                                                _canAccessChannel &&
+                                                    _currentChat.isSoloChat ==
+                                                        false &&
+                                                    !_currentChat.isService
+                                                ? () =>
+                                                      _openCall(withVideo: true)
+                                                : null,
                                           ),
                                           if (callState.hasParticipants(
                                             _currentChat.id,
@@ -1400,9 +1539,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                     height: _extraPanelHeight,
                                     onClose: _toggleExtraPanel,
                                     onTapEmoji: (emoji) {
-                                      String fullEmojiId =
-                                          '[${emoji.categoryName}:${emoji.id}]';
-                                      _insertEmoji(fullEmojiId);
+                                      _insertEmoji(emoji.token);
                                     },
                                     onTapSticker: onTapSticker,
                                     onTapGif: (gif) {
@@ -1613,6 +1750,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (!_canSendMessages || _slowModeRemainingSeconds > 0) return;
     final entity = DeterminingContextService.getEntityKey();
     if (entity == null) return;
+    _stopTyping();
     _recordSlowModeMessageSent();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _messagesListKey.currentState?.handleScrollToBottom(animated: false);
@@ -1860,6 +1998,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (_editingMessageId == null) return;
     final entity = DeterminingContextService.getEntityKey();
     if (entity == null) return;
+    _stopTyping();
 
     final metaCurrentFiles = <MetaFileMessage>[];
     final metaNewFiles = <MetaFileMessage>[];

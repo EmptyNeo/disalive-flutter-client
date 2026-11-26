@@ -4,6 +4,44 @@ part of 'message_bloc.dart';
 @immutable
 abstract class MessageEvent {}
 
+class StartMessageSelection extends MessageEvent {
+  StartMessageSelection(this.chatId, this.messageId);
+  final int chatId;
+  final int messageId;
+}
+
+class SetMessageSelected extends MessageEvent {
+  SetMessageSelected(this.chatId, this.messageId, this.selected);
+  final int chatId;
+  final int messageId;
+  final bool selected;
+}
+
+class SelectAllLoadedMessages extends MessageEvent {
+  SelectAllLoadedMessages(this.chatId);
+  final int chatId;
+}
+
+class StopMessageSelection extends MessageEvent {
+  StopMessageSelection(this.chatId);
+  final int chatId;
+}
+
+class DeleteSelectedMessages extends MessageEvent {
+  DeleteSelectedMessages({
+    required this.chatId,
+    required this.entityId,
+    required this.entityType,
+    required this.currentUserId,
+    required this.canManageMessages,
+  });
+  final int chatId;
+  final int entityId;
+  final EntityType entityType;
+  final int currentUserId;
+  final bool canManageMessages;
+}
+
 class RestoreChatMessages extends MessageEvent {
   RestoreChatMessages({
     required this.chatId,
@@ -23,6 +61,18 @@ class UpsertHistoryAction extends MessageEvent {
   final HistoryAction action;
 
   UpsertHistoryAction({required this.chatId, required this.action});
+}
+
+class MessagePinUpdated extends MessageEvent {
+  MessagePinUpdated({
+    required this.chatId,
+    required this.messageId,
+    required this.isPinned,
+  });
+
+  final int chatId;
+  final int messageId;
+  final bool isPinned;
 }
 
 class GetMessages extends MessageEvent {

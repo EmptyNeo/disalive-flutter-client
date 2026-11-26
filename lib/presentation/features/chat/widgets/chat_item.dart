@@ -7,7 +7,7 @@ import 'package:disalive/presentation/features/appeals/blocked_entity_notice.dar
 import 'package:disalive/domain/repositories/user_repository.dart';
 import 'package:disalive/presentation/features/chat/chat_screen.dart';
 import 'package:disalive/presentation/utils/ui/pluralize.dart';
-import 'package:disalive/presentation/utils/ui/emoji_text_parser.dart';
+import 'package:disalive/presentation/features/message/widgets/message_link_text.dart';
 import 'package:disalive/presentation/utils/ui/util_date.dart';
 import 'package:disalive/presentation/widgets/build_avatar.dart';
 import 'package:disalive/presentation/widgets/service_verified_badge.dart';
@@ -219,19 +219,10 @@ class _ChatItemState extends State<ChatItem> {
                                 overflow: TextOverflow.ellipsis,
                               )
                             : lastMessageText.isNotEmpty
-                            ? Text.rich(
-                                TextSpan(
-                                  children: EmojiTextParser.parse(
-                                    lastMessagePreview,
-                                    baseTextStyle: TextStyle(
-                                      color: AppColors.greyple,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w400,
-                                    ),
-                                    emojiSize: 14,
-                                    animateEmoji: false,
-                                  ),
-                                ),
+                            ? MessageLinkText(
+                                text: lastMessagePreview,
+                                preview: true,
+                                emojiSize: 14,
                                 style: TextStyle(
                                   color: AppColors.greyple,
                                   fontSize: 13,

@@ -1,3 +1,4 @@
+import 'package:disalive/domain/services/message_formatting.dart';
 import 'package:disalive/data/network/domain.dart';
 import 'package:disalive/domain/enums/chat_type.dart';
 import 'package:disalive/domain/models/user.dart';
@@ -19,6 +20,10 @@ class Chat extends Equatable {
   final String? lastActionTime;
   final String? lastMessageTime;
   final String? lastMessageText;
+  FormattedMessage get formattedLastMessage =>
+      MessageFormatting.parse(lastMessageText ?? '');
+  String get lastMessagePreview =>
+      MessageFormatting.plainText(lastMessageText ?? '', hideSpoilers: true);
   final int? lastMessageUserId;
   final bool? isBlocked;
   final bool? isCreator;

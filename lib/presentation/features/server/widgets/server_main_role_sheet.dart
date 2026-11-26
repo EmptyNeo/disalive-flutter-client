@@ -114,30 +114,35 @@ class ServerMainRoleSheet extends StatelessWidget {
                 size: 21,
               ),
               const SizedBox(width: 11),
-              if (role == null)
-                Expanded(
-                  child: Text(
-                    'Без основной роли',
-                    style: TextStyle(color: AppColors.white),
-                  ),
-                )
-              else ...[
-                if (role.name?.trim().isNotEmpty == true)
-                  Flexible(
-                    child: Text(
-                      role.name!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: AppColors.white, fontSize: 15),
-                    ),
-                  ),
-                if (role.emoji?.isNotEmpty == true) ...[
-                  if (role.name?.trim().isNotEmpty == true)
-                    const SizedBox(width: 7),
-                  RoleEmoji(role.emoji),
-                ],
-              ],
-              const Spacer(),
+              Expanded(
+                child: role == null
+                    ? Text(
+                        'Без основной роли',
+                        style: TextStyle(color: AppColors.white),
+                      )
+                    : Row(
+                        children: [
+                          if (role.name?.trim().isNotEmpty == true)
+                            Flexible(
+                              child: Text(
+                                role.name!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: AppColors.white,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                          if (role.emoji?.isNotEmpty == true) ...[
+                            if (role.name?.trim().isNotEmpty == true)
+                              const SizedBox(width: 7),
+                            RoleEmoji(role.emoji),
+                          ],
+                        ],
+                      ),
+              ),
+              const SizedBox(width: 10),
               Icon(
                 selected
                     ? CupertinoIcons.check_mark_circled_solid

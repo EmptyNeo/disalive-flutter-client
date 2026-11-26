@@ -65,6 +65,17 @@ void main() {
     expect(mentions.first.name, '└── [server_s:8] баг-репорты');
   });
 
+  test('keeps named emoji tokens inside channel links', () {
+    final mentions = ChannelMention.findAll(
+      '#└── :server_au/smile: баг-репорты:626 и #чат-:smile::74',
+    ).toList();
+    expect(mentions.map((mention) => mention.chatId), [626, 74]);
+    expect(mentions.map((mention) => mention.name), [
+      '└── :server_au/smile: баг-репорты',
+      'чат-:smile:',
+    ]);
+  });
+
   testWidgets('exact channel link with server emoji stays tappable', (
     tester,
   ) async {

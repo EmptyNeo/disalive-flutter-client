@@ -36,6 +36,7 @@ abstract class RoleMemberRepository {
     EntityType entityType,
   );
 
+  /// Adds a role to each member without replacing their existing roles.
   Future<Either<Failure, bool>> assign(
     int roleId,
     int entityId,
@@ -43,6 +44,7 @@ abstract class RoleMemberRepository {
     List<int> userIds,
   );
 
+  /// Removes only this role; the server recalculates the primary role.
   Future<Either<Failure, bool>> unassign(
     int roleId,
     int entityId,

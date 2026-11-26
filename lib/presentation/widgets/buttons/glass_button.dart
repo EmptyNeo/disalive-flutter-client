@@ -28,11 +28,11 @@ class GlassButton extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(borderRadius),
           color: accent
-              ? AppColors.blurple.withValues(alpha: 0.6)
+              ? AppColors.accent.withValues(alpha: 0.6)
               : AppColors.white.withValues(alpha: 0.08),
           border: Border.all(
             color: accent
-                ? AppColors.blurple.withValues(alpha: 0.35)
+                ? AppColors.accent.withValues(alpha: 0.35)
                 : AppColors.white.withValues(alpha: 0.12),
             width: 1,
           ),

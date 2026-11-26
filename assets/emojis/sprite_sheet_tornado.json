@@ -2,326 +2,727 @@
   "frames": {
     "0": {
       "x": 0,
-      "y": 0
+      "y": 0,
+      "name": "tornado_0",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "1": {
       "x": 66,
-      "y": 0
+      "y": 0,
+      "name": "tornado_1",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "2": {
       "x": 132,
-      "y": 0
+      "y": 0,
+      "name": "tornado_2",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "3": {
       "x": 198,
-      "y": 0
+      "y": 0,
+      "name": "tornado_3",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "4": {
       "x": 264,
-      "y": 0
+      "y": 0,
+      "name": "tornado_4",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "5": {
       "x": 330,
-      "y": 0
+      "y": 0,
+      "name": "tornado_5",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "6": {
       "x": 396,
-      "y": 0
+      "y": 0,
+      "name": "tornado_6",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "7": {
       "x": 462,
-      "y": 0
+      "y": 0,
+      "name": "tornado_7",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "8": {
       "x": 528,
-      "y": 0
+      "y": 0,
+      "name": "tornado_8",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "9": {
       "x": 0,
-      "y": 66
+      "y": 66,
+      "name": "tornado_9",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "10": {
       "x": 66,
-      "y": 66
+      "y": 66,
+      "name": "tornado_10",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "11": {
       "x": 132,
-      "y": 66
+      "y": 66,
+      "name": "tornado_11",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "12": {
       "x": 198,
-      "y": 66
+      "y": 66,
+      "name": "tornado_12",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "13": {
       "x": 264,
-      "y": 66
+      "y": 66,
+      "name": "tornado_13",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "14": {
       "x": 330,
-      "y": 66
+      "y": 66,
+      "name": "tornado_14",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "15": {
       "x": 396,
-      "y": 66
+      "y": 66,
+      "name": "tornado_15",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "16": {
       "x": 462,
-      "y": 66
+      "y": 66,
+      "name": "tornado_16",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "17": {
       "x": 528,
-      "y": 66
+      "y": 66,
+      "name": "tornado_17",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "18": {
       "x": 0,
-      "y": 132
+      "y": 132,
+      "name": "tornado_18",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "19": {
       "x": 66,
-      "y": 132
+      "y": 132,
+      "name": "tornado_19",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "20": {
       "x": 132,
-      "y": 132
+      "y": 132,
+      "name": "tornado_20",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "21": {
       "x": 198,
-      "y": 132
+      "y": 132,
+      "name": "tornado_21",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "22": {
       "x": 264,
-      "y": 132
+      "y": 132,
+      "name": "tornado_22",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "23": {
       "x": 330,
-      "y": 132
+      "y": 132,
+      "name": "tornado_23",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "24": {
       "x": 396,
-      "y": 132
+      "y": 132,
+      "name": "tornado_24",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "25": {
       "x": 462,
-      "y": 132
+      "y": 132,
+      "name": "tornado_25",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "26": {
       "x": 528,
-      "y": 132
+      "y": 132,
+      "name": "tornado_26",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "27": {
       "x": 0,
-      "y": 198
+      "y": 198,
+      "name": "tornado_27",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "28": {
       "x": 66,
-      "y": 198
+      "y": 198,
+      "name": "tornado_28",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "29": {
       "x": 132,
-      "y": 198
+      "y": 198,
+      "name": "tornado_29",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "30": {
       "x": 198,
-      "y": 198
+      "y": 198,
+      "name": "tornado_30",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "31": {
       "x": 264,
-      "y": 198
+      "y": 198,
+      "name": "tornado_31",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "32": {
       "x": 330,
-      "y": 198
+      "y": 198,
+      "name": "tornado_32",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "33": {
       "x": 396,
-      "y": 198
+      "y": 198,
+      "name": "tornado_33",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "34": {
       "x": 462,
-      "y": 198
+      "y": 198,
+      "name": "tornado_34",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "35": {
       "x": 528,
-      "y": 198
+      "y": 198,
+      "name": "tornado_35",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "36": {
       "x": 0,
-      "y": 264
+      "y": 264,
+      "name": "tornado_36",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "37": {
       "x": 66,
-      "y": 264
+      "y": 264,
+      "name": "tornado_37",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "38": {
       "x": 132,
-      "y": 264
+      "y": 264,
+      "name": "tornado_38",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "39": {
       "x": 198,
-      "y": 264
+      "y": 264,
+      "name": "tornado_39",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "40": {
       "x": 264,
-      "y": 264
+      "y": 264,
+      "name": "tornado_40",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "41": {
       "x": 330,
-      "y": 264
+      "y": 264,
+      "name": "tornado_41",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "42": {
       "x": 396,
-      "y": 264
+      "y": 264,
+      "name": "tornado_42",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "43": {
       "x": 462,
-      "y": 264
+      "y": 264,
+      "name": "tornado_43",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "44": {
       "x": 528,
-      "y": 264
+      "y": 264,
+      "name": "tornado_44",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "45": {
       "x": 0,
-      "y": 330
+      "y": 330,
+      "name": "tornado_45",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "46": {
       "x": 66,
-      "y": 330
+      "y": 330,
+      "name": "tornado_46",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "47": {
       "x": 132,
-      "y": 330
+      "y": 330,
+      "name": "tornado_47",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "48": {
       "x": 198,
-      "y": 330
+      "y": 330,
+      "name": "tornado_48",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "49": {
       "x": 264,
-      "y": 330
+      "y": 330,
+      "name": "tornado_49",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "50": {
       "x": 330,
-      "y": 330
+      "y": 330,
+      "name": "tornado_50",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "51": {
       "x": 396,
-      "y": 330
+      "y": 330,
+      "name": "tornado_51",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "52": {
       "x": 462,
-      "y": 330
+      "y": 330,
+      "name": "tornado_52",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "53": {
       "x": 528,
-      "y": 330
+      "y": 330,
+      "name": "tornado_53",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "54": {
       "x": 0,
-      "y": 396
+      "y": 396,
+      "name": "tornado_54",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "55": {
       "x": 66,
-      "y": 396
+      "y": 396,
+      "name": "tornado_55",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "56": {
       "x": 132,
-      "y": 396
+      "y": 396,
+      "name": "tornado_56",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "57": {
       "x": 198,
-      "y": 396
+      "y": 396,
+      "name": "tornado_57",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "58": {
       "x": 264,
-      "y": 396
+      "y": 396,
+      "name": "tornado_58",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "59": {
       "x": 330,
-      "y": 396
+      "y": 396,
+      "name": "tornado_59",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "60": {
       "x": 396,
-      "y": 396
+      "y": 396,
+      "name": "tornado_60",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "61": {
       "x": 462,
-      "y": 396
+      "y": 396,
+      "name": "tornado_61",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "62": {
       "x": 528,
-      "y": 396
+      "y": 396,
+      "name": "tornado_62",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "63": {
       "x": 0,
-      "y": 462
+      "y": 462,
+      "name": "tornado_63",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "64": {
       "x": 66,
-      "y": 462
+      "y": 462,
+      "name": "tornado_64",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "65": {
       "x": 132,
-      "y": 462
+      "y": 462,
+      "name": "tornado_65",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "66": {
       "x": 198,
-      "y": 462
+      "y": 462,
+      "name": "tornado_66",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "67": {
       "x": 264,
-      "y": 462
+      "y": 462,
+      "name": "tornado_67",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "68": {
       "x": 330,
-      "y": 462
+      "y": 462,
+      "name": "tornado_68",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "69": {
       "x": 396,
-      "y": 462
+      "y": 462,
+      "name": "tornado_69",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "70": {
       "x": 462,
-      "y": 462
+      "y": 462,
+      "name": "tornado_70",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "71": {
       "x": 528,
-      "y": 462
+      "y": 462,
+      "name": "tornado_71",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "72": {
       "x": 0,
-      "y": 528
+      "y": 528,
+      "name": "tornado_72",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "73": {
       "x": 66,
-      "y": 528
+      "y": 528,
+      "name": "tornado_73",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "74": {
       "x": 132,
-      "y": 528
+      "y": 528,
+      "name": "tornado_74",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "75": {
       "x": 198,
-      "y": 528
+      "y": 528,
+      "name": "tornado_75",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "76": {
       "x": 264,
-      "y": 528
+      "y": 528,
+      "name": "tornado_76",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "77": {
       "x": 330,
-      "y": 528
+      "y": 528,
+      "name": "tornado_77",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "78": {
       "x": 396,
-      "y": 528
+      "y": 528,
+      "name": "tornado_78",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     },
     "79": {
       "x": 462,
-      "y": 528
+      "y": 528,
+      "name": "tornado_79",
+      "tags": [
+        "торнадо",
+        "tornado"
+      ]
     }
   },
   "meta": {
+    "path": "sprite_sheet_tornado.png",
     "size": {
       "w": 594,
       "h": 594
@@ -333,7 +734,6 @@
     "columns": 9,
     "rows": 9,
     "totalFrames": 81,
-    "name": "Tornado",
-    "path": "sprite_sheet_tornado.png"
+    "name": "Tornado"
   }
 }

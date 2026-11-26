@@ -1,5 +1,6 @@
 import 'package:disalive/data/repositories/auth_repository_impl.dart';
 import 'package:disalive/data/repositories/category_channel_repository_impl.dart';
+import 'package:disalive/data/repositories/app_update_repository_impl.dart';
 import 'package:disalive/data/repositories/calls_repository_impl.dart';
 import 'package:disalive/data/repositories/channel_server_repository_impl.dart';
 import 'package:disalive/data/repositories/chat_repository_impl.dart';
@@ -15,6 +16,7 @@ import 'package:disalive/data/repositories/members_repository_impl.dart';
 import 'package:disalive/data/repositories/media_filter_repository_impl.dart';
 import 'package:disalive/data/repositories/media_stats_repository_impl.dart';
 import 'package:disalive/data/repositories/message_repository_impl.dart';
+import 'package:disalive/data/repositories/message_pin_repository_impl.dart';
 import 'package:disalive/data/repositories/permission_repository_impl.dart';
 import 'package:disalive/data/repositories/preferred_emojis_repository_impl.dart';
 import 'package:disalive/data/repositories/preferred_reactions_repository_impl.dart';
@@ -50,6 +52,7 @@ import 'package:disalive/domain/repositories/members_repository.dart';
 import 'package:disalive/domain/repositories/media_filter_repository.dart';
 import 'package:disalive/domain/repositories/media_stats_repository.dart';
 import 'package:disalive/domain/repositories/message_repository.dart';
+import 'package:disalive/domain/repositories/message_pin_repository.dart';
 import 'package:disalive/domain/repositories/permission_repository.dart';
 import 'package:disalive/domain/repositories/preferred_emojis_repository.dart';
 import 'package:disalive/domain/repositories/preferred_reactions_repository.dart';
@@ -176,6 +179,9 @@ Future<void> setupDependencies() async {
     () => ProfileCommentLikesRepositoryImpl(),
   );
   sl.registerLazySingleton<MessageRepository>(() => MessageRepositoryImpl());
+  sl.registerLazySingleton<MessagePinRepository>(
+    () => MessagePinRepositoryImpl(),
+  );
   sl.registerLazySingleton<PermissionRepository>(
     () => PermissionRepositoryImpl(),
   );

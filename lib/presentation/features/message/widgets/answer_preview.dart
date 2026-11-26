@@ -3,7 +3,7 @@ import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/domain/models/message.dart';
 import 'package:disalive/presentation/features/role_members/widgets/role_colored_text.dart';
 import 'package:disalive/presentation/utils/ui/pluralize.dart';
-import 'package:disalive/presentation/utils/ui/emoji_text_parser.dart'; // 🎯 ДОБАВЛЕНО
+import 'package:disalive/presentation/features/message/widgets/message_link_text.dart';
 import 'package:flutter/cupertino.dart';
 
 /// Превью сообщения, на которое отвечают ("Ответ на сообщение") — цветная
@@ -93,17 +93,11 @@ class AnswerPreview extends StatelessWidget {
                     ),
                     if (previewText.isNotEmpty) ...[
                       const SizedBox(height: 1),
-                      // 🎯 ЗАМЕНА: Используем Text.rich и EmojiTextParser для поддержки эмодзи
-                      Text.rich(
-                        TextSpan(
-                          children: EmojiTextParser.parse(
-                            previewText,
-                            baseTextStyle: AppText.lowTextStyle.copyWith(
-                              color: textColor,
-                            ),
-                            emojiSize: 16, // 🎯 Чуть меньше, чтобы соответствовать lowTextStyle
-                          ),
-                        ),
+                      MessageLinkText(
+                        text: previewText,
+                        style: AppText.lowTextStyle.copyWith(color: textColor),
+                        emojiSize: 16,
+                        preview: true,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),

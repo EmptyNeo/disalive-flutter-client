@@ -129,12 +129,18 @@ class RoleMemberRepositoryImpl implements RoleMemberRepository {
     int entityId,
     EntityType entityType,
     List<int> userIds,
-  ) => _postSuccess('roleMembers/assign.php', {
-    'roleId': roleId,
-    'entityId': entityId,
-    'entityType': entityType.value,
-    'userIds': jsonEncode(userIds),
-  });
+  ) {
+    final uniqueUserIds = userIds.toSet().toList();
+    if (uniqueUserIds.isEmpty) {
+      return Future.value(Left(ClientFailure('Выберите участников')));
+    }
+    return _postSuccess('roleMembers/assign.php', {
+      'roleId': roleId,
+      'entityId': entityId,
+      'entityType': entityType.value,
+      'userIds': jsonEncode(uniqueUserIds),
+    });
+  }
 
   @override
   Future<Either<Failure, bool>> unassign(

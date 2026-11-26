@@ -115,7 +115,7 @@ class MessageItem extends StatelessWidget {
         !hasStickerPackCard &&
         !MediasGrid.hasOnlyImage(contentMessage);
 
-    var backgroundColor = isMine ? AppColors.blurple : AppColors.actionGrey;
+    var backgroundColor = isMine ? AppColors.accent : AppColors.actionGrey;
 
     if (isMediasOnly) {
       backgroundColor = CupertinoColors.transparent;

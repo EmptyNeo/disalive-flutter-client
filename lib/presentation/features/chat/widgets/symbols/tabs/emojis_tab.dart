@@ -15,8 +15,8 @@ class EmojisTab extends StatefulWidget {
   final List<PreferredReaction>? preferredReactions;
   final List<PreferredEmoji>? preferredEmojis;
 
-  /// Обработчик нажатия на часто используемый эмодзи по токену вида
-  /// `[category:id]`. Если не задан, используется разбор токена через
+  /// Обработчик нажатия на часто используемый эмодзи по сохранённому токену.
+  /// Если не задан, используется разбор токена через
   /// [EmojisHandler] и вызов [onTap].
   final Function(String emojiToken)? onFrequentEmojiTap;
 
@@ -35,17 +35,38 @@ class EmojisTab extends StatefulWidget {
 
 class _EmojisTabState extends State<EmojisTab> {
   final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
   List<String> _categories = [];
   final frequentKey = 'frequent';
   final frequentEmojisKey = 'frequent-emojis';
   double _contentWidth = 0;
 
-  bool get _hasFrequentReactions =>
-      widget.preferredReactions != null &&
-      widget.preferredReactions!.isNotEmpty;
+  bool get _hasFrequentReactions => _frequentReactions.isNotEmpty;
 
-  bool get _hasFrequentEmojis =>
-      widget.preferredEmojis != null && widget.preferredEmojis!.isNotEmpty;
+  bool get _hasFrequentEmojis => _frequentEmojis.isNotEmpty;
+
+  List<EmojiDefinition> get _frequentReactions => [
+    for (final reaction in widget.preferredReactions ?? <PreferredReaction>[])
+      if (EmojisHandler.instance.getEmojiByName(reaction.nameReaction ?? '')
+          case final emoji?)
+        if (EmojisHandler.instance.getSheetDataByCategory(
+              emoji.categoryName ?? '',
+            ) !=
+            null)
+          emoji,
+  ];
+
+  List<(String, EmojiDefinition)> get _frequentEmojis => [
+    for (final preferred in widget.preferredEmojis ?? <PreferredEmoji>[])
+      if (preferred.emoji case final token?)
+        if (EmojisHandler.instance.getEmojiByName(token) case final emoji?)
+          if (EmojisHandler.instance.getSheetDataByCategory(
+                emoji.categoryName ?? '',
+              ) !=
+              null)
+            (token, emoji),
+  ];
 
   @override
   void initState() {
@@ -65,7 +86,52 @@ class _EmojisTabState extends State<EmojisTab> {
   @override
   void dispose() {
     _scrollController.dispose();
+    _searchController.dispose();
     super.dispose();
+  }
+
+  Widget _buildSearchResults() {
+    final results = EmojisHandler.instance.search(_searchQuery);
+    if (results.isEmpty) {
+      return Center(
+        child: Text(
+          'Эмодзи не найдены',
+          style: AppText.mediumTextStyle.copyWith(color: AppColors.greyple),
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cellSize = (constraints.maxWidth - 16 - 7 * 4) / 8;
+        final emojiSize = math.max(1.0, math.min(30.0, cellSize - 2));
+        return GridView.builder(
+          padding: const EdgeInsets.fromLTRB(8, 50, 8, 8),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 8,
+            mainAxisSpacing: 4,
+            crossAxisSpacing: 4,
+          ),
+          itemCount: results.length,
+          itemBuilder: (context, index) {
+            final emoji = results[index];
+            final sheet = EmojisHandler.instance.getSheetDataByCategory(
+              emoji.categoryName ?? '',
+            );
+            if (sheet == null) return const SizedBox.shrink();
+            return Center(
+              child: EmojiWidget(
+                emoji: emoji,
+                sheetData: sheet,
+                size: emojiSize,
+                frameInset: 1,
+                onTap: widget.onTap,
+                animate: sheet.isNetworkAsset && emoji.isAnimated,
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _loadCategories() {
@@ -81,10 +147,10 @@ class _EmojisTabState extends State<EmojisTab> {
 
   int _sectionCount(String name) {
     if (name == frequentKey) {
-      return widget.preferredReactions?.length ?? 0;
+      return _frequentReactions.length;
     }
     if (name == frequentEmojisKey) {
-      return widget.preferredEmojis?.length ?? 0;
+      return _frequentEmojis.length;
     }
     return EmojisHandler.instance.getSheetDataByName(name)?.emojis.length ?? 0;
   }
@@ -123,7 +189,8 @@ class _EmojisTabState extends State<EmojisTab> {
 
     // The list has exact extents, so even sections outside the viewport have
     // a stable offset and do not need a mounted BuildContext.
-    var offset = 8.0; // ListView top padding.
+    // Keep the selected section below the floating search field.
+    var offset = 0.0;
     for (var i = 0; i < index; i++) {
       offset += _categoryExtent(_categories[i], _contentWidth);
     }
@@ -141,93 +208,100 @@ class _EmojisTabState extends State<EmojisTab> {
         Column(
           children: [
             Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  _contentWidth = constraints.maxWidth - 16;
-                  return ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(8),
-                    itemCount: _categories.length,
-                    itemExtentBuilder: (index, _) =>
-                        _categoryExtent(_categories[index], _contentWidth),
-                    itemBuilder: (context, index) {
-                      final categoryName = _categories[index];
+              child: _searchQuery.trim().isNotEmpty
+                  ? _buildSearchResults()
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        _contentWidth = constraints.maxWidth - 16;
+                        return ListView.builder(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.fromLTRB(8, 50, 8, 8),
+                          itemCount: _categories.length,
+                          itemExtentBuilder: (index, _) => _categoryExtent(
+                            _categories[index],
+                            _contentWidth,
+                          ),
+                          itemBuilder: (context, index) {
+                            final categoryName = _categories[index];
 
-                      if (categoryName == frequentKey) {
-                        return _buildFrequentCategory(context);
-                      }
-                      if (categoryName == frequentEmojisKey) {
-                        return _buildFrequentEmojisCategory(context);
-                      }
+                            if (categoryName == frequentKey) {
+                              return _buildFrequentCategory(context);
+                            }
+                            if (categoryName == frequentEmojisKey) {
+                              return _buildFrequentEmojisCategory(context);
+                            }
 
-                      final sheetData = EmojisHandler.instance
-                          .getSheetDataByName(categoryName);
-                      if (sheetData == null) return const SizedBox.shrink();
+                            final sheetData = EmojisHandler.instance
+                                .getSheetDataByName(categoryName);
+                            if (sheetData == null) {
+                              return const SizedBox.shrink();
+                            }
 
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: 8,
-                                left: 4,
-                              ),
-                              child: Text(
-                                categoryName,
-                                style: AppText.lowTextStyle.copyWith(
-                                  color: AppColors.greyple,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 1,
-                                ),
-                              ),
-                            ),
-                            LayoutBuilder(
-                              builder: (context, constraints) {
-                                final cellSize =
-                                    (constraints.maxWidth - 7 * 4) / 8;
-                                final emojiSize = math.max(
-                                  1.0,
-                                  math.min(30.0, cellSize - 2),
-                                );
-                                return GridView.builder(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  padding: EdgeInsets.zero,
-                                  gridDelegate:
-                                      const SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: 8,
-                                        mainAxisSpacing: 4,
-                                        crossAxisSpacing: 4,
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: 8,
+                                      left: 4,
+                                    ),
+                                    child: Text(
+                                      categoryName,
+                                      style: AppText.lowTextStyle.copyWith(
+                                        color: AppColors.greyple,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: 1,
                                       ),
-                                  itemCount: sheetData.emojis.length,
-                                  itemBuilder: (context, i) {
-                                    final emoji = sheetData.emojis.values
-                                        .elementAt(i);
-                                    return Center(
-                                      child: EmojiWidget(
-                                        emoji: emoji,
-                                        sheetData: sheetData,
-                                        size: emojiSize,
-                                        frameInset: 1,
-                                        onTap: widget.onTap,
-                                        animate:
-                                            sheetData.isNetworkAsset &&
-                                            emoji.isAnimated,
-                                      ),
-                                    );
-                                  },
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
+                                    ),
+                                  ),
+                                  LayoutBuilder(
+                                    builder: (context, constraints) {
+                                      final cellSize =
+                                          (constraints.maxWidth - 7 * 4) / 8;
+                                      final emojiSize = math.max(
+                                        1.0,
+                                        math.min(30.0, cellSize - 2),
+                                      );
+                                      return GridView.builder(
+                                        shrinkWrap: true,
+                                        physics:
+                                            const NeverScrollableScrollPhysics(),
+                                        padding: EdgeInsets.zero,
+                                        gridDelegate:
+                                            const SliverGridDelegateWithFixedCrossAxisCount(
+                                              crossAxisCount: 8,
+                                              mainAxisSpacing: 4,
+                                              crossAxisSpacing: 4,
+                                            ),
+                                        itemCount: sheetData.emojis.length,
+                                        itemBuilder: (context, i) {
+                                          final emoji = sheetData.emojis.values
+                                              .elementAt(i);
+                                          return Center(
+                                            child: EmojiWidget(
+                                              emoji: emoji,
+                                              sheetData: sheetData,
+                                              size: emojiSize,
+                                              frameInset: 1,
+                                              onTap: widget.onTap,
+                                              animate:
+                                                  sheetData.isNetworkAsset &&
+                                                  emoji.isAnimated,
+                                            ),
+                                          );
+                                        },
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
             ),
             const CustomDivider(),
             Container(
@@ -306,6 +380,39 @@ class _EmojisTabState extends State<EmojisTab> {
             ),
           ],
         ),
+        Positioned(
+          top: 8,
+          left: 8,
+          right: 8,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: CupertinoTextField(
+              controller: _searchController,
+              placeholder: 'Поиск эмодзи...',
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              prefix: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Icon(
+                  CupertinoIcons.search,
+                  color: AppColors.greyple,
+                  size: 16,
+                ),
+              ),
+              style: AppText.mediumTextStyle.copyWith(color: AppColors.white),
+              placeholderStyle: AppText.mediumTextStyle.copyWith(
+                color: AppColors.greyple,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.lightGrey.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: AppColors.white.withValues(alpha: 0.15),
+                ),
+              ),
+              onChanged: (value) => setState(() => _searchQuery = value),
+            ),
+          ),
+        ),
         if (widget.onBackspace != null) ...[
           Positioned(
             bottom: 46,
@@ -334,7 +441,8 @@ class _EmojisTabState extends State<EmojisTab> {
   }
 
   Widget _buildFrequentCategory(BuildContext context) {
-    if (!_hasFrequentReactions) {
+    final reactions = _frequentReactions;
+    if (reactions.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -367,14 +475,9 @@ class _EmojisTabState extends State<EmojisTab> {
                   mainAxisSpacing: 4,
                   crossAxisSpacing: 4,
                 ),
-                itemCount: widget.preferredReactions!.length,
+                itemCount: reactions.length,
                 itemBuilder: (context, i) {
-                  final prefReaction = widget.preferredReactions![i];
-                  final emoji = EmojisHandler.instance.getEmojiByName(
-                    prefReaction.nameReaction ?? '',
-                  );
-
-                  return _buildFrequentCell(emoji, emojiSize);
+                  return _buildFrequentCell(reactions[i], emojiSize);
                 },
               );
             },
@@ -385,7 +488,8 @@ class _EmojisTabState extends State<EmojisTab> {
   }
 
   Widget _buildFrequentEmojisCategory(BuildContext context) {
-    if (!_hasFrequentEmojis) {
+    final frequentEmojis = _frequentEmojis;
+    if (frequentEmojis.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -418,14 +522,9 @@ class _EmojisTabState extends State<EmojisTab> {
                   mainAxisSpacing: 4,
                   crossAxisSpacing: 4,
                 ),
-                itemCount: widget.preferredEmojis!.length,
+                itemCount: frequentEmojis.length,
                 itemBuilder: (context, i) {
-                  final preferredEmoji = widget.preferredEmojis![i];
-                  // Поле emoji хранит токен вида [category:id].
-                  final token = preferredEmoji.emoji ?? '';
-                  final emoji = EmojisHandler.instance.getEmojiByName(token);
-
-                  if (emoji == null) return const SizedBox.shrink();
+                  final (token, emoji) = frequentEmojis[i];
 
                   final sheetData = EmojisHandler.instance
                       .getSheetDataByCategory(emoji.categoryName ?? '');

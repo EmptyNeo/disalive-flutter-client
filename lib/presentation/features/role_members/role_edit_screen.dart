@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/domain/enums/entity_type.dart';
@@ -15,10 +17,12 @@ import 'package:disalive/presentation/features/role_members/widgets/role_permiss
 import 'package:disalive/presentation/features/role_members/widgets/role_screen_shell.dart';
 import 'package:disalive/presentation/features/role_members/widgets/role_search_field.dart';
 import 'package:disalive/presentation/navigation/swipe_to_dismiss_route.dart';
+import 'package:disalive/presentation/utils/ui/color_hex_extension.dart';
 import 'package:disalive/presentation/widgets/modals/confirmation_modal.dart';
 import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 
 class RoleEditScreen extends StatefulWidget {
   const RoleEditScreen({
@@ -53,9 +57,9 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
   late TextEditingController _nameController;
   late Map<String, bool> _permissions;
   late String? _emoji;
-  late TextEditingController _colorController;
-  late TextEditingController _gradientStartController;
-  late TextEditingController _gradientEndController;
+  late Color _color;
+  late Color _gradientStart;
+  late Color _gradientEnd;
   late int _gradientAngle;
   int _colorMode = 0;
   late final MembersBloc _membersBloc;
@@ -75,13 +79,9 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
     _nameController = TextEditingController(text: _role.name ?? '')
       ..addListener(() => setState(() {}));
     _emoji = _role.emoji;
-    _colorController = TextEditingController(text: _role.color ?? '');
-    _gradientStartController = TextEditingController(
-      text: _role.gradientStart ?? '',
-    );
-    _gradientEndController = TextEditingController(
-      text: _role.gradientEnd ?? '',
-    );
+    _color = _parseHex(_role.color) ?? AppColors.blurple;
+    _gradientStart = _parseHex(_role.gradientStart) ?? AppColors.blurple;
+    _gradientEnd = _parseHex(_role.gradientEnd) ?? const Color(0xFF9B6BFF);
     _gradientAngle = _role.gradientAngle;
     _colorMode = _role.gradientStart != null && _role.gradientEnd != null
         ? 2
@@ -103,9 +103,6 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _colorController.dispose();
-    _gradientStartController.dispose();
-    _gradientEndController.dispose();
     _membersBloc.close();
     super.dispose();
   }
@@ -120,23 +117,9 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
       );
       return;
     }
-    final color = _colorMode == 1
-        ? _normalizedHex(_colorController.text)
-        : null;
-    final gradientStart = _colorMode == 2
-        ? _normalizedHex(_gradientStartController.text)
-        : null;
-    final gradientEnd = _colorMode == 2
-        ? _normalizedHex(_gradientEndController.text)
-        : null;
-    if ((_colorMode == 1 && color == null) ||
-        (_colorMode == 2 && (gradientStart == null || gradientEnd == null))) {
-      CustomToast.open(
-        context: context,
-        message: 'Введите цвет в формате HEX, например #7C5CFF',
-      );
-      return;
-    }
+    final color = _colorMode == 1 ? _color.toHex() : null;
+    final gradientStart = _colorMode == 2 ? _gradientStart.toHex() : null;
+    final gradientEnd = _colorMode == 2 ? _gradientEnd.toHex() : null;
     setState(() => _saving = true);
     final result = await _rolesBloc.updateRole(
       _role,
@@ -161,11 +144,16 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
     if (selected != null && mounted) setState(() => _emoji = selected);
   }
 
-  String? _normalizedHex(String value) {
-    final hex = value.trim();
-    return RegExp(r'^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$').hasMatch(hex)
-        ? hex.toUpperCase()
-        : null;
+  Color? _parseHex(String? hex) {
+    if (hex == null ||
+        !RegExp(r'^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$').hasMatch(hex)) {
+      return null;
+    }
+    final digits = hex.substring(1);
+    final rgb = digits.length == 3
+        ? digits.split('').map((digit) => '$digit$digit').join()
+        : digits;
+    return Color(int.parse('FF$rgb', radix: 16));
   }
 
   Future<void> _unassign(Member member) async {
@@ -199,13 +187,7 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
             MemberUpdatedEvent(
               entityId: _rolesBloc.entityId,
               entityType: _rolesBloc.entityType,
-              updatedMembers: [
-                Member.fromMap({
-                  ...member.toMap(),
-                  'fkRole': null,
-                  'role': null,
-                }),
-              ],
+              updatedMembers: [member.withoutRole(roleId)],
             ),
           );
         }
@@ -308,19 +290,54 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
       ),
       if (_colorMode == 1) ...[
         const SizedBox(height: 10),
-        _hexField(_colorController, 'Цвет HEX, например #7C5CFF'),
+        _colorField(
+          label: 'Цвет роли',
+          color: _color,
+          onSelected: (color) => setState(() => _color = color),
+        ),
       ],
       if (_colorMode == 2) ...[
         const SizedBox(height: 10),
         Row(
           children: [
-            Expanded(child: _hexField(_gradientStartController, 'Начало #HEX')),
+            Expanded(
+              child: _colorField(
+                label: 'Начало',
+                color: _gradientStart,
+                onSelected: (color) => setState(() => _gradientStart = color),
+              ),
+            ),
             const SizedBox(width: 8),
-            Expanded(child: _hexField(_gradientEndController, 'Конец #HEX')),
+            Expanded(
+              child: _colorField(
+                label: 'Конец',
+                color: _gradientEnd,
+                onSelected: (color) => setState(() => _gradientEnd = color),
+              ),
+            ),
           ],
         ),
+        const SizedBox(height: 14),
         Row(
           children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppColors.actionGrey,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.divider),
+              ),
+              child: Transform.rotate(
+                angle: (_gradientAngle - 90) * math.pi / 180,
+                child: Icon(
+                  CupertinoIcons.arrow_right,
+                  color: AppColors.white,
+                  size: 23,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
             Text(
               'Угол: $_gradientAngle°',
               style: TextStyle(color: AppColors.greyple),
@@ -421,30 +438,123 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
   );
 
   RoleMember _previewRole() => RoleMember(
-    color: _colorMode == 1 ? _normalizedHex(_colorController.text) : null,
-    gradientStart: _colorMode == 2
-        ? _normalizedHex(_gradientStartController.text)
-        : null,
-    gradientEnd: _colorMode == 2
-        ? _normalizedHex(_gradientEndController.text)
-        : null,
+    color: _colorMode == 1 ? _color.toHex() : null,
+    gradientStart: _colorMode == 2 ? _gradientStart.toHex() : null,
+    gradientEnd: _colorMode == 2 ? _gradientEnd.toHex() : null,
     gradientAngle: _gradientAngle,
   );
 
-  Widget _hexField(TextEditingController controller, String placeholder) =>
-      CupertinoTextField(
-        controller: controller,
-        textCapitalization: TextCapitalization.characters,
-        maxLength: 7,
-        placeholder: placeholder,
-        style: TextStyle(color: AppColors.white),
-        decoration: BoxDecoration(
-          color: AppColors.actionGrey,
-          borderRadius: BorderRadius.circular(12),
+  Widget _colorField({
+    required String label,
+    required Color color,
+    required ValueChanged<Color> onSelected,
+  }) => CupertinoButton(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+    color: AppColors.actionGrey,
+    borderRadius: BorderRadius.circular(12),
+    onPressed: () => _showColorPicker(color, onSelected),
+    child: Row(
+      children: [
+        Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.divider),
+          ),
         ),
-        padding: const EdgeInsets.all(12),
-        onChanged: (_) => setState(() {}),
-      );
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: AppColors.white, fontSize: 14),
+          ),
+        ),
+        Icon(CupertinoIcons.chevron_right, color: AppColors.greyple, size: 16),
+      ],
+    ),
+  );
+
+  Future<void> _showColorPicker(
+    Color currentColor,
+    ValueChanged<Color> onSelected,
+  ) async {
+    var selectedColor = currentColor;
+    await showCupertinoModalPopup<void>(
+      context: context,
+      builder: (modalContext) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.mainBackground,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: AppColors.white.withValues(alpha: 0.12)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: AppColors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Text(
+                'Выберите цвет',
+                style: AppText.highTextStyle.copyWith(color: AppColors.white),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 300,
+                child: ColorPicker(
+                  pickerColor: selectedColor,
+                  onColorChanged: (color) => selectedColor = color,
+                  pickerAreaHeightPercent: 0.7,
+                  displayThumbColor: true,
+                  enableAlpha: false,
+                  labelTypes: const [],
+                  pickerAreaBorderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: CupertinoButton(
+                      color: AppColors.actionGrey,
+                      borderRadius: BorderRadius.circular(12),
+                      onPressed: () => Navigator.pop(modalContext),
+                      child: Text(
+                        'Отмена',
+                        style: TextStyle(color: AppColors.white),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: CupertinoButton.filled(
+                      borderRadius: BorderRadius.circular(12),
+                      onPressed: () {
+                        onSelected(selectedColor);
+                        Navigator.pop(modalContext);
+                      },
+                      child: const Text('Выбрать'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _permissionList() => ListView(
     children: [
@@ -495,7 +605,7 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
               );
             }
             final members = (state as MembersLoaded).members
-                .where((member) => member.fkRole == _role.id)
+                .where((member) => member.hasRole(_role.id))
                 .where((member) {
                   final user = member.user;
                   return (user?.getDisplayName ?? '').toLowerCase().contains(

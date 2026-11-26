@@ -6,5 +6,7 @@ class ThemeState {
   final CupertinoThemeData themeData;
   final AppThemeMode themeMode;
 
+  bool get isViceCity => themeMode == AppThemeMode.viceCity;
+
   ThemeState({required this.themeData, required this.themeMode});
 }

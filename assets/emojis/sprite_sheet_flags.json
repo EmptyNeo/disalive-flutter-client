@@ -2,1082 +2,2755 @@
   "frames": {
     "0": {
       "x": 0,
-      "y": 0
+      "y": 0,
+      "name": "checkered_flag",
+      "tags": [
+        "checkered_flag",
+        "chequered flag",
+        "flag",
+        "в",
+        "гонка",
+        "гонки",
+        "клетку",
+        "клетчатый",
+        "финиш",
+        "флаг",
+        "черно-белый",
+        "клетчатый флаг"
+      ]
     },
     "1": {
       "x": 66,
-      "y": 0
+      "y": 0,
+      "name": "triangular_flag_on_post",
+      "tags": [
+        "triangular_flag_on_post",
+        "triangular flag on post",
+        "flag",
+        "красный",
+        "треугольный",
+        "флаг",
+        "флажок",
+        "треугольный флаг"
+      ]
     },
     "2": {
       "x": 132,
-      "y": 0
+      "y": 0,
+      "name": "crossed_flags",
+      "tags": [
+        "crossed_flags",
+        "crossed flags",
+        "flag",
+        "два",
+        "скрещенные",
+        "флага",
+        "флаги",
+        "Япония",
+        "японских",
+        "скрещенные флаги"
+      ]
     },
     "3": {
       "x": 198,
-      "y": 0
+      "y": 0,
+      "name": "waving_black_flag",
+      "tags": [
+        "waving_black_flag",
+        "waving black flag",
+        "flag",
+        "реет",
+        "флаг",
+        "черный",
+        "черный флаг"
+      ]
     },
     "4": {
       "x": 264,
-      "y": 0
+      "y": 0,
+      "name": "waving_white_flag",
+      "tags": [
+        "waving_white_flag",
+        "white flag",
+        "flag",
+        "белый",
+        "капитуляция",
+        "плен",
+        "реет",
+        "сдавайся",
+        "сдаваться",
+        "сдаюсь",
+        "флаг",
+        "белый флаг"
+      ]
     },
     "5": {
       "x": 330,
-      "y": 0
+      "y": 0,
+      "name": "brown-flag",
+      "tags": [
+        "brown-flag",
+        "brown flag",
+        "flag",
+        "коричневый",
+        "флаг",
+        "коричневый флаг"
+      ]
     },
     "6": {
       "x": 396,
-      "y": 0
+      "y": 0,
+      "name": "white_flag",
+      "tags": [
+        "white_flag",
+        "white flag",
+        "flag",
+        "белый",
+        "белый флаг",
+        "капитуляция",
+        "плен"
+      ]
     },
     "7": {
       "x": 462,
-      "y": 0
+      "y": 0,
+      "name": "pirate_flag",
+      "tags": [
+        "pirate_flag",
+        "pirate flag",
+        "flag",
+        "веселый роджер",
+        "кости",
+        "пиратский флаг",
+        "пираты",
+        "флаг",
+        "череп"
+      ]
     },
     "8": {
       "x": 528,
-      "y": 0
+      "y": 0,
+      "name": "flag-ac",
+      "tags": [
+        "flag-ac",
+        "ascension island flag",
+        "country flag"
+      ]
     },
     "9": {
       "x": 594,
-      "y": 0
+      "y": 0,
+      "name": "flag-ad",
+      "tags": [
+        "flag-ad",
+        "andorra flag",
+        "country flag"
+      ]
     },
     "10": {
       "x": 660,
-      "y": 0
+      "y": 0,
+      "name": "flag-ae",
+      "tags": [
+        "flag-ae",
+        "united arab emirates flag",
+        "country flag"
+      ]
     },
     "11": {
       "x": 726,
-      "y": 0
+      "y": 0,
+      "name": "flag-af",
+      "tags": [
+        "flag-af",
+        "afghanistan flag",
+        "country flag"
+      ]
     },
     "12": {
       "x": 792,
-      "y": 0
+      "y": 0,
+      "name": "flag-ag",
+      "tags": [
+        "flag-ag",
+        "antigua & barbuda flag",
+        "country flag"
+      ]
     },
     "13": {
       "x": 858,
-      "y": 0
+      "y": 0,
+      "name": "flag-ai",
+      "tags": [
+        "flag-ai",
+        "anguilla flag",
+        "country flag"
+      ]
     },
     "14": {
       "x": 924,
-      "y": 0
+      "y": 0,
+      "name": "flag-al",
+      "tags": [
+        "flag-al",
+        "albania flag",
+        "country flag"
+      ]
     },
     "15": {
       "x": 990,
-      "y": 0
+      "y": 0,
+      "name": "flag-am",
+      "tags": [
+        "flag-am",
+        "armenia flag",
+        "country flag"
+      ]
     },
     "16": {
       "x": 1056,
-      "y": 0
+      "y": 0,
+      "name": "flag-ao",
+      "tags": [
+        "flag-ao",
+        "angola flag",
+        "country flag"
+      ]
     },
     "17": {
       "x": 1122,
-      "y": 0
+      "y": 0,
+      "name": "flag-aq",
+      "tags": [
+        "flag-aq",
+        "antarctica flag",
+        "country flag"
+      ]
     },
     "18": {
       "x": 1188,
-      "y": 0
+      "y": 0,
+      "name": "flag-ar",
+      "tags": [
+        "flag-ar",
+        "argentina flag",
+        "country flag"
+      ]
     },
     "19": {
       "x": 1254,
-      "y": 0
+      "y": 0,
+      "name": "flag-as",
+      "tags": [
+        "flag-as",
+        "american samoa flag",
+        "country flag"
+      ]
     },
     "20": {
       "x": 0,
-      "y": 66
+      "y": 66,
+      "name": "flag-at",
+      "tags": [
+        "flag-at",
+        "austria flag",
+        "country flag"
+      ]
     },
     "21": {
       "x": 66,
-      "y": 66
+      "y": 66,
+      "name": "flag-au",
+      "tags": [
+        "flag-au",
+        "australia flag",
+        "country flag"
+      ]
     },
     "22": {
       "x": 132,
-      "y": 66
+      "y": 66,
+      "name": "flag-aw",
+      "tags": [
+        "flag-aw",
+        "aruba flag",
+        "country flag"
+      ]
     },
     "23": {
       "x": 198,
-      "y": 66
+      "y": 66,
+      "name": "flag-ax",
+      "tags": [
+        "flag-ax",
+        "åland islands flag",
+        "country flag"
+      ]
     },
     "24": {
       "x": 264,
-      "y": 66
+      "y": 66,
+      "name": "flag-az",
+      "tags": [
+        "flag-az",
+        "azerbaijan flag",
+        "country flag"
+      ]
     },
     "25": {
       "x": 330,
-      "y": 66
+      "y": 66,
+      "name": "flag-ba",
+      "tags": [
+        "flag-ba",
+        "bosnia & herzegovina flag",
+        "country flag"
+      ]
     },
     "26": {
       "x": 396,
-      "y": 66
+      "y": 66,
+      "name": "flag-bb",
+      "tags": [
+        "flag-bb",
+        "barbados flag",
+        "country flag"
+      ]
     },
     "27": {
       "x": 462,
-      "y": 66
+      "y": 66,
+      "name": "flag-bd",
+      "tags": [
+        "flag-bd",
+        "bangladesh flag",
+        "country flag"
+      ]
     },
     "28": {
       "x": 528,
-      "y": 66
+      "y": 66,
+      "name": "flag-be",
+      "tags": [
+        "flag-be",
+        "belgium flag",
+        "country flag"
+      ]
     },
     "29": {
       "x": 594,
-      "y": 66
+      "y": 66,
+      "name": "flag-bf",
+      "tags": [
+        "flag-bf",
+        "burkina faso flag",
+        "country flag"
+      ]
     },
     "30": {
       "x": 660,
-      "y": 66
+      "y": 66,
+      "name": "flag-bg",
+      "tags": [
+        "flag-bg",
+        "bulgaria flag",
+        "country flag"
+      ]
     },
     "31": {
       "x": 726,
-      "y": 66
+      "y": 66,
+      "name": "flag-bh",
+      "tags": [
+        "flag-bh",
+        "bahrain flag",
+        "country flag"
+      ]
     },
     "32": {
       "x": 792,
-      "y": 66
+      "y": 66,
+      "name": "flag-bi",
+      "tags": [
+        "flag-bi",
+        "burundi flag",
+        "country flag"
+      ]
     },
     "33": {
       "x": 858,
-      "y": 66
+      "y": 66,
+      "name": "flag-bj",
+      "tags": [
+        "flag-bj",
+        "benin flag",
+        "country flag"
+      ]
     },
     "34": {
       "x": 924,
-      "y": 66
+      "y": 66,
+      "name": "flag-bl",
+      "tags": [
+        "flag-bl",
+        "st. barthélemy flag",
+        "country flag"
+      ]
     },
     "35": {
       "x": 990,
-      "y": 66
+      "y": 66,
+      "name": "flag-bm",
+      "tags": [
+        "flag-bm",
+        "bermuda flag",
+        "country flag"
+      ]
     },
     "36": {
       "x": 1056,
-      "y": 66
+      "y": 66,
+      "name": "flag-bn",
+      "tags": [
+        "flag-bn",
+        "brunei flag",
+        "country flag"
+      ]
     },
     "37": {
       "x": 1122,
-      "y": 66
+      "y": 66,
+      "name": "flag-bo",
+      "tags": [
+        "flag-bo",
+        "bolivia flag",
+        "country flag"
+      ]
     },
     "38": {
       "x": 1188,
-      "y": 66
+      "y": 66,
+      "name": "flag-bq",
+      "tags": [
+        "flag-bq",
+        "caribbean netherlands flag",
+        "country flag"
+      ]
     },
     "39": {
       "x": 1254,
-      "y": 66
+      "y": 66,
+      "name": "flag-br",
+      "tags": [
+        "flag-br",
+        "brazil flag",
+        "country flag"
+      ]
     },
     "40": {
       "x": 0,
-      "y": 132
+      "y": 132,
+      "name": "flag-bs",
+      "tags": [
+        "flag-bs",
+        "bahamas flag",
+        "country flag"
+      ]
     },
     "41": {
       "x": 66,
-      "y": 132
+      "y": 132,
+      "name": "flag-bt",
+      "tags": [
+        "flag-bt",
+        "bhutan flag",
+        "country flag"
+      ]
     },
     "42": {
       "x": 132,
-      "y": 132
+      "y": 132,
+      "name": "flag-bv",
+      "tags": [
+        "flag-bv",
+        "bouvet island flag",
+        "country flag"
+      ]
     },
     "43": {
       "x": 198,
-      "y": 132
+      "y": 132,
+      "name": "flag-bw",
+      "tags": [
+        "flag-bw",
+        "botswana flag",
+        "country flag"
+      ]
     },
     "44": {
       "x": 264,
-      "y": 132
+      "y": 132,
+      "name": "flag-by",
+      "tags": [
+        "flag-by",
+        "belarus flag",
+        "country flag"
+      ]
     },
     "45": {
       "x": 330,
-      "y": 132
+      "y": 132,
+      "name": "flag-bz",
+      "tags": [
+        "flag-bz",
+        "belize flag",
+        "country flag"
+      ]
     },
     "46": {
       "x": 396,
-      "y": 132
+      "y": 132,
+      "name": "flag-ca",
+      "tags": [
+        "flag-ca",
+        "canada flag",
+        "country flag"
+      ]
     },
     "47": {
       "x": 462,
-      "y": 132
+      "y": 132,
+      "name": "flag-cc",
+      "tags": [
+        "flag-cc",
+        "cocos (keeling) islands flag",
+        "country flag"
+      ]
     },
     "48": {
       "x": 528,
-      "y": 132
+      "y": 132,
+      "name": "flag-cd",
+      "tags": [
+        "flag-cd",
+        "congo - kinshasa flag",
+        "country flag"
+      ]
     },
     "49": {
       "x": 594,
-      "y": 132
+      "y": 132,
+      "name": "flag-cf",
+      "tags": [
+        "flag-cf",
+        "central african republic flag",
+        "country flag"
+      ]
     },
     "50": {
       "x": 660,
-      "y": 132
+      "y": 132,
+      "name": "flag-cg",
+      "tags": [
+        "flag-cg",
+        "congo - brazzaville flag",
+        "country flag"
+      ]
     },
     "51": {
       "x": 726,
-      "y": 132
+      "y": 132,
+      "name": "flag-ch",
+      "tags": [
+        "flag-ch",
+        "switzerland flag",
+        "country flag"
+      ]
     },
     "52": {
       "x": 792,
-      "y": 132
+      "y": 132,
+      "name": "flag-ci",
+      "tags": [
+        "flag-ci",
+        "côte d’ivoire flag",
+        "country flag"
+      ]
     },
     "53": {
       "x": 858,
-      "y": 132
+      "y": 132,
+      "name": "flag-ck",
+      "tags": [
+        "flag-ck",
+        "cook islands flag",
+        "country flag"
+      ]
     },
     "54": {
       "x": 924,
-      "y": 132
+      "y": 132,
+      "name": "flag-cl",
+      "tags": [
+        "flag-cl",
+        "chile flag",
+        "country flag"
+      ]
     },
     "55": {
       "x": 990,
-      "y": 132
+      "y": 132,
+      "name": "flag-cm",
+      "tags": [
+        "flag-cm",
+        "cameroon flag",
+        "country flag"
+      ]
     },
     "56": {
       "x": 1056,
-      "y": 132
+      "y": 132,
+      "name": "cn",
+      "tags": [
+        "cn",
+        "flag-cn",
+        "china flag",
+        "country flag"
+      ]
     },
     "57": {
       "x": 1122,
-      "y": 132
+      "y": 132,
+      "name": "flag-co",
+      "tags": [
+        "flag-co",
+        "colombia flag",
+        "country flag"
+      ]
     },
     "58": {
       "x": 1188,
-      "y": 132
+      "y": 132,
+      "name": "flag-cp",
+      "tags": [
+        "flag-cp",
+        "clipperton island flag",
+        "country flag"
+      ]
     },
     "59": {
       "x": 1254,
-      "y": 132
+      "y": 132,
+      "name": "flag-cr",
+      "tags": [
+        "flag-cr",
+        "costa rica flag",
+        "country flag"
+      ]
     },
     "60": {
       "x": 0,
-      "y": 198
+      "y": 198,
+      "name": "flag-cu",
+      "tags": [
+        "flag-cu",
+        "cuba flag",
+        "country flag"
+      ]
     },
     "61": {
       "x": 66,
-      "y": 198
+      "y": 198,
+      "name": "flag-cv",
+      "tags": [
+        "flag-cv",
+        "cape verde flag",
+        "country flag"
+      ]
     },
     "62": {
       "x": 132,
-      "y": 198
+      "y": 198,
+      "name": "flag-cw",
+      "tags": [
+        "flag-cw",
+        "curaçao flag",
+        "country flag"
+      ]
     },
     "63": {
       "x": 198,
-      "y": 198
+      "y": 198,
+      "name": "flag-cx",
+      "tags": [
+        "flag-cx",
+        "christmas island flag",
+        "country flag"
+      ]
     },
     "64": {
       "x": 264,
-      "y": 198
+      "y": 198,
+      "name": "flag-cy",
+      "tags": [
+        "flag-cy",
+        "cyprus flag",
+        "country flag"
+      ]
     },
     "65": {
       "x": 330,
-      "y": 198
+      "y": 198,
+      "name": "flag-cz",
+      "tags": [
+        "flag-cz",
+        "czechia flag",
+        "country flag"
+      ]
     },
     "66": {
       "x": 396,
-      "y": 198
+      "y": 198,
+      "name": "de",
+      "tags": [
+        "de",
+        "flag-de",
+        "germany flag",
+        "country flag"
+      ]
     },
     "67": {
       "x": 462,
-      "y": 198
+      "y": 198,
+      "name": "flag-dg",
+      "tags": [
+        "flag-dg",
+        "diego garcia flag",
+        "country flag"
+      ]
     },
     "68": {
       "x": 528,
-      "y": 198
+      "y": 198,
+      "name": "flag-dj",
+      "tags": [
+        "flag-dj",
+        "djibouti flag",
+        "country flag"
+      ]
     },
     "69": {
       "x": 594,
-      "y": 198
+      "y": 198,
+      "name": "flag-dk",
+      "tags": [
+        "flag-dk",
+        "denmark flag",
+        "country flag"
+      ]
     },
     "70": {
       "x": 660,
-      "y": 198
+      "y": 198,
+      "name": "flag-dm",
+      "tags": [
+        "flag-dm",
+        "dominica flag",
+        "country flag"
+      ]
     },
     "71": {
       "x": 726,
-      "y": 198
+      "y": 198,
+      "name": "flag-do",
+      "tags": [
+        "flag-do",
+        "dominican republic flag",
+        "country flag"
+      ]
     },
     "72": {
       "x": 792,
-      "y": 198
+      "y": 198,
+      "name": "flag-dz",
+      "tags": [
+        "flag-dz",
+        "algeria flag",
+        "country flag"
+      ]
     },
     "73": {
       "x": 858,
-      "y": 198
+      "y": 198,
+      "name": "flag-ea",
+      "tags": [
+        "flag-ea",
+        "ceuta & melilla flag",
+        "country flag"
+      ]
     },
     "74": {
       "x": 924,
-      "y": 198
+      "y": 198,
+      "name": "flag-ec",
+      "tags": [
+        "flag-ec",
+        "ecuador flag",
+        "country flag"
+      ]
     },
     "75": {
       "x": 990,
-      "y": 198
+      "y": 198,
+      "name": "flag-ee",
+      "tags": [
+        "flag-ee",
+        "estonia flag",
+        "country flag"
+      ]
     },
     "76": {
       "x": 1056,
-      "y": 198
+      "y": 198,
+      "name": "flag-eg",
+      "tags": [
+        "flag-eg",
+        "egypt flag",
+        "country flag"
+      ]
     },
     "77": {
       "x": 1122,
-      "y": 198
+      "y": 198,
+      "name": "flag-eh",
+      "tags": [
+        "flag-eh",
+        "western sahara flag",
+        "country flag"
+      ]
     },
     "78": {
       "x": 1188,
-      "y": 198
+      "y": 198,
+      "name": "flag-er",
+      "tags": [
+        "flag-er",
+        "eritrea flag",
+        "country flag"
+      ]
     },
     "79": {
       "x": 1254,
-      "y": 198
+      "y": 198,
+      "name": "es",
+      "tags": [
+        "es",
+        "flag-es",
+        "spain flag",
+        "country flag"
+      ]
     },
     "80": {
       "x": 0,
-      "y": 264
+      "y": 264,
+      "name": "flag-et",
+      "tags": [
+        "flag-et",
+        "ethiopia flag",
+        "country flag"
+      ]
     },
     "81": {
       "x": 66,
-      "y": 264
+      "y": 264,
+      "name": "flag-eu",
+      "tags": [
+        "flag-eu",
+        "european union flag",
+        "country flag"
+      ]
     },
     "82": {
       "x": 132,
-      "y": 264
+      "y": 264,
+      "name": "flag-fi",
+      "tags": [
+        "flag-fi",
+        "finland flag",
+        "country flag"
+      ]
     },
     "83": {
       "x": 198,
-      "y": 264
+      "y": 264,
+      "name": "flag-fj",
+      "tags": [
+        "flag-fj",
+        "fiji flag",
+        "country flag"
+      ]
     },
     "84": {
       "x": 264,
-      "y": 264
+      "y": 264,
+      "name": "flag-fk",
+      "tags": [
+        "flag-fk",
+        "falkland islands flag",
+        "country flag"
+      ]
     },
     "85": {
       "x": 330,
-      "y": 264
+      "y": 264,
+      "name": "flag-fm",
+      "tags": [
+        "flag-fm",
+        "micronesia flag",
+        "country flag"
+      ]
     },
     "86": {
       "x": 396,
-      "y": 264
+      "y": 264,
+      "name": "flag-fo",
+      "tags": [
+        "flag-fo",
+        "faroe islands flag",
+        "country flag"
+      ]
     },
     "87": {
       "x": 462,
-      "y": 264
+      "y": 264,
+      "name": "fr",
+      "tags": [
+        "fr",
+        "flag-fr",
+        "france flag",
+        "country flag"
+      ]
     },
     "88": {
       "x": 528,
-      "y": 264
+      "y": 264,
+      "name": "flag-ga",
+      "tags": [
+        "flag-ga",
+        "gabon flag",
+        "country flag"
+      ]
     },
     "89": {
       "x": 594,
-      "y": 264
+      "y": 264,
+      "name": "gb",
+      "tags": [
+        "gb",
+        "uk",
+        "flag-gb",
+        "united kingdom flag",
+        "country flag"
+      ]
     },
     "90": {
       "x": 660,
-      "y": 264
+      "y": 264,
+      "name": "flag-gd",
+      "tags": [
+        "flag-gd",
+        "grenada flag",
+        "country flag"
+      ]
     },
     "91": {
       "x": 726,
-      "y": 264
+      "y": 264,
+      "name": "flag-ge",
+      "tags": [
+        "flag-ge",
+        "georgia flag",
+        "country flag"
+      ]
     },
     "92": {
       "x": 792,
-      "y": 264
+      "y": 264,
+      "name": "flag-gf",
+      "tags": [
+        "flag-gf",
+        "french guiana flag",
+        "country flag"
+      ]
     },
     "93": {
       "x": 858,
-      "y": 264
+      "y": 264,
+      "name": "flag-gg",
+      "tags": [
+        "flag-gg",
+        "guernsey flag",
+        "country flag"
+      ]
     },
     "94": {
       "x": 924,
-      "y": 264
+      "y": 264,
+      "name": "flag-gh",
+      "tags": [
+        "flag-gh",
+        "ghana flag",
+        "country flag"
+      ]
     },
     "95": {
       "x": 990,
-      "y": 264
+      "y": 264,
+      "name": "flag-gi",
+      "tags": [
+        "flag-gi",
+        "gibraltar flag",
+        "country flag"
+      ]
     },
     "96": {
       "x": 1056,
-      "y": 264
+      "y": 264,
+      "name": "flag-gl",
+      "tags": [
+        "flag-gl",
+        "greenland flag",
+        "country flag"
+      ]
     },
     "97": {
       "x": 1122,
-      "y": 264
+      "y": 264,
+      "name": "flag-gm",
+      "tags": [
+        "flag-gm",
+        "gambia flag",
+        "country flag"
+      ]
     },
     "98": {
       "x": 1188,
-      "y": 264
+      "y": 264,
+      "name": "flag-gn",
+      "tags": [
+        "flag-gn",
+        "guinea flag",
+        "country flag"
+      ]
     },
     "99": {
       "x": 1254,
-      "y": 264
+      "y": 264,
+      "name": "flag-gp",
+      "tags": [
+        "flag-gp",
+        "guadeloupe flag",
+        "country flag"
+      ]
     },
     "100": {
       "x": 0,
-      "y": 330
+      "y": 330,
+      "name": "flag-gq",
+      "tags": [
+        "flag-gq",
+        "equatorial guinea flag",
+        "country flag"
+      ]
     },
     "101": {
       "x": 66,
-      "y": 330
+      "y": 330,
+      "name": "flag-gr",
+      "tags": [
+        "flag-gr",
+        "greece flag",
+        "country flag"
+      ]
     },
     "102": {
       "x": 132,
-      "y": 330
+      "y": 330,
+      "name": "flag-gs",
+      "tags": [
+        "flag-gs",
+        "south georgia & south sandwich islands flag",
+        "country flag"
+      ]
     },
     "103": {
       "x": 198,
-      "y": 330
+      "y": 330,
+      "name": "flag-gt",
+      "tags": [
+        "flag-gt",
+        "guatemala flag",
+        "country flag"
+      ]
     },
     "104": {
       "x": 264,
-      "y": 330
+      "y": 330,
+      "name": "flag-gu",
+      "tags": [
+        "flag-gu",
+        "guam flag",
+        "country flag"
+      ]
     },
     "105": {
       "x": 330,
-      "y": 330
+      "y": 330,
+      "name": "flag-gw",
+      "tags": [
+        "flag-gw",
+        "guinea-bissau flag",
+        "country flag"
+      ]
     },
     "106": {
       "x": 396,
-      "y": 330
+      "y": 330,
+      "name": "flag-gy",
+      "tags": [
+        "flag-gy",
+        "guyana flag",
+        "country flag"
+      ]
     },
     "107": {
       "x": 462,
-      "y": 330
+      "y": 330,
+      "name": "flag-hk",
+      "tags": [
+        "flag-hk",
+        "hong kong sar china flag",
+        "country flag"
+      ]
     },
     "108": {
       "x": 528,
-      "y": 330
+      "y": 330,
+      "name": "flag-hm",
+      "tags": [
+        "flag-hm",
+        "heard & mcdonald islands flag",
+        "country flag"
+      ]
     },
     "109": {
       "x": 594,
-      "y": 330
+      "y": 330,
+      "name": "flag-hn",
+      "tags": [
+        "flag-hn",
+        "honduras flag",
+        "country flag"
+      ]
     },
     "110": {
       "x": 660,
-      "y": 330
+      "y": 330,
+      "name": "flag-hr",
+      "tags": [
+        "flag-hr",
+        "croatia flag",
+        "country flag"
+      ]
     },
     "111": {
       "x": 726,
-      "y": 330
+      "y": 330,
+      "name": "flag-ht",
+      "tags": [
+        "flag-ht",
+        "haiti flag",
+        "country flag"
+      ]
     },
     "112": {
       "x": 792,
-      "y": 330
+      "y": 330,
+      "name": "flag-hu",
+      "tags": [
+        "flag-hu",
+        "hungary flag",
+        "country flag"
+      ]
     },
     "113": {
       "x": 858,
-      "y": 330
+      "y": 330,
+      "name": "flag-ic",
+      "tags": [
+        "flag-ic",
+        "canary islands flag",
+        "country flag"
+      ]
     },
     "114": {
       "x": 924,
-      "y": 330
+      "y": 330,
+      "name": "flag-id",
+      "tags": [
+        "flag-id",
+        "indonesia flag",
+        "country flag"
+      ]
     },
     "115": {
       "x": 990,
-      "y": 330
+      "y": 330,
+      "name": "flag-ie",
+      "tags": [
+        "flag-ie",
+        "ireland flag",
+        "country flag"
+      ]
     },
     "116": {
       "x": 1056,
-      "y": 330
+      "y": 330,
+      "name": "flag-il",
+      "tags": [
+        "flag-il",
+        "israel flag",
+        "country flag"
+      ]
     },
     "117": {
       "x": 1122,
-      "y": 330
+      "y": 330,
+      "name": "flag-im",
+      "tags": [
+        "flag-im",
+        "isle of man flag",
+        "country flag"
+      ]
     },
     "118": {
       "x": 1188,
-      "y": 330
+      "y": 330,
+      "name": "flag-in",
+      "tags": [
+        "flag-in",
+        "india flag",
+        "country flag"
+      ]
     },
     "119": {
       "x": 1254,
-      "y": 330
+      "y": 330,
+      "name": "flag-io",
+      "tags": [
+        "flag-io",
+        "british indian ocean territory flag",
+        "country flag"
+      ]
     },
     "120": {
       "x": 0,
-      "y": 396
+      "y": 396,
+      "name": "flag-iq",
+      "tags": [
+        "flag-iq",
+        "iraq flag",
+        "country flag"
+      ]
     },
     "121": {
       "x": 66,
-      "y": 396
+      "y": 396,
+      "name": "flag-ir",
+      "tags": [
+        "flag-ir",
+        "iran flag",
+        "country flag"
+      ]
     },
     "122": {
       "x": 132,
-      "y": 396
+      "y": 396,
+      "name": "flag-is",
+      "tags": [
+        "flag-is",
+        "iceland flag",
+        "country flag"
+      ]
     },
     "123": {
       "x": 198,
-      "y": 396
+      "y": 396,
+      "name": "it",
+      "tags": [
+        "it",
+        "flag-it",
+        "italy flag",
+        "country flag"
+      ]
     },
     "124": {
       "x": 264,
-      "y": 396
+      "y": 396,
+      "name": "flag-je",
+      "tags": [
+        "flag-je",
+        "jersey flag",
+        "country flag"
+      ]
     },
     "125": {
       "x": 330,
-      "y": 396
+      "y": 396,
+      "name": "flag-jm",
+      "tags": [
+        "flag-jm",
+        "jamaica flag",
+        "country flag"
+      ]
     },
     "126": {
       "x": 396,
-      "y": 396
+      "y": 396,
+      "name": "flag-jo",
+      "tags": [
+        "flag-jo",
+        "jordan flag",
+        "country flag"
+      ]
     },
     "127": {
       "x": 462,
-      "y": 396
+      "y": 396,
+      "name": "jp",
+      "tags": [
+        "jp",
+        "flag-jp",
+        "japan flag",
+        "country flag"
+      ]
     },
     "128": {
       "x": 528,
-      "y": 396
+      "y": 396,
+      "name": "flag-ke",
+      "tags": [
+        "flag-ke",
+        "kenya flag",
+        "country flag"
+      ]
     },
     "129": {
       "x": 594,
-      "y": 396
+      "y": 396,
+      "name": "flag-kg",
+      "tags": [
+        "flag-kg",
+        "kyrgyzstan flag",
+        "country flag"
+      ]
     },
     "130": {
       "x": 660,
-      "y": 396
+      "y": 396,
+      "name": "flag-kh",
+      "tags": [
+        "flag-kh",
+        "cambodia flag",
+        "country flag"
+      ]
     },
     "131": {
       "x": 726,
-      "y": 396
+      "y": 396,
+      "name": "flag-ki",
+      "tags": [
+        "flag-ki",
+        "kiribati flag",
+        "country flag"
+      ]
     },
     "132": {
       "x": 792,
-      "y": 396
+      "y": 396,
+      "name": "flag-km",
+      "tags": [
+        "flag-km",
+        "comoros flag",
+        "country flag"
+      ]
     },
     "133": {
       "x": 858,
-      "y": 396
+      "y": 396,
+      "name": "flag-kn",
+      "tags": [
+        "flag-kn",
+        "st. kitts & nevis flag",
+        "country flag"
+      ]
     },
     "134": {
       "x": 924,
-      "y": 396
+      "y": 396,
+      "name": "flag-kp",
+      "tags": [
+        "flag-kp",
+        "north korea flag",
+        "country flag"
+      ]
     },
     "135": {
       "x": 990,
-      "y": 396
+      "y": 396,
+      "name": "kr",
+      "tags": [
+        "kr",
+        "flag-kr",
+        "south korea flag",
+        "country flag"
+      ]
     },
     "136": {
       "x": 1056,
-      "y": 396
+      "y": 396,
+      "name": "flag-kw",
+      "tags": [
+        "flag-kw",
+        "kuwait flag",
+        "country flag"
+      ]
     },
     "137": {
       "x": 1122,
-      "y": 396
+      "y": 396,
+      "name": "flag-ky",
+      "tags": [
+        "flag-ky",
+        "cayman islands flag",
+        "country flag"
+      ]
     },
     "138": {
       "x": 1188,
-      "y": 396
+      "y": 396,
+      "name": "flag-kz",
+      "tags": [
+        "flag-kz",
+        "kazakhstan flag",
+        "country flag"
+      ]
     },
     "139": {
       "x": 1254,
-      "y": 396
+      "y": 396,
+      "name": "flag-la",
+      "tags": [
+        "flag-la",
+        "laos flag",
+        "country flag"
+      ]
     },
     "140": {
       "x": 0,
-      "y": 462
+      "y": 462,
+      "name": "flag-lb",
+      "tags": [
+        "flag-lb",
+        "lebanon flag",
+        "country flag"
+      ]
     },
     "141": {
       "x": 66,
-      "y": 462
+      "y": 462,
+      "name": "flag-lc",
+      "tags": [
+        "flag-lc",
+        "st. lucia flag",
+        "country flag"
+      ]
     },
     "142": {
       "x": 132,
-      "y": 462
+      "y": 462,
+      "name": "flag-li",
+      "tags": [
+        "flag-li",
+        "liechtenstein flag",
+        "country flag"
+      ]
     },
     "143": {
       "x": 198,
-      "y": 462
+      "y": 462,
+      "name": "flag-lk",
+      "tags": [
+        "flag-lk",
+        "sri lanka flag",
+        "country flag"
+      ]
     },
     "144": {
       "x": 264,
-      "y": 462
+      "y": 462,
+      "name": "flag-lr",
+      "tags": [
+        "flag-lr",
+        "liberia flag",
+        "country flag"
+      ]
     },
     "145": {
       "x": 330,
-      "y": 462
+      "y": 462,
+      "name": "flag-ls",
+      "tags": [
+        "flag-ls",
+        "lesotho flag",
+        "country flag"
+      ]
     },
     "146": {
       "x": 396,
-      "y": 462
+      "y": 462,
+      "name": "flag-lt",
+      "tags": [
+        "flag-lt",
+        "lithuania flag",
+        "country flag"
+      ]
     },
     "147": {
       "x": 462,
-      "y": 462
+      "y": 462,
+      "name": "flag-lu",
+      "tags": [
+        "flag-lu",
+        "luxembourg flag",
+        "country flag"
+      ]
     },
     "148": {
       "x": 528,
-      "y": 462
+      "y": 462,
+      "name": "flag-lv",
+      "tags": [
+        "flag-lv",
+        "latvia flag",
+        "country flag"
+      ]
     },
     "149": {
       "x": 594,
-      "y": 462
+      "y": 462,
+      "name": "flag-ly",
+      "tags": [
+        "flag-ly",
+        "libya flag",
+        "country flag"
+      ]
     },
     "150": {
       "x": 660,
-      "y": 462
+      "y": 462,
+      "name": "flag-ma",
+      "tags": [
+        "flag-ma",
+        "morocco flag",
+        "country flag"
+      ]
     },
     "151": {
       "x": 726,
-      "y": 462
+      "y": 462,
+      "name": "flag-mc",
+      "tags": [
+        "flag-mc",
+        "monaco flag",
+        "country flag"
+      ]
     },
     "152": {
       "x": 792,
-      "y": 462
+      "y": 462,
+      "name": "flag-md",
+      "tags": [
+        "flag-md",
+        "moldova flag",
+        "country flag"
+      ]
     },
     "153": {
       "x": 858,
-      "y": 462
+      "y": 462,
+      "name": "flag-me",
+      "tags": [
+        "flag-me",
+        "montenegro flag",
+        "country flag"
+      ]
     },
     "154": {
       "x": 924,
-      "y": 462
+      "y": 462,
+      "name": "flag-mf",
+      "tags": [
+        "flag-mf",
+        "st. martin flag",
+        "country flag"
+      ]
     },
     "155": {
       "x": 990,
-      "y": 462
+      "y": 462,
+      "name": "flag-mg",
+      "tags": [
+        "flag-mg",
+        "madagascar flag",
+        "country flag"
+      ]
     },
     "156": {
       "x": 1056,
-      "y": 462
+      "y": 462,
+      "name": "flag-mh",
+      "tags": [
+        "flag-mh",
+        "marshall islands flag",
+        "country flag"
+      ]
     },
     "157": {
       "x": 1122,
-      "y": 462
+      "y": 462,
+      "name": "flag-mk",
+      "tags": [
+        "flag-mk",
+        "north macedonia flag",
+        "country flag"
+      ]
     },
     "158": {
       "x": 1188,
-      "y": 462
+      "y": 462,
+      "name": "flag-ml",
+      "tags": [
+        "flag-ml",
+        "mali flag",
+        "country flag"
+      ]
     },
     "159": {
       "x": 1254,
-      "y": 462
+      "y": 462,
+      "name": "flag-mm",
+      "tags": [
+        "flag-mm",
+        "myanmar (burma) flag",
+        "country flag"
+      ]
     },
     "160": {
       "x": 0,
-      "y": 528
+      "y": 528,
+      "name": "flag-mn",
+      "tags": [
+        "flag-mn",
+        "mongolia flag",
+        "country flag"
+      ]
     },
     "161": {
       "x": 66,
-      "y": 528
+      "y": 528,
+      "name": "flag-mo",
+      "tags": [
+        "flag-mo",
+        "macao sar china flag",
+        "country flag"
+      ]
     },
     "162": {
       "x": 132,
-      "y": 528
+      "y": 528,
+      "name": "flag-mp",
+      "tags": [
+        "flag-mp",
+        "northern mariana islands flag",
+        "country flag"
+      ]
     },
     "163": {
       "x": 198,
-      "y": 528
+      "y": 528,
+      "name": "flag-mq",
+      "tags": [
+        "flag-mq",
+        "martinique flag",
+        "country flag"
+      ]
     },
     "164": {
       "x": 264,
-      "y": 528
+      "y": 528,
+      "name": "flag-mr",
+      "tags": [
+        "flag-mr",
+        "mauritania flag",
+        "country flag"
+      ]
     },
     "165": {
       "x": 330,
-      "y": 528
+      "y": 528,
+      "name": "flag-ms",
+      "tags": [
+        "flag-ms",
+        "montserrat flag",
+        "country flag"
+      ]
     },
     "166": {
       "x": 396,
-      "y": 528
+      "y": 528,
+      "name": "flag-mt",
+      "tags": [
+        "flag-mt",
+        "malta flag",
+        "country flag"
+      ]
     },
     "167": {
       "x": 462,
-      "y": 528
+      "y": 528,
+      "name": "flag-mu",
+      "tags": [
+        "flag-mu",
+        "mauritius flag",
+        "country flag"
+      ]
     },
     "168": {
       "x": 528,
-      "y": 528
+      "y": 528,
+      "name": "flag-mv",
+      "tags": [
+        "flag-mv",
+        "maldives flag",
+        "country flag"
+      ]
     },
     "169": {
       "x": 594,
-      "y": 528
+      "y": 528,
+      "name": "flag-mw",
+      "tags": [
+        "flag-mw",
+        "malawi flag",
+        "country flag"
+      ]
     },
     "170": {
       "x": 660,
-      "y": 528
+      "y": 528,
+      "name": "flag-mx",
+      "tags": [
+        "flag-mx",
+        "mexico flag",
+        "country flag"
+      ]
     },
     "171": {
       "x": 726,
-      "y": 528
+      "y": 528,
+      "name": "flag-my",
+      "tags": [
+        "flag-my",
+        "malaysia flag",
+        "country flag"
+      ]
     },
     "172": {
       "x": 792,
-      "y": 528
+      "y": 528,
+      "name": "flag-mz",
+      "tags": [
+        "flag-mz",
+        "mozambique flag",
+        "country flag"
+      ]
     },
     "173": {
       "x": 858,
-      "y": 528
+      "y": 528,
+      "name": "flag-na",
+      "tags": [
+        "flag-na",
+        "namibia flag",
+        "country flag"
+      ]
     },
     "174": {
       "x": 924,
-      "y": 528
+      "y": 528,
+      "name": "flag-nc",
+      "tags": [
+        "flag-nc",
+        "new caledonia flag",
+        "country flag"
+      ]
     },
     "175": {
       "x": 990,
-      "y": 528
+      "y": 528,
+      "name": "flag-ne",
+      "tags": [
+        "flag-ne",
+        "niger flag",
+        "country flag"
+      ]
     },
     "176": {
       "x": 1056,
-      "y": 528
+      "y": 528,
+      "name": "flag-nf",
+      "tags": [
+        "flag-nf",
+        "norfolk island flag",
+        "country flag"
+      ]
     },
     "177": {
       "x": 1122,
-      "y": 528
+      "y": 528,
+      "name": "flag-ng",
+      "tags": [
+        "flag-ng",
+        "nigeria flag",
+        "country flag"
+      ]
     },
     "178": {
       "x": 1188,
-      "y": 528
+      "y": 528,
+      "name": "flag-ni",
+      "tags": [
+        "flag-ni",
+        "nicaragua flag",
+        "country flag"
+      ]
     },
     "179": {
       "x": 1254,
-      "y": 528
+      "y": 528,
+      "name": "flag-nl",
+      "tags": [
+        "flag-nl",
+        "netherlands flag",
+        "country flag"
+      ]
     },
     "180": {
       "x": 0,
-      "y": 594
+      "y": 594,
+      "name": "flag-no",
+      "tags": [
+        "flag-no",
+        "norway flag",
+        "country flag"
+      ]
     },
     "181": {
       "x": 66,
-      "y": 594
+      "y": 594,
+      "name": "flag-np",
+      "tags": [
+        "flag-np",
+        "nepal flag",
+        "country flag"
+      ]
     },
     "182": {
       "x": 132,
-      "y": 594
+      "y": 594,
+      "name": "flag-nr",
+      "tags": [
+        "flag-nr",
+        "nauru flag",
+        "country flag"
+      ]
     },
     "183": {
       "x": 198,
-      "y": 594
+      "y": 594,
+      "name": "flag-nu",
+      "tags": [
+        "flag-nu",
+        "niue flag",
+        "country flag"
+      ]
     },
     "184": {
       "x": 264,
-      "y": 594
+      "y": 594,
+      "name": "flag-nz",
+      "tags": [
+        "flag-nz",
+        "new zealand flag",
+        "country flag"
+      ]
     },
     "185": {
       "x": 330,
-      "y": 594
+      "y": 594,
+      "name": "flag-om",
+      "tags": [
+        "flag-om",
+        "oman flag",
+        "country flag"
+      ]
     },
     "186": {
       "x": 396,
-      "y": 594
+      "y": 594,
+      "name": "flag-pa",
+      "tags": [
+        "flag-pa",
+        "panama flag",
+        "country flag"
+      ]
     },
     "187": {
       "x": 462,
-      "y": 594
+      "y": 594,
+      "name": "flag-pe",
+      "tags": [
+        "flag-pe",
+        "peru flag",
+        "country flag"
+      ]
     },
     "188": {
       "x": 528,
-      "y": 594
+      "y": 594,
+      "name": "flag-pf",
+      "tags": [
+        "flag-pf",
+        "french polynesia flag",
+        "country flag"
+      ]
     },
     "189": {
       "x": 594,
-      "y": 594
+      "y": 594,
+      "name": "flag-pg",
+      "tags": [
+        "flag-pg",
+        "papua new guinea flag",
+        "country flag"
+      ]
     },
     "190": {
       "x": 660,
-      "y": 594
+      "y": 594,
+      "name": "flag-ph",
+      "tags": [
+        "flag-ph",
+        "philippines flag",
+        "country flag"
+      ]
     },
     "191": {
       "x": 726,
-      "y": 594
+      "y": 594,
+      "name": "flag-pk",
+      "tags": [
+        "flag-pk",
+        "pakistan flag",
+        "country flag"
+      ]
     },
     "192": {
       "x": 792,
-      "y": 594
+      "y": 594,
+      "name": "flag-pl",
+      "tags": [
+        "flag-pl",
+        "poland flag",
+        "country flag"
+      ]
     },
     "193": {
       "x": 858,
-      "y": 594
+      "y": 594,
+      "name": "flag-pm",
+      "tags": [
+        "flag-pm",
+        "st. pierre & miquelon flag",
+        "country flag"
+      ]
     },
     "194": {
       "x": 924,
-      "y": 594
+      "y": 594,
+      "name": "flag-pn",
+      "tags": [
+        "flag-pn",
+        "pitcairn islands flag",
+        "country flag"
+      ]
     },
     "195": {
       "x": 990,
-      "y": 594
+      "y": 594,
+      "name": "flag-pr",
+      "tags": [
+        "flag-pr",
+        "puerto rico flag",
+        "country flag"
+      ]
     },
     "196": {
       "x": 1056,
-      "y": 594
+      "y": 594,
+      "name": "flag-ps",
+      "tags": [
+        "flag-ps",
+        "palestinian territories flag",
+        "country flag"
+      ]
     },
     "197": {
       "x": 1122,
-      "y": 594
+      "y": 594,
+      "name": "flag-pt",
+      "tags": [
+        "flag-pt",
+        "portugal flag",
+        "country flag"
+      ]
     },
     "198": {
       "x": 1188,
-      "y": 594
+      "y": 594,
+      "name": "flag-pw",
+      "tags": [
+        "flag-pw",
+        "palau flag",
+        "country flag"
+      ]
     },
     "199": {
       "x": 1254,
-      "y": 594
+      "y": 594,
+      "name": "flag-py",
+      "tags": [
+        "flag-py",
+        "paraguay flag",
+        "country flag"
+      ]
     },
     "200": {
       "x": 0,
-      "y": 660
+      "y": 660,
+      "name": "flag-qa",
+      "tags": [
+        "flag-qa",
+        "qatar flag",
+        "country flag"
+      ]
     },
     "201": {
       "x": 66,
-      "y": 660
+      "y": 660,
+      "name": "flag-re",
+      "tags": [
+        "flag-re",
+        "réunion flag",
+        "country flag"
+      ]
     },
     "202": {
       "x": 132,
-      "y": 660
+      "y": 660,
+      "name": "flag-ro",
+      "tags": [
+        "flag-ro",
+        "romania flag",
+        "country flag"
+      ]
     },
     "203": {
       "x": 198,
-      "y": 660
+      "y": 660,
+      "name": "flag-rs",
+      "tags": [
+        "flag-rs",
+        "serbia flag",
+        "country flag"
+      ]
     },
     "204": {
       "x": 264,
-      "y": 660
+      "y": 660,
+      "name": "ru",
+      "tags": [
+        "ru",
+        "flag-ru",
+        "russia flag",
+        "country flag"
+      ]
     },
     "205": {
       "x": 330,
-      "y": 660
+      "y": 660,
+      "name": "flag-rw",
+      "tags": [
+        "flag-rw",
+        "rwanda flag",
+        "country flag"
+      ]
     },
     "206": {
       "x": 396,
-      "y": 660
+      "y": 660,
+      "name": "flag-sa",
+      "tags": [
+        "flag-sa",
+        "saudi arabia flag",
+        "country flag"
+      ]
     },
     "207": {
       "x": 462,
-      "y": 660
+      "y": 660,
+      "name": "flag-sb",
+      "tags": [
+        "flag-sb",
+        "solomon islands flag",
+        "country flag"
+      ]
     },
     "208": {
       "x": 528,
-      "y": 660
+      "y": 660,
+      "name": "flag-sc",
+      "tags": [
+        "flag-sc",
+        "seychelles flag",
+        "country flag"
+      ]
     },
     "209": {
       "x": 594,
-      "y": 660
+      "y": 660,
+      "name": "flag-sd",
+      "tags": [
+        "flag-sd",
+        "sudan flag",
+        "country flag"
+      ]
     },
     "210": {
       "x": 660,
-      "y": 660
+      "y": 660,
+      "name": "flag-se",
+      "tags": [
+        "flag-se",
+        "sweden flag",
+        "country flag"
+      ]
     },
     "211": {
       "x": 726,
-      "y": 660
+      "y": 660,
+      "name": "flag-sg",
+      "tags": [
+        "flag-sg",
+        "singapore flag",
+        "country flag"
+      ]
     },
     "212": {
       "x": 792,
-      "y": 660
+      "y": 660,
+      "name": "flag-sh",
+      "tags": [
+        "flag-sh",
+        "st. helena flag",
+        "country flag"
+      ]
     },
     "213": {
       "x": 858,
-      "y": 660
+      "y": 660,
+      "name": "flag-si",
+      "tags": [
+        "flag-si",
+        "slovenia flag",
+        "country flag"
+      ]
     },
     "214": {
       "x": 924,
-      "y": 660
+      "y": 660,
+      "name": "flag-sj",
+      "tags": [
+        "flag-sj",
+        "svalbard & jan mayen flag",
+        "country flag"
+      ]
     },
     "215": {
       "x": 990,
-      "y": 660
+      "y": 660,
+      "name": "flag-sk",
+      "tags": [
+        "flag-sk",
+        "slovakia flag",
+        "country flag"
+      ]
     },
     "216": {
       "x": 1056,
-      "y": 660
+      "y": 660,
+      "name": "flag-sl",
+      "tags": [
+        "flag-sl",
+        "sierra leone flag",
+        "country flag"
+      ]
     },
     "217": {
       "x": 1122,
-      "y": 660
+      "y": 660,
+      "name": "flag-sm",
+      "tags": [
+        "flag-sm",
+        "san marino flag",
+        "country flag"
+      ]
     },
     "218": {
       "x": 1188,
-      "y": 660
+      "y": 660,
+      "name": "flag-sn",
+      "tags": [
+        "flag-sn",
+        "senegal flag",
+        "country flag"
+      ]
     },
     "219": {
       "x": 1254,
-      "y": 660
+      "y": 660,
+      "name": "flag-so",
+      "tags": [
+        "flag-so",
+        "somalia flag",
+        "country flag"
+      ]
     },
     "220": {
       "x": 0,
-      "y": 726
+      "y": 726,
+      "name": "flag-sr",
+      "tags": [
+        "flag-sr",
+        "suriname flag",
+        "country flag"
+      ]
     },
     "221": {
       "x": 66,
-      "y": 726
+      "y": 726,
+      "name": "flag-ss",
+      "tags": [
+        "flag-ss",
+        "south sudan flag",
+        "country flag"
+      ]
     },
     "222": {
       "x": 132,
-      "y": 726
+      "y": 726,
+      "name": "flag-st",
+      "tags": [
+        "flag-st",
+        "são tomé & príncipe flag",
+        "country flag"
+      ]
     },
     "223": {
       "x": 198,
-      "y": 726
+      "y": 726,
+      "name": "flag-sv",
+      "tags": [
+        "flag-sv",
+        "el salvador flag",
+        "country flag"
+      ]
     },
     "224": {
       "x": 264,
-      "y": 726
+      "y": 726,
+      "name": "flag-sx",
+      "tags": [
+        "flag-sx",
+        "sint maarten flag",
+        "country flag"
+      ]
     },
     "225": {
       "x": 330,
-      "y": 726
+      "y": 726,
+      "name": "flag-sy",
+      "tags": [
+        "flag-sy",
+        "syria flag",
+        "country flag"
+      ]
     },
     "226": {
       "x": 396,
-      "y": 726
+      "y": 726,
+      "name": "flag-sz",
+      "tags": [
+        "flag-sz",
+        "eswatini flag",
+        "country flag"
+      ]
     },
     "227": {
       "x": 462,
-      "y": 726
+      "y": 726,
+      "name": "flag-ta",
+      "tags": [
+        "flag-ta",
+        "tristan da cunha flag",
+        "country flag"
+      ]
     },
     "228": {
       "x": 528,
-      "y": 726
+      "y": 726,
+      "name": "flag-tc",
+      "tags": [
+        "flag-tc",
+        "turks & caicos islands flag",
+        "country flag"
+      ]
     },
     "229": {
       "x": 594,
-      "y": 726
+      "y": 726,
+      "name": "flag-td",
+      "tags": [
+        "flag-td",
+        "chad flag",
+        "country flag"
+      ]
     },
     "230": {
       "x": 660,
-      "y": 726
+      "y": 726,
+      "name": "flag-tf",
+      "tags": [
+        "flag-tf",
+        "french southern territories flag",
+        "country flag"
+      ]
     },
     "231": {
       "x": 726,
-      "y": 726
+      "y": 726,
+      "name": "flag-tg",
+      "tags": [
+        "flag-tg",
+        "togo flag",
+        "country flag"
+      ]
     },
     "232": {
       "x": 792,
-      "y": 726
+      "y": 726,
+      "name": "flag-th",
+      "tags": [
+        "flag-th",
+        "thailand flag",
+        "country flag"
+      ]
     },
     "233": {
       "x": 858,
-      "y": 726
+      "y": 726,
+      "name": "flag-tj",
+      "tags": [
+        "flag-tj",
+        "tajikistan flag",
+        "country flag"
+      ]
     },
     "234": {
       "x": 924,
-      "y": 726
+      "y": 726,
+      "name": "flag-tk",
+      "tags": [
+        "flag-tk",
+        "tokelau flag",
+        "country flag"
+      ]
     },
     "235": {
       "x": 990,
-      "y": 726
+      "y": 726,
+      "name": "flag-tl",
+      "tags": [
+        "flag-tl",
+        "timor-leste flag",
+        "country flag"
+      ]
     },
     "236": {
       "x": 1056,
-      "y": 726
+      "y": 726,
+      "name": "flag-tm",
+      "tags": [
+        "flag-tm",
+        "turkmenistan flag",
+        "country flag"
+      ]
     },
     "237": {
       "x": 1122,
-      "y": 726
+      "y": 726,
+      "name": "flag-tn",
+      "tags": [
+        "flag-tn",
+        "tunisia flag",
+        "country flag"
+      ]
     },
     "238": {
       "x": 1188,
-      "y": 726
+      "y": 726,
+      "name": "flag-to",
+      "tags": [
+        "flag-to",
+        "tonga flag",
+        "country flag"
+      ]
     },
     "239": {
       "x": 1254,
-      "y": 726
+      "y": 726,
+      "name": "flag-tr",
+      "tags": [
+        "flag-tr",
+        "türkiye flag",
+        "country flag"
+      ]
     },
     "240": {
       "x": 0,
-      "y": 792
+      "y": 792,
+      "name": "flag-tt",
+      "tags": [
+        "flag-tt",
+        "trinidad & tobago flag",
+        "country flag"
+      ]
     },
     "241": {
       "x": 66,
-      "y": 792
+      "y": 792,
+      "name": "flag-tv",
+      "tags": [
+        "flag-tv",
+        "tuvalu flag",
+        "country flag"
+      ]
     },
     "242": {
       "x": 132,
-      "y": 792
+      "y": 792,
+      "name": "flag-tw",
+      "tags": [
+        "flag-tw",
+        "taiwan flag",
+        "country flag"
+      ]
     },
     "243": {
       "x": 198,
-      "y": 792
+      "y": 792,
+      "name": "flag-tz",
+      "tags": [
+        "flag-tz",
+        "tanzania flag",
+        "country flag"
+      ]
     },
     "244": {
       "x": 264,
-      "y": 792
+      "y": 792,
+      "name": "flag-ua",
+      "tags": [
+        "flag-ua",
+        "ukraine flag",
+        "country flag"
+      ]
     },
     "245": {
       "x": 330,
-      "y": 792
+      "y": 792,
+      "name": "flag-ug",
+      "tags": [
+        "flag-ug",
+        "uganda flag",
+        "country flag"
+      ]
     },
     "246": {
       "x": 396,
-      "y": 792
+      "y": 792,
+      "name": "flag-um",
+      "tags": [
+        "flag-um",
+        "u.s. outlying islands flag",
+        "country flag"
+      ]
     },
     "247": {
       "x": 462,
-      "y": 792
+      "y": 792,
+      "name": "flag-un",
+      "tags": [
+        "flag-un",
+        "united nations flag",
+        "country flag"
+      ]
     },
     "248": {
       "x": 528,
-      "y": 792
+      "y": 792,
+      "name": "us",
+      "tags": [
+        "us",
+        "flag-us",
+        "united states flag",
+        "country flag"
+      ]
     },
     "249": {
       "x": 594,
-      "y": 792
+      "y": 792,
+      "name": "flag-uy",
+      "tags": [
+        "flag-uy",
+        "uruguay flag",
+        "country flag"
+      ]
     },
     "250": {
       "x": 660,
-      "y": 792
+      "y": 792,
+      "name": "flag-uz",
+      "tags": [
+        "flag-uz",
+        "uzbekistan flag",
+        "country flag"
+      ]
     },
     "251": {
       "x": 726,
-      "y": 792
+      "y": 792,
+      "name": "flag-va",
+      "tags": [
+        "flag-va",
+        "vatican city flag",
+        "country flag"
+      ]
     },
     "252": {
       "x": 792,
-      "y": 792
+      "y": 792,
+      "name": "flag-vc",
+      "tags": [
+        "flag-vc",
+        "st. vincent & grenadines flag",
+        "country flag"
+      ]
     },
     "253": {
       "x": 858,
-      "y": 792
+      "y": 792,
+      "name": "flag-ve",
+      "tags": [
+        "flag-ve",
+        "venezuela flag",
+        "country flag"
+      ]
     },
     "254": {
       "x": 924,
-      "y": 792
+      "y": 792,
+      "name": "flag-vg",
+      "tags": [
+        "flag-vg",
+        "british virgin islands flag",
+        "country flag"
+      ]
     },
     "255": {
       "x": 990,
-      "y": 792
+      "y": 792,
+      "name": "flag-vi",
+      "tags": [
+        "flag-vi",
+        "u.s. virgin islands flag",
+        "country flag"
+      ]
     },
     "256": {
       "x": 1056,
-      "y": 792
+      "y": 792,
+      "name": "flag-vn",
+      "tags": [
+        "flag-vn",
+        "vietnam flag",
+        "country flag"
+      ]
     },
     "257": {
       "x": 1122,
-      "y": 792
+      "y": 792,
+      "name": "flag-vu",
+      "tags": [
+        "flag-vu",
+        "vanuatu flag",
+        "country flag"
+      ]
     },
     "258": {
       "x": 1188,
-      "y": 792
+      "y": 792,
+      "name": "flag-wf",
+      "tags": [
+        "flag-wf",
+        "wallis & futuna flag",
+        "country flag"
+      ]
     },
     "259": {
       "x": 1254,
-      "y": 792
+      "y": 792,
+      "name": "flag-ws",
+      "tags": [
+        "flag-ws",
+        "samoa flag",
+        "country flag"
+      ]
     },
     "260": {
       "x": 0,
-      "y": 858
+      "y": 858,
+      "name": "flag-xk",
+      "tags": [
+        "flag-xk",
+        "kosovo flag",
+        "country flag"
+      ]
     },
     "261": {
       "x": 66,
-      "y": 858
+      "y": 858,
+      "name": "flag-ye",
+      "tags": [
+        "flag-ye",
+        "yemen flag",
+        "country flag"
+      ]
     },
     "262": {
       "x": 132,
-      "y": 858
+      "y": 858,
+      "name": "flag-yt",
+      "tags": [
+        "flag-yt",
+        "mayotte flag",
+        "country flag"
+      ]
     },
     "263": {
       "x": 198,
-      "y": 858
+      "y": 858,
+      "name": "flag-za",
+      "tags": [
+        "flag-za",
+        "south africa flag",
+        "country flag"
+      ]
     },
     "264": {
       "x": 264,
-      "y": 858
+      "y": 858,
+      "name": "flag-zm",
+      "tags": [
+        "flag-zm",
+        "zambia flag",
+        "country flag"
+      ]
     },
     "265": {
       "x": 330,
-      "y": 858
+      "y": 858,
+      "name": "flag-zw",
+      "tags": [
+        "flag-zw",
+        "zimbabwe flag",
+        "country flag"
+      ]
     },
     "266": {
       "x": 396,
-      "y": 858
+      "y": 858,
+      "name": "flag-england",
+      "tags": [
+        "flag-england",
+        "england flag",
+        "subdivision flag"
+      ]
     },
     "267": {
       "x": 462,
-      "y": 858
+      "y": 858,
+      "name": "flag-scotland",
+      "tags": [
+        "flag-scotland",
+        "scotland flag",
+        "subdivision flag"
+      ]
     },
     "268": {
       "x": 528,
-      "y": 858
+      "y": 858,
+      "name": "flag-wales",
+      "tags": [
+        "flag-wales",
+        "wales flag",
+        "subdivision flag"
+      ]
     }
   },
   "meta": {
+    "path": "sprite_sheet_flags.png",
     "size": {
       "w": 1320,
       "h": 924
@@ -1089,7 +2762,6 @@
     "columns": 20,
     "rows": 14,
     "totalFrames": 280,
-    "name": "Флаги",
-    "path": "sprite_sheet_flags.png"
+    "name": "Флаги"
   }
 }

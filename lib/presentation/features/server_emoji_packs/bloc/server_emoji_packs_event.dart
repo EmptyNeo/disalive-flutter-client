@@ -29,15 +29,17 @@ class UploadServerEmoji extends ServerEmojiPacksEvent {
   final int serverId;
   final String name;
   final File file;
+  final bool removeBackground;
 
   const UploadServerEmoji({
     required this.serverId,
     required this.name,
     required this.file,
+    required this.removeBackground,
   });
 
   @override
-  List<Object?> get props => [serverId, name, file.path];
+  List<Object?> get props => [serverId, name, file.path, removeBackground];
 }
 
 class DeleteServerEmoji extends ServerEmojiPacksEvent {

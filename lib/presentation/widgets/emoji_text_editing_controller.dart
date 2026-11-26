@@ -30,7 +30,9 @@ class EmojiTextEditingController extends TextEditingController {
 class EmojiAtomicDeletionFormatter extends TextInputFormatter {
   const EmojiAtomicDeletionFormatter();
 
-  static final RegExp _token = RegExp(r'\[[a-zA-Z0-9_]+:\d+\]');
+  static final RegExp _token = RegExp(
+    r'\[[a-zA-Z0-9_]+:\d+\]|:((server_[a-z]+/)?[a-zA-Z0-9_-]+):',
+  );
 
   @override
   TextEditingValue formatEditUpdate(

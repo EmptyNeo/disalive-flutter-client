@@ -37,12 +37,7 @@ class RoleEmojiPicker {
                   Expanded(
                     child: EmojisTab(
                       onTap: (emoji) {
-                        final category = emoji.categoryName;
-                        if (category != null) {
-                          Navigator.of(
-                            sheetContext,
-                          ).pop('[$category:${emoji.id}]');
-                        }
+                        Navigator.of(sheetContext).pop(emoji.token);
                       },
                     ),
                   ),

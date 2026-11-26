@@ -11,10 +11,12 @@ class ChannelMention {
   final int chatId;
 
   static final RegExp _pattern = RegExp(
-    r'#((?:\[[a-zA-Z0-9_]+:\d+\]|[^\s:#])+(?:[ \t]+(?:\[[a-zA-Z0-9_]+:\d+\]|[^\s:#])+)*)'
+    r'#((?:\[[a-zA-Z0-9_]+:\d+\]|:(?:server_[a-z]+/)?[a-zA-Z0-9_]+:|[^\s:#])+(?:[ \t]+(?:\[[a-zA-Z0-9_]+:\d+\]|:(?:server_[a-z]+/)?[a-zA-Z0-9_]+:|[^\s:#])+)*)'
     r':([1-9]\d*)',
   );
-  static final RegExp _emojiCode = RegExp(r'\[[a-zA-Z0-9_]+:\d+\]');
+  static final RegExp _emojiCode = RegExp(
+    r'\[[a-zA-Z0-9_]+:\d+\]|:(?:server_[a-z]+/)?[a-zA-Z0-9_]+:',
+  );
 
   static Iterable<ChannelMention> findAll(String text) sync* {
     for (final match in _pattern.allMatches(text)) {

@@ -15,6 +15,8 @@ class AppTextInputSheet extends StatefulWidget {
     this.actionLabel = 'Сохранить',
     this.maxLength = 30,
     this.enableEmojis = false,
+    this.validator,
+    this.keyboardType,
   });
 
   final String title;
@@ -23,6 +25,8 @@ class AppTextInputSheet extends StatefulWidget {
   final String actionLabel;
   final int maxLength;
   final bool enableEmojis;
+  final String? Function(String)? validator;
+  final TextInputType? keyboardType;
 
   static Future<String?> show(
     BuildContext context, {
@@ -32,6 +36,8 @@ class AppTextInputSheet extends StatefulWidget {
     String actionLabel = 'Сохранить',
     int maxLength = 30,
     bool enableEmojis = false,
+    String? Function(String)? validator,
+    TextInputType? keyboardType,
   }) {
     final preferredEmojisBloc = enableEmojis
         ? context.read<PreferredEmojisBloc>()
@@ -46,6 +52,8 @@ class AppTextInputSheet extends StatefulWidget {
           actionLabel: actionLabel,
           maxLength: maxLength,
           enableEmojis: enableEmojis,
+          validator: validator,
+          keyboardType: keyboardType,
         );
         if (preferredEmojisBloc == null) return sheet;
         return BlocProvider.value(value: preferredEmojisBloc, child: sheet);
@@ -59,6 +67,7 @@ class AppTextInputSheet extends StatefulWidget {
 
 class _AppTextInputSheetState extends State<AppTextInputSheet> {
   late final TextEditingController _controller;
+  String? _error;
 
   @override
   void initState() {
@@ -82,7 +91,13 @@ class _AppTextInputSheetState extends State<AppTextInputSheet> {
 
   void _save() {
     final value = _controller.text.trim();
-    if (value.isNotEmpty) Navigator.of(context).pop(value);
+    if (value.isEmpty) return;
+    final error = widget.validator?.call(value);
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    Navigator.of(context).pop(value);
   }
 
   @override
@@ -168,6 +183,10 @@ class _AppTextInputSheetState extends State<AppTextInputSheet> {
                 CupertinoTextField(
                   key: const ValueKey('app_text_input_sheet_field'),
                   controller: _controller,
+                  keyboardType: widget.keyboardType,
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
                   inputFormatters: widget.enableEmojis
                       ? const [EmojiAtomicDeletionFormatter()]
                       : null,
@@ -198,6 +217,10 @@ class _AppTextInputSheetState extends State<AppTextInputSheet> {
                       : null,
                   onSubmitted: (_) => _save(),
                 ),
+                if (_error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(_error!, style: TextStyle(color: AppColors.errorRed)),
+                ],
                 const SizedBox(height: 16),
                 CupertinoButton.filled(
                   key: const ValueKey('app_text_input_sheet_save'),

@@ -62,7 +62,7 @@ class ChatExtraPanel extends StatelessWidget {
               emojiOnly: true,
               onClose: () => Navigator.of(popupContext).pop(),
               onTapEmoji: (emoji) {
-                final token = '[${emoji.categoryName}:${emoji.id}]';
+                final token = emoji.token;
                 final value = controller.value;
                 final start = value.selection.isValid
                     ? value.selection.start
@@ -174,7 +174,7 @@ class _ChatExtraPanelState extends State<_ChatExtraPanelContent>
   }
 
   void _handleEmojiTap(EmojiDefinition emoji) {
-    final token = '[${emoji.categoryName}:${emoji.id}]';
+    final token = emoji.token;
     context.read<PreferredEmojisBloc>().add(UpsertPreferredEmoji(emoji: token));
     widget.panel.onTapEmoji(emoji);
   }

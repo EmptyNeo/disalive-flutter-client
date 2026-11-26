@@ -98,7 +98,7 @@ class _GifsTabState extends State<GifsTab> {
               return GridView.builder(
                 controller: _scrollController,
                 // 🎯 ПРИВЯЗЫВАЕМ КОНТРОЛЛЕР
-                padding: const EdgeInsets.fromLTRB(8, 65, 8, 60),
+                padding: const EdgeInsets.fromLTRB(8, 50, 8, 60),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 3,
                   mainAxisSpacing: 8,
@@ -147,14 +147,14 @@ class _GifsTabState extends State<GifsTab> {
           left: 8,
           right: 8,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(14),
             child: CupertinoTextField(
               controller: _searchController,
               placeholder: 'Поиск GIF...',
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
                 color: AppColors.lightGrey.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: AppColors.white.withValues(alpha: 0.15),
                   width: 1,
@@ -170,7 +170,7 @@ class _GifsTabState extends State<GifsTab> {
                 child: Icon(
                   CupertinoIcons.search,
                   color: AppColors.greyple,
-                  size: 18,
+                  size: 16,
                 ),
               ),
             ),

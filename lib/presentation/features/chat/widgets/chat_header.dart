@@ -11,12 +11,15 @@ import 'package:flutter/cupertino.dart';
 
 const double _kFloatingPanelMargin = 8;
 
-class ChatHeader extends StatelessWidget {
+class ChatHeader extends StatefulWidget {
   final Chat chat;
   final bool isReconnect;
+  final List<String> typingNames;
   final VoidCallback? onTap;
   final VoidCallback? onSearchTap;
   final VoidCallback? onCallTap;
+  final VoidCallback? onVideoCallTap;
+  final VoidCallback? onPinnedTap;
   final bool hasActiveCall;
   final bool isCurrentCall;
 
@@ -24,16 +27,131 @@ class ChatHeader extends StatelessWidget {
     super.key,
     required this.chat,
     required this.isReconnect,
+    this.typingNames = const [],
     this.onTap,
     this.onSearchTap,
     this.onCallTap,
+    this.onVideoCallTap,
+    this.onPinnedTap,
     this.hasActiveCall = false,
     this.isCurrentCall = false,
   });
 
   @override
+  State<ChatHeader> createState() => _ChatHeaderState();
+}
+
+class _ChatHeaderState extends State<ChatHeader> {
+  final LayerLink _menuLink = LayerLink();
+  OverlayEntry? _menu;
+
+  @override
+  void dispose() {
+    _closeMenu();
+    super.dispose();
+  }
+
+  void _closeMenu() {
+    _menu?.remove();
+    _menu?.dispose();
+    _menu = null;
+  }
+
+  void _showMenu() {
+    if (_menu != null) {
+      _closeMenu();
+      return;
+    }
+    _menu = OverlayEntry(
+      builder: (overlayContext) => Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: _closeMenu,
+            ),
+          ),
+          CompositedTransformFollower(
+            link: _menuLink,
+            showWhenUnlinked: false,
+            targetAnchor: Alignment.bottomRight,
+            followerAnchor: Alignment.topRight,
+            offset: const Offset(0, 6),
+            child: Align(
+              alignment: Alignment.topRight,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Container(
+                width: 220,
+                decoration: BoxDecoration(
+                  color: AppColors.lightGrey,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: AppColors.white.withValues(alpha: 0.12),
+                  ),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x66000000), blurRadius: 18),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.onVideoCallTap != null)
+                      _menuAction(
+                        CupertinoIcons.videocam_fill,
+                        'Видеозвонок',
+                        widget.hasActiveCall && !widget.isCurrentCall
+                            ? null
+                            : widget.onVideoCallTap,
+                      ),
+                    _menuAction(
+                      CupertinoIcons.search,
+                      'Поиск',
+                      widget.onSearchTap,
+                    ),
+                    _menuAction(
+                      CupertinoIcons.pin_fill,
+                      'Закреплённые сообщения',
+                      widget.onPinnedTap,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    Overlay.of(context).insert(_menu!);
+  }
+
+  Widget _menuAction(IconData icon, String label, VoidCallback? onTap) =>
+      CupertinoButton(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        onPressed: onTap == null
+            ? null
+            : () {
+                _closeMenu();
+                onTap();
+              },
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: AppColors.white),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: AppText.mediumTextStyle.copyWith(color: AppColors.white),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  @override
   Widget build(BuildContext context) {
-    String title = isReconnect ? "Соединение..." : chat.name;
+    final chat = widget.chat;
+    String title = widget.isReconnect ? "Соединение..." : chat.name;
     final isOffline = chat.user?.status == UserStatus.offline;
     final bool shouldShowLastVisit = chat.isPersonalChat && isOffline;
 
@@ -43,6 +161,11 @@ class ChatHeader extends StatelessWidget {
             chat.user?.followLastVisit ?? false,
           )
         : '';
+    final typingText = widget.typingNames.isEmpty || widget.isReconnect
+        ? ''
+        : widget.typingNames.length == 1
+        ? '${widget.typingNames.first} печатает...'
+        : '${widget.typingNames.take(2).join(', ')}${widget.typingNames.length > 2 ? ' и ещё ${widget.typingNames.length - 2}' : ''} печатают...';
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -62,7 +185,7 @@ class ChatHeader extends StatelessWidget {
 
           Expanded(
             child: GestureDetector(
-              onTap: onTap,
+              onTap: widget.onTap,
               behavior: HitTestBehavior.opaque,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(32),
@@ -135,11 +258,14 @@ class ChatHeader extends StatelessWidget {
                                   ],
                                 ],
                               ),
-                              if (shouldShowLastVisit &&
-                                  lastVisitText.isNotEmpty) ...[
+                              if (typingText.isNotEmpty ||
+                                  (shouldShowLastVisit &&
+                                      lastVisitText.isNotEmpty)) ...[
                                 const SizedBox(height: 2),
                                 Text(
-                                  lastVisitText,
+                                  typingText.isNotEmpty
+                                      ? typingText
+                                      : lastVisitText,
                                   style: AppText.lowTextStyle.copyWith(
                                     color: AppColors.grey,
                                   ),
@@ -160,17 +286,22 @@ class ChatHeader extends StatelessWidget {
 
           if (chat.isSoloChat == false && !chat.isService) ...[
             GlassIconButton(
-              icon: isCurrentCall
+              icon: widget.isCurrentCall
                   ? CupertinoIcons.arrow_up_left_arrow_down_right
                   : CupertinoIcons.phone_fill,
-              onTap: hasActiveCall && !isCurrentCall ? null : onCallTap,
+              onTap: widget.hasActiveCall && !widget.isCurrentCall
+                  ? null
+                  : widget.onCallTap,
               size: 36,
             ),
           ],
-          GlassIconButton(
-            icon: CupertinoIcons.search,
-            onTap: onSearchTap,
-            size: 36,
+          CompositedTransformTarget(
+            link: _menuLink,
+            child: GlassIconButton(
+              icon: CupertinoIcons.ellipsis_vertical,
+              onTap: _showMenu,
+              size: 36,
+            ),
           ),
         ],
       ),

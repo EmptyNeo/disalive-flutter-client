@@ -69,6 +69,23 @@ class MemberUpdatedEvent extends MembersEvent {
   List<Object?> get props => [entityId, entityType, updatedMembers];
 }
 
+class MemberRoleChangedEvent extends MembersEvent {
+  final int entityId;
+  final EntityType entityType;
+  final RoleMember? role;
+  final int? removedRoleId;
+
+  const MemberRoleChangedEvent({
+    required this.entityId,
+    required this.entityType,
+    this.role,
+    this.removedRoleId,
+  });
+
+  @override
+  List<Object?> get props => [entityId, entityType, role, removedRoleId];
+}
+
 class MemberModerationUpdatedEvent extends MembersEvent {
   final int entityId;
   final EntityType entityType;

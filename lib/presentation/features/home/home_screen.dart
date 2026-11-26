@@ -10,6 +10,7 @@ import 'package:disalive/domain/models/entity_key.dart';
 import 'package:disalive/domain/models/user.dart';
 import 'package:disalive/domain/failures/failures.dart';
 import 'package:disalive/domain/enums/appeal_target_type.dart';
+import 'package:disalive/domain/repositories/app_update_repository.dart';
 import 'package:disalive/presentation/features/appeals/blocked_entity_notice.dart';
 import 'package:disalive/presentation/features/appeals/bloc/appeal_bloc.dart';
 import 'package:disalive/domain/repositories/appeal_repository.dart';
@@ -44,6 +45,7 @@ import 'package:disalive/presentation/features/chat_server/bloc/chat_server_bloc
 import 'package:disalive/presentation/features/gifs/bloc/gif_bloc.dart';
 import 'package:disalive/presentation/features/invites/bloc/invites_bloc.dart';
 import 'package:disalive/presentation/features/home/screens/create_chat_screen.dart';
+import 'package:disalive/presentation/features/updates/app_update_sheet.dart';
 import 'package:disalive/presentation/features/updates/rustore_update_sheet.dart';
 import 'package:disalive/presentation/features/home/widgets/chats_view.dart';
 import 'package:disalive/presentation/features/components/bottom_menu.dart';
@@ -159,7 +161,20 @@ class _HomeScreenState extends State<HomeScreen> {
         } catch (_) {
           // RuStore also manages updates independently of this prompt.
         }
+        return;
       }
+      final currentVersion = package.version.split('.').length >= 4
+          ? package.version
+          : '${package.version}.${package.buildNumber}';
+      final result = await sl<AppUpdateRepository>().checkAndroid(
+        currentVersion,
+      );
+      if (!mounted) return;
+      result.fold((_) {}, (update) {
+        if (update.isUpdateAvailable && update.downloadUrl.isNotEmpty) {
+          unawaited(showAppUpdateSheet(context, update));
+        }
+      });
     } catch (_) {
       // A failed background check must not interrupt the home screen.
     }
@@ -473,6 +488,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         backgroundColor: AppColors.mainBackground,
                         child: Stack(
                           children: [
+                            if (themeState.isViceCity)
+                              Positioned.fill(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: AppColors.backgroundGradient,
+                                  ),
+                                ),
+                              ),
                             // Основной контент с поддержкой свайпов
                             _buildBody(state.user),
                             if (_currentIndex == 0) ...[
@@ -490,11 +513,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                       width: 48,
                                       height: 48,
                                       decoration: BoxDecoration(
-                                        color: AppColors.blurple,
+                                        color: AppColors.accent,
+                                        gradient: AppColors.accentGradient,
                                         shape: BoxShape.circle,
                                         boxShadow: [
                                           BoxShadow(
-                                            color: AppColors.blurple.withValues(
+                                            color: AppColors.accent.withValues(
                                               alpha: 0.4,
                                             ),
                                             blurRadius: 12,

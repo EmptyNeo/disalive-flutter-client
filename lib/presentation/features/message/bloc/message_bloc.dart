@@ -35,12 +35,16 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
   StreamSubscription? _reactionDeleteSubscription;
   StreamSubscription? _historyCreateSubscription;
   StreamSubscription? _historyUpdateSubscription;
+  StreamSubscription? _pinSubscription;
+  final Map<int, Map<int, bool>> _pinStates = {};
   final Map<int, List<List<Message>>> _messagesDuringLoad = {};
   final Map<int, List<List<HistoryAction>>> _actionsDuringLoad = {};
   int _loadEpoch = 0;
   int? _activeChatId;
   int? _activeEntityId;
   EntityType? _activeEntityType;
+  int? _selectionChatId;
+  final Set<int> _selectedMessageIds = {};
 
   final String tableName = 'Message';
   final String reactionTableName = 'ReactionsMessage';
@@ -59,6 +63,120 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
     on<ToggleReaction>(_onToggleReaction);
     on<UpdateReactionFromWs>(_onUpdateReactionFromWs);
     on<UpsertHistoryAction>(_onUpsertHistoryAction);
+    on<MessagePinUpdated>(_onMessagePinUpdated);
+    on<StartMessageSelection>(_onStartSelection);
+    on<SetMessageSelected>(_onSetMessageSelected);
+    on<SelectAllLoadedMessages>(_onSelectAllLoaded);
+    on<StopMessageSelection>(_onStopSelection);
+    on<DeleteSelectedMessages>(_onDeleteSelectedMessages);
+  }
+
+  MessageSelection? _selectionForChat(int chatId) => _selectionChatId == chatId
+      ? MessageSelection(Set<int>.unmodifiable(_selectedMessageIds))
+      : null;
+
+  MessageLoaded? _loadedForSelection(int chatId) {
+    final current = state;
+    return current is MessageLoaded && current.chatId == chatId
+        ? current
+        : null;
+  }
+
+  void _onStartSelection(
+    StartMessageSelection event,
+    Emitter<MessageState> emit,
+  ) {
+    final current = _loadedForSelection(event.chatId);
+    if (current == null ||
+        !current.messages.any((message) => message.id == event.messageId)) {
+      return;
+    }
+    _selectionChatId = event.chatId;
+    _selectedMessageIds
+      ..clear()
+      ..add(event.messageId);
+    emit(current.copyWith(selection: _selectionForChat(event.chatId)));
+  }
+
+  void _onSetMessageSelected(
+    SetMessageSelected event,
+    Emitter<MessageState> emit,
+  ) {
+    final current = _loadedForSelection(event.chatId);
+    if (current == null ||
+        _selectionChatId != event.chatId ||
+        !current.messages.any((message) => message.id == event.messageId)) {
+      return;
+    }
+    if (event.selected) {
+      if (!_selectedMessageIds.add(event.messageId)) return;
+    } else if (!_selectedMessageIds.remove(event.messageId)) {
+      return;
+    }
+    emit(current.copyWith(selection: _selectionForChat(event.chatId)));
+  }
+
+  void _onSelectAllLoaded(
+    SelectAllLoadedMessages event,
+    Emitter<MessageState> emit,
+  ) {
+    final current = _loadedForSelection(event.chatId);
+    if (current == null || _selectionChatId != event.chatId) return;
+    _selectedMessageIds.addAll(
+      current.messages
+          .where((message) => message.id != null)
+          .map((message) => message.id!),
+    );
+    emit(current.copyWith(selection: _selectionForChat(event.chatId)));
+  }
+
+  void _onStopSelection(
+    StopMessageSelection event,
+    Emitter<MessageState> emit,
+  ) {
+    final current = _loadedForSelection(event.chatId);
+    if (current == null || _selectionChatId != event.chatId) return;
+    _selectionChatId = null;
+    _selectedMessageIds.clear();
+    emit(current.copyWith(clearSelection: true));
+  }
+
+  Future<void> _onDeleteSelectedMessages(
+    DeleteSelectedMessages event,
+    Emitter<MessageState> emit,
+  ) async {
+    final current = _loadedForSelection(event.chatId);
+    if (current == null || _selectionChatId != event.chatId) return;
+    final selected = current.messages
+        .where(
+          (message) =>
+              message.id != null && _selectedMessageIds.contains(message.id),
+        )
+        .toList();
+    if (selected.isEmpty ||
+        selected.any(
+          (message) =>
+              !event.canManageMessages && message.userId != event.currentUserId,
+        )) {
+      return;
+    }
+    for (final message in selected) {
+      await _onDeleteMessage(
+        DeleteMessage(
+          chatId: event.chatId,
+          entityId: event.entityId,
+          entityType: event.entityType,
+          messageId: message.id,
+        ),
+        emit,
+      );
+    }
+    if (_selectionChatId == event.chatId && _selectedMessageIds.isEmpty) {
+      _selectionChatId = null;
+      _selectedMessageIds.clear();
+      final latest = _loadedForSelection(event.chatId);
+      if (latest != null) emit(latest.copyWith(clearSelection: true));
+    }
   }
 
   void setupListeners() {
@@ -104,6 +222,55 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
       action: ActionType.update,
       onData: _onWsHistoryAction,
     );
+    _pinSubscription = _eventBus.subscribe(
+      table: 'MessagePin',
+      action: ActionType.update,
+      onData: (event) {
+        final chatId = DataParser.parseInt(event.data['chatId']);
+        final messageId = DataParser.parseInt(event.data['messageId']);
+        final pinned = DataParser.parseBool(event.data['isPinned']);
+        if (chatId == null || messageId == null || pinned == null) return;
+        add(
+          MessagePinUpdated(
+            chatId: chatId,
+            messageId: messageId,
+            isPinned: pinned,
+          ),
+        );
+      },
+    );
+  }
+
+  void _onMessagePinUpdated(
+    MessagePinUpdated event,
+    Emitter<MessageState> emit,
+  ) {
+    (_pinStates[event.chatId] ??= {})[event.messageId] = event.isPinned;
+    List<Message> apply(List<Message> messages) => [
+      for (final message in messages)
+        message.id == event.messageId
+            ? message.copyWith(isPinned: event.isPinned)
+            : message,
+    ];
+    final cached = _messageRepository.getCached(event.chatId);
+    if (cached != null) {
+      _messageRepository.cacheMessages(event.chatId, apply(cached.messages));
+    }
+    final current = state;
+    if (current is MessageLoaded && current.chatId == event.chatId) {
+      emit(current.copyWith(messages: apply(current.messages)));
+    }
+  }
+
+  List<Message> _applyPinStates(int chatId, List<Message> messages) {
+    final pins = _pinStates[chatId];
+    if (pins == null || pins.isEmpty) return messages;
+    return [
+      for (final message in messages)
+        pins.containsKey(message.id)
+            ? message.copyWith(isPinned: pins[message.id]!)
+            : message,
+    ];
   }
 
   void _onWsHistoryAction(WsEvent event) {
@@ -117,9 +284,13 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
       (data['entityType'] ?? event.data['entityType'])?.toString(),
     );
     final chatId = _activeChatId;
+    final isChannelPin =
+        data['entityActionType'] == 'Pinned' &&
+        entityType == EntityType.chat &&
+        entityId == chatId;
     if (chatId == null ||
-        entityId != _activeEntityId ||
-        entityType != _activeEntityType) {
+        (!isChannelPin &&
+            (entityId != _activeEntityId || entityType != _activeEntityType))) {
       return;
     }
     data['id'] = DataParser.parseInt(data['id']);
@@ -237,7 +408,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
     if (chatId == null || id == null) return null;
     data['chatId'] = chatId;
     data['id'] = id;
-    return Message.fromMap(data);
+    return _applyPinStates(chatId, [Message.fromMap(data)]).single;
   }
 
   List<Message> _ensureDescendingOrder(List<Message> messages) {
@@ -248,6 +419,8 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
     RestoreChatMessages event,
     Emitter<MessageState> emit,
   ) {
+    _selectionChatId = null;
+    _selectedMessageIds.clear();
     ++_loadEpoch;
     _activeChatId = event.chatId;
     _activeEntityId = event.entityId;
@@ -255,6 +428,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
     final cached = _messageRepository.getCached(event.chatId);
     emit(
       event.previousState.copyWith(
+        clearSelection: true,
         messages: _ensureDescendingOrder(
           cached?.messages ?? event.previousState.messages,
         ),
@@ -283,6 +457,8 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
       return;
     }
     if (isInitialLoad || isAroundLoad) {
+      _selectionChatId = null;
+      _selectedMessageIds.clear();
       _activeChatId = event.chatId;
       _activeEntityId = event.entityId;
       _activeEntityType = event.entityType;
@@ -300,6 +476,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
             emit(
               MessageLoaded(
                 chatId: event.chatId,
+                selection: _selectionForChat(event.chatId),
                 messages: _ensureDescendingOrder(cachedResponse.messages),
                 actions: cachedResponse.actions,
                 hasMoreMessages: true,
@@ -348,8 +525,11 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
           emit(MessageFailure(failure, event.chatId));
         },
         (response) {
-          final serverMessages = _ensureDescendingOrder(
-            _removeDuplicates([...response.messages, ...pendingMessages]),
+          final serverMessages = _applyPinStates(
+            event.chatId,
+            _ensureDescendingOrder(
+              _removeDuplicates([...response.messages, ...pendingMessages]),
+            ),
           );
           List<Message> finalMessages;
 
@@ -388,6 +568,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
           emit(
             MessageLoaded(
               chatId: event.chatId,
+              selection: _selectionForChat(event.chatId),
               messages: finalMessages,
               actions: actions,
               hasMoreMessages: isAroundLoad
@@ -431,6 +612,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
                 emit(
                   MessageLoaded(
                     chatId: event.chatId,
+                    selection: _selectionForChat(event.chatId),
                     messages: uniqueMessages,
                     actions: currentState.actions,
                     isLoadingMore: false,
@@ -448,6 +630,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
         emit(
           MessageLoaded(
             chatId: event.chatId,
+            selection: _selectionForChat(event.chatId),
             messages: currentState.messages,
             actions: currentState.actions,
             isLoadingMore: isOlderLoad,
@@ -483,6 +666,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
             emit(
               MessageLoaded(
                 chatId: event.chatId,
+                selection: _selectionForChat(event.chatId),
                 messages: currentState.messages,
                 actions: currentState.actions,
                 isLoadingMore: false,
@@ -494,7 +678,10 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
           }
         },
         (response) {
-          final serverMessages = _ensureDescendingOrder(response.messages);
+          final serverMessages = _applyPinStates(
+            event.chatId,
+            _ensureDescendingOrder(response.messages),
+          );
           final currentState = state;
 
           if (currentState is! MessageLoaded ||
@@ -504,6 +691,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
             emit(
               MessageLoaded(
                 chatId: event.chatId,
+                selection: _selectionForChat(event.chatId),
                 messages: serverMessages,
                 actions: response.actions,
                 hasMoreMessages: serverMessages.length >= event.limit,
@@ -526,6 +714,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
             emit(
               MessageLoaded(
                 chatId: event.chatId,
+                selection: _selectionForChat(event.chatId),
                 messages: currentState.messages,
                 actions: actions,
                 isLoadingMore: false,
@@ -555,6 +744,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
           emit(
             MessageLoaded(
               chatId: event.chatId,
+              selection: _selectionForChat(event.chatId),
               messages: uniqueMessages,
               actions: actions,
               isLoadingMore: false,
@@ -830,6 +1020,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
     emit(
       MessageLoaded(
         chatId: chatId,
+        selection: _selectionForChat(chatId),
         messages: cached?.messages ?? [],
         actions: cached?.actions ?? [],
         isLoadingMore: currentState.isLoadingMore,
@@ -874,6 +1065,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
   }
 
   void _removeMessageFromCache(int chatId, int messageId) {
+    if (_selectionChatId == chatId) _selectedMessageIds.remove(messageId);
     final cached = _messageRepository.getCached(chatId);
     if (cached == null) return;
 
@@ -955,6 +1147,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
       emit(
         MessageLoaded(
           chatId: event.chatId,
+          selection: _selectionForChat(event.chatId),
           messages: List.from(cached.messages),
           actions: currentState.actions,
           isLoadingMore: currentState.isLoadingMore,
@@ -991,6 +1184,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
           emit(
             MessageLoaded(
               chatId: event.chatId,
+              selection: _selectionForChat(event.chatId),
               messages: List.from(cached.messages),
               actions: currentState.actions,
               isLoadingMore: currentState.isLoadingMore,
@@ -1131,6 +1325,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
       emit(
         MessageLoaded(
           chatId: event.chatId,
+          selection: _selectionForChat(event.chatId),
           messages: List.from(cached.messages),
           actions: currentState.actions,
           isLoadingMore: currentState.isLoadingMore,
@@ -1147,6 +1342,7 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
     closeSubs();
     _messagesDuringLoad.clear();
     _actionsDuringLoad.clear();
+    _pinStates.clear();
     _messageRepository.clearAllCache();
     return super.close();
   }
@@ -1159,5 +1355,6 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
     _reactionDeleteSubscription?.cancel();
     _historyCreateSubscription?.cancel();
     _historyUpdateSubscription?.cancel();
+    _pinSubscription?.cancel();
   }
 }

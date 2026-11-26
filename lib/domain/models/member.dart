@@ -19,6 +19,7 @@ class Member extends Equatable {
   final String? chatMuteExpiresAt;
   final UserModel? user;
   final RoleMember? role;
+  final List<RoleMember> roles;
 
   const Member({
     this.id,
@@ -36,13 +37,14 @@ class Member extends Equatable {
     this.chatMuteExpiresAt,
     this.user,
     this.role,
+    this.roles = const [],
   });
 
   factory Member.fromMap(Map<String, dynamic> map) {
     return Member(
       id: map['id'],
       fkUser: _parseInt(map['fkUser'] ?? map['userId']),
-      fkRole: map['fkRole'],
+      fkRole: _parseInt(map['fkRole']),
       lastIdReadMessage: _parseInt(map['lastIdReadMessage']),
       muted: map['muted'],
       fixed: map['fixed'],
@@ -59,6 +61,17 @@ class Member extends Equatable {
       role: map['role'] != null
           ? RoleMember.fromMap(map['role'] as Map<String, dynamic>)
           : null,
+      roles: map['roles'] is List
+          ? (map['roles'] as List)
+                .whereType<Map>()
+                .map(
+                  (value) =>
+                      RoleMember.fromMap(Map<String, dynamic>.from(value)),
+                )
+                .toList()
+          : map['role'] is Map
+          ? [RoleMember.fromMap(Map<String, dynamic>.from(map['role'] as Map))]
+          : const [],
     );
   }
 
@@ -79,6 +92,7 @@ class Member extends Equatable {
       if (chatMuteExpiresAt != null) 'chatMuteExpiresAt': chatMuteExpiresAt,
       if (user != null) 'user': user?.toMap(),
       if (role != null) 'role': role?.toMap(),
+      'roles': roles.map((item) => item.toMap()).toList(),
     };
   }
 
@@ -100,6 +114,7 @@ class Member extends Equatable {
     bool clearChatMuteExpiresAt = false,
     UserModel? user,
     RoleMember? role,
+    List<RoleMember>? roles,
   }) {
     return Member(
       id: id ?? this.id,
@@ -121,6 +136,7 @@ class Member extends Equatable {
           : (chatMuteExpiresAt ?? this.chatMuteExpiresAt),
       user: user ?? this.user,
       role: role ?? this.role,
+      roles: roles ?? this.roles,
     );
   }
 
@@ -128,6 +144,50 @@ class Member extends Equatable {
   bool get isFixed => fixed ?? false;
   bool get isCurrentUser => isSelf ?? false;
   bool get isChatOwner => isCreator ?? false;
+  bool hasRole(int? roleId) =>
+      roleId != null &&
+      (roles.any((item) => item.id == roleId) ||
+          (roles.isEmpty && fkRole == roleId));
+
+  Member withAssignedRole(RoleMember assignedRole) => _withRoles([
+    ..._assignedRoles.where((item) => item.id != assignedRole.id),
+    assignedRole,
+  ]);
+
+  Member withoutRole(int roleId) =>
+      _withRoles(_assignedRoles.where((item) => item.id != roleId).toList());
+
+  List<RoleMember> get _assignedRoles => roles.isNotEmpty
+      ? roles
+      : fkRole != null && role != null
+      ? [role!]
+      : const [];
+
+  Member _withRoles(List<RoleMember> assignedRoles) {
+    final sorted = List<RoleMember>.from(assignedRoles)
+      ..sort((a, b) {
+        final order = a.sortOrder.compareTo(b.sortOrder);
+        return order != 0 ? order : (a.id ?? 0).compareTo(b.id ?? 0);
+      });
+    final effectivePermissions = <String, bool>{};
+    for (final assigned in sorted) {
+      for (final permission
+          in assigned.permissions?.entries ??
+              const <MapEntry<String, bool>>[]) {
+        effectivePermissions[permission.key] =
+            (effectivePermissions[permission.key] ?? false) || permission.value;
+      }
+    }
+    final primary = sorted.firstOrNull?.copyWith(
+      permissions: effectivePermissions,
+    );
+    return Member.fromMap({
+      ...toMap(),
+      'fkRole': sorted.firstOrNull?.id,
+      'role': primary?.toMap(),
+      'roles': sorted.map((item) => item.toMap()).toList(),
+    });
+  }
 
   @override
   List<Object?> get props => [
@@ -146,6 +206,7 @@ class Member extends Equatable {
     chatMuteExpiresAt,
     user,
     role,
+    roles,
   ];
 }
 

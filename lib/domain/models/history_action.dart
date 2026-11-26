@@ -20,6 +20,8 @@ class HistoryAction extends Equatable {
   final bool? isActive;
   final UserModel? initiatorUser;
   final UserModel? interactionUser;
+  final int? relatedMessageId;
+  final String? messagePreview;
 
   const HistoryAction({
     this.id,
@@ -37,6 +39,8 @@ class HistoryAction extends Equatable {
     this.isActive,
     this.initiatorUser,
     this.interactionUser,
+    this.relatedMessageId,
+    this.messagePreview,
   });
 
   factory HistoryAction.fromMap(Map<String, dynamic> map) {
@@ -64,6 +68,8 @@ class HistoryAction extends Equatable {
       interactionUser: map['interactionUser'] != null
           ? UserModel.fromMap(map['interactionUser'] as Map<String, dynamic>)
           : null,
+      relatedMessageId: map['relatedMessageId'],
+      messagePreview: map['messagePreview'],
     );
   }
 
@@ -84,6 +90,8 @@ class HistoryAction extends Equatable {
       if (isActive != null) 'isActive': isActive,
       if (initiatorUser != null) 'initiatorUser': initiatorUser?.toMap(),
       if (interactionUser != null) 'interactionUser': interactionUser?.toMap(),
+      if (relatedMessageId != null) 'relatedMessageId': relatedMessageId,
+      if (messagePreview != null) 'messagePreview': messagePreview,
     };
   }
 
@@ -103,6 +111,8 @@ class HistoryAction extends Equatable {
     bool? isActive,
     UserModel? initiatorUser,
     UserModel? interactionUser,
+    int? relatedMessageId,
+    String? messagePreview,
   }) {
     return HistoryAction(
       id: id ?? this.id,
@@ -120,6 +130,8 @@ class HistoryAction extends Equatable {
       isActive: isActive ?? this.isActive,
       initiatorUser: initiatorUser ?? this.initiatorUser,
       interactionUser: interactionUser ?? this.interactionUser,
+      relatedMessageId: relatedMessageId ?? this.relatedMessageId,
+      messagePreview: messagePreview ?? this.messagePreview,
     );
   }
 
@@ -142,5 +154,7 @@ class HistoryAction extends Equatable {
     isActive,
     initiatorUser,
     interactionUser,
+    relatedMessageId,
+    messagePreview,
   ];
 }

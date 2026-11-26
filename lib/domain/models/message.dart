@@ -1,3 +1,4 @@
+import 'package:disalive/domain/services/message_formatting.dart';
 // lib/domain/models/message.dart
 import 'dart:io';
 
@@ -17,6 +18,8 @@ class Message extends Equatable {
   final int? chatId;
   final int? userId;
   final String? text;
+  FormattedMessage get formattedText => MessageFormatting.parse(text ?? '');
+  String get plainText => MessageFormatting.plainText(text ?? '');
   final String? time;
   final LinkData? linkPreview;
   final InviteData? inviteData;
@@ -28,6 +31,7 @@ class Message extends Equatable {
   final int? answerMessageId;
   final int? forwardMessageId;
   final int? amountFiles;
+  final bool isPinned;
 
   final ActionType? hasError;
   final ActionType? hasLoading;
@@ -54,6 +58,7 @@ class Message extends Equatable {
     this.answerMessageId,
     this.forwardMessageId,
     this.amountFiles,
+    this.isPinned = false,
     this.hasError,
     this.hasLoading,
     this.newFiles,
@@ -97,6 +102,10 @@ class Message extends Equatable {
       forwardMessageId: map['forwardMessageId'],
       answerMessageId: map['answerMessageId'],
       amountFiles: map['amountFiles'],
+      isPinned:
+          map['isPinned'] == true ||
+          map['isPinned'] == 1 ||
+          map['isPinned'] == '1',
     );
   }
 
@@ -118,6 +127,7 @@ class Message extends Equatable {
       if (forwardMessage != null) 'forwardMessage': forwardMessage?.toMap(),
       if (answerMessageId != null) 'answerMessageId': answerMessageId,
       if (forwardMessageId != null) 'forwardMessageId': forwardMessageId,
+      'isPinned': isPinned,
     };
   }
 
@@ -149,6 +159,7 @@ class Message extends Equatable {
     List<MetaFileMessage>? metaCurrentFilesMessage,
     List<MetaFileMessage>? metaNewFilesMessage,
     SymbolData? symbolData,
+    bool? isPinned,
   }) {
     return Message(
       id: id ?? this.id,
@@ -173,6 +184,7 @@ class Message extends Equatable {
           metaCurrentFilesMessage ?? this.metaCurrentFilesMessage,
       metaNewFilesMessage: metaNewFilesMessage ?? this.metaNewFilesMessage,
       symbolData: symbolData ?? this.symbolData,
+      isPinned: isPinned ?? this.isPinned,
     );
   }
 
@@ -212,6 +224,7 @@ class Message extends Equatable {
     amountFiles,
     answerMessageId,
     forwardMessageId,
+    isPinned,
     hasError,
     hasLoading,
   ];

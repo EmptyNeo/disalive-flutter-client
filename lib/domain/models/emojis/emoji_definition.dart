@@ -6,6 +6,7 @@ class EmojiDefinition {
   final List<EmojiFrame> frames;
   final String? spritePath;
   final String? name;
+  final List<String> tags;
   final double? frameWidth;
   final double? frameHeight;
   final double? sheetWidth;
@@ -19,6 +20,7 @@ class EmojiDefinition {
     required this.frames,
     this.spritePath,
     this.name,
+    this.tags = const [],
     this.frameWidth,
     this.frameHeight,
     this.sheetWidth,
@@ -28,4 +30,15 @@ class EmojiDefinition {
   });
 
   bool get isAnimated => frames.length > 1;
+
+  String get token {
+    final emojiName = name;
+    final category = categoryName;
+    if (emojiName != null && RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(emojiName)) {
+      return category != null && category.startsWith('server_')
+          ? ':$category/$emojiName:'
+          : ':$emojiName:';
+    }
+    return '[$category:$id]';
+  }
 }

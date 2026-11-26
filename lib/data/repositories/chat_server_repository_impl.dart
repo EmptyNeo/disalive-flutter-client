@@ -188,6 +188,17 @@ class ChatServerRepositoryImpl extends ChatServerRepository {
       );
       return;
     }
+    if (actionStr == 'UpdateTyping') {
+      _eventBus.dispatch(
+        WsEvent(
+          table: 'Typing',
+          action: ActionType.update,
+          data: data,
+          isSelf: isSelf,
+        ),
+      );
+      return;
+    }
     final action = ActionType.fromString(actionStr);
 
     if (table == null || action == null) return;

@@ -39,10 +39,13 @@ class GlassIconButton extends StatelessWidget {
           decoration: BoxDecoration(
             shape: hasBorderRadius ? BoxShape.rectangle : BoxShape.circle,
             borderRadius: hasBorderRadius ? borderRadius : null,
-            color: filled ? AppColors.blurple : AppColors.lightGrey,
+            color: filled
+                ? (AppColors.accentGradient == null ? AppColors.accent : null)
+                : AppColors.lightGrey,
+            gradient: filled ? AppColors.accentGradient : null,
             border: Border.all(
               color: filled
-                  ? AppColors.blurple
+                  ? AppColors.accent
                   : AppColors.white.withValues(alpha: 0.12),
               width: 1,
             ),

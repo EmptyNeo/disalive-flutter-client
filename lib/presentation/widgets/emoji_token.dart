@@ -37,7 +37,9 @@ class _EmojiTokenState extends State<EmojiToken> {
   @override
   void didUpdateWidget(covariant EmojiToken oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.category != widget.category || oldWidget.id != widget.id) {
+    if (oldWidget.category != widget.category ||
+        oldWidget.id != widget.id ||
+        oldWidget.token != widget.token) {
       _resolve();
     }
   }
@@ -62,7 +64,9 @@ class _EmojiTokenState extends State<EmojiToken> {
   @override
   Widget build(BuildContext context) {
     final handler = EmojisHandler.instance;
-    final emoji = handler.getEmojiById(widget.category, widget.id);
+    final emoji =
+        handler.getEmojiByName(widget.token) ??
+        handler.getEmojiById(widget.category, widget.id);
     final sheet = handler.getSheetDataByCategory(widget.category);
     if (emoji != null && sheet != null) {
       return EmojiWidget(

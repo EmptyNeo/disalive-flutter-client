@@ -2,66 +2,142 @@
   "frames": {
     "0": {
       "x": 0,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_0",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     },
     "1": {
       "x": 66,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_1",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     },
     "2": {
       "x": 132,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_2",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     },
     "3": {
       "x": 198,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_3",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     },
     "4": {
       "x": 264,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_4",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     },
     "5": {
       "x": 330,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_5",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     },
     "6": {
       "x": 396,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_6",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     },
     "7": {
       "x": 462,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_7",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     },
     "8": {
       "x": 528,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_8",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     },
     "9": {
       "x": 594,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_9",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     },
     "10": {
       "x": 660,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_10",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     },
     "11": {
       "x": 726,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_11",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     },
     "12": {
       "x": 792,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_12",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     },
     "13": {
       "x": 858,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_13",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     },
     "14": {
       "x": 924,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_14",
+      "tags": [
+        "майнкрафт",
+        "minecraft"
+      ]
     }
   },
   "meta": {
+    "path": "sprite_sheet_minecraft.png",
     "size": {
       "w": 990,
       "h": 66
@@ -73,7 +149,6 @@
     "columns": 15,
     "rows": 1,
     "totalFrames": 15,
-    "name": "Майнкрафт",
-    "path": "sprite_sheet_minecraft.png"
+    "name": "Майнкрафт"
   }
 }

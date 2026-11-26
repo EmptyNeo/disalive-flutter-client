@@ -139,7 +139,7 @@ class _RoleMembersScreenState extends State<RoleMembersScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Text(
-                'Зажмите значок справа и перетащите роль',
+                'Зажмите значок и перетащите роль. Первая роль участника станет главной.',
                 style: TextStyle(color: AppColors.greyple, fontSize: 13),
               ),
             ),

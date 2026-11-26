@@ -31,5 +31,6 @@ abstract class ServerEmojiPackRepository {
     required int serverId,
     required String name,
     required File file,
+    required bool removeBackground,
   });
 }

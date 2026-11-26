@@ -33,7 +33,8 @@ class ThemeSettingsScreen extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(24),
-                  color: AppColors.mainBackground,
+                  color: state.isViceCity ? null : AppColors.mainBackground,
+                  gradient: AppColors.backgroundGradient,
                   border: Border.all(
                     color: AppColors.white.withValues(alpha: 0.12),
                     width: 1,
@@ -107,7 +108,6 @@ class _ThemeTile extends StatelessWidget {
   final VoidCallback onTap;
 
   const _ThemeTile({
-    super.key,
     required this.mode,
     required this.isSelected,
     required this.onTap,
@@ -117,7 +117,8 @@ class _ThemeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     // 🎯 1. Определяем, какую тему мы ПРЕДВАРИТЕЛЬНО просматриваем
     final isAmoled = mode == AppThemeMode.amoled;
-    final isDarkPreview = mode == AppThemeMode.dark || isAmoled;
+    final isViceCity = mode == AppThemeMode.viceCity;
+    final isDarkPreview = mode == AppThemeMode.dark || isAmoled || isViceCity;
 
     // 🎯 2. ЖЕСТКО задаем цвета превью, чтобы они не зависели от текущей темы приложения
     final previewBackgroundColor = isAmoled
@@ -126,16 +127,19 @@ class _ThemeTile extends StatelessWidget {
               ? const Color(0xFF1C1D22)
               : const Color(0xFFFFFFFF)); // Темный или Белый
 
-    final previewBubbleColor = AppColors.blurple; // Одинаковый для обеих тем
+    final previewBubbleColor = isViceCity
+        ? const Color(0xFFE94C9C)
+        : const Color(0xFF0E6EE2);
 
-    final previewSecondaryBubbleColor = isDarkPreview
+    final previewSecondaryBubbleColor = isViceCity
+        ? const Color(0xFF493258)
+        : isDarkPreview
         ? const Color(0xFF2C2F33) // Темно-серый (как glassPanelBottom)
         : const Color(0xFFEBEDEF); // Светло-серый (как actionGrey)
 
     final previewTextColor = isDarkPreview
         ? CupertinoColors.white
         : const Color(0xFF060607); // Почти черный для светлой темы
-
 
     return GestureDetector(
       onTap: onTap,
@@ -145,7 +149,7 @@ class _ThemeTile extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: isSelected
-              ? AppColors.blurple.withValues(alpha: 0.15)
+              ? AppColors.accent.withValues(alpha: 0.15)
               : CupertinoColors.transparent,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
@@ -160,7 +164,18 @@ class _ThemeTile extends StatelessWidget {
             Container(
               height: 80,
               decoration: BoxDecoration(
-                color: previewBackgroundColor,
+                color: isViceCity ? null : previewBackgroundColor,
+                gradient: isViceCity
+                    ? const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFF5B2463),
+                          Color(0xFF30183F),
+                          Color(0xFF153B59),
+                        ],
+                      )
+                    : null,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: AppColors.divider, // 🎯 Адаптивная рамка превью
@@ -305,11 +320,11 @@ class _ThemeTile extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: isSelected ? AppColors.blurple : AppColors.greyple,
+                      color: isSelected ? AppColors.accent : AppColors.greyple,
                       width: 2,
                     ),
                     color: isSelected
-                        ? AppColors.blurple
+                        ? AppColors.accent
                         : CupertinoColors.transparent,
                   ),
                   child: isSelected

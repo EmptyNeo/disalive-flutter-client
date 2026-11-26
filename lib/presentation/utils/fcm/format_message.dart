@@ -1,3 +1,4 @@
+import 'package:disalive/domain/services/message_formatting.dart';
 import 'package:disalive/domain/models/message.dart';
 
 class FormatMessage {
@@ -9,7 +10,9 @@ class FormatMessage {
       return 'Новое сообщение';
     }
 
-    String textPart = hasText ? message.text! : '';
+    String textPart = hasText
+        ? MessageFormatting.plainText(message.text!, hideSpoilers: true)
+        : '';
 
     String attachmentsPart = '';
     if (hasAttachments) {

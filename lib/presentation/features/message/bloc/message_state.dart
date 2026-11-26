@@ -27,6 +27,9 @@ class MessageLoaded extends MessageState {
   final bool isLoadingNewer;
   final bool hasMoreMessages;
   final bool hasNewerMessages;
+  final MessageSelection? selection;
+  bool get isSelecting => selection != null;
+  Set<int> get selectedMessageIds => selection?.messageIds ?? const <int>{};
 
   MessageLoaded({
     required this.chatId,
@@ -36,6 +39,7 @@ class MessageLoaded extends MessageState {
     this.isLoadingNewer = false,
     this.hasMoreMessages = true,
     this.hasNewerMessages = true,
+    this.selection,
   });
 
   MessageLoaded copyWith({
@@ -45,6 +49,8 @@ class MessageLoaded extends MessageState {
     bool? isLoadingNewer,
     bool? hasMoreMessages,
     bool? hasNewerMessages,
+    MessageSelection? selection,
+    bool clearSelection = false,
   }) {
     return MessageLoaded(
       chatId: chatId,
@@ -54,8 +60,16 @@ class MessageLoaded extends MessageState {
       isLoadingNewer: isLoadingNewer ?? this.isLoadingNewer,
       hasMoreMessages: hasMoreMessages ?? this.hasMoreMessages,
       hasNewerMessages: hasNewerMessages ?? this.hasNewerMessages,
+      selection: clearSelection ? null : selection ?? this.selection,
     );
   }
+}
+
+@immutable
+class MessageSelection {
+  const MessageSelection(this.messageIds);
+
+  final Set<int> messageIds;
 }
 
 class MessageFailure extends MessageState {

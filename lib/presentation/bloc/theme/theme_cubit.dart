@@ -38,7 +38,8 @@ class ThemeCubit extends Cubit<ThemeState> {
         final isDark = settings.themeMode == AppThemeMode.system
             ? isSystemDark
             : (settings.themeMode == AppThemeMode.dark ||
-                  settings.themeMode == AppThemeMode.amoled);
+                  settings.themeMode == AppThemeMode.amoled ||
+                  settings.themeMode == AppThemeMode.viceCity);
 
         _applyTheme(settings.themeMode, isDark);
       },
@@ -54,7 +55,9 @@ class ThemeCubit extends Cubit<ThemeState> {
 
       final isDark = newMode == AppThemeMode.system
           ? isSystemDark
-          : (newMode == AppThemeMode.dark || newMode == AppThemeMode.amoled);
+          : (newMode == AppThemeMode.dark ||
+                newMode == AppThemeMode.amoled ||
+                newMode == AppThemeMode.viceCity);
 
       _applyTheme(newMode, isDark);
 
@@ -74,7 +77,11 @@ class ThemeCubit extends Cubit<ThemeState> {
 
   // 🎯 Вспомогательный метод для применения темы
   void _applyTheme(AppThemeMode mode, bool isDark) {
-    AppColors.setThemeMode(isDark, isAmoled: mode == AppThemeMode.amoled);
+    AppColors.setThemeMode(
+      isDark,
+      isAmoled: mode == AppThemeMode.amoled,
+      isViceCity: mode == AppThemeMode.viceCity,
+    );
 
     CupertinoThemeData theme;
     switch (mode) {
@@ -83,6 +90,9 @@ class ThemeCubit extends Cubit<ThemeState> {
         break;
       case AppThemeMode.amoled:
         theme = AppTheme.amoledTheme;
+        break;
+      case AppThemeMode.viceCity:
+        theme = AppTheme.viceCityTheme;
         break;
       case AppThemeMode.dark:
       case AppThemeMode.system:

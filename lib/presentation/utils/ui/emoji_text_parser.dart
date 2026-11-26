@@ -11,7 +11,9 @@ class EmojiTextParser {
     bool animateEmoji = true,
   }) {
     final List<InlineSpan> spans = [];
-    final regex = RegExp(r'\[([a-zA-Z0-9_]+):(\d+)\]');
+    final regex = RegExp(
+      r'\[([a-zA-Z0-9_]+):(\d+)\]|:((server_[a-z]+/)?[a-zA-Z0-9_-]+):',
+    );
     int lastMatchEnd = 0;
 
     for (final match in regex.allMatches(text)) {
@@ -24,12 +26,22 @@ class EmojiTextParser {
         );
       }
 
-      final category = match.group(1) ?? '';
-      final id = match.group(2) ?? '';
+      final token = match.group(0)!;
+      final namedCategory = match.group(4)?.replaceFirst('/', '');
+      final category = match.group(1) ?? namedCategory ?? '';
+      final id =
+          match.group(2) ??
+          (namedCategory == null
+              ? ''
+              : token.substring(category.length + 2, token.length - 1));
 
       // Синхронный поиск (работает мгновенно, так как это Map lookup)
-      final emojiDef = EmojisHandler.instance.getEmojiById(category, id);
-      final sheetData = EmojisHandler.instance.getSheetDataByCategory(category);
+      final emojiDef = EmojisHandler.instance.getEmojiByName(token);
+      final sheetData = emojiDef == null
+          ? null
+          : EmojisHandler.instance.getSheetDataByCategory(
+              emojiDef.categoryName ?? category,
+            );
 
       if (category.startsWith('server_')) {
         spans.add(

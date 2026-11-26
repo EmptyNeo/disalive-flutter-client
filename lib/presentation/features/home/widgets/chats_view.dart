@@ -99,7 +99,12 @@ class _ChatsViewState extends State<ChatsView> {
                 const SizedBox(width: 72),
                 Expanded(
                   child: Container(
-                    color: AppColors.mainBackground,
+                    decoration: BoxDecoration(
+                      color: AppColors.backgroundGradient == null
+                          ? AppColors.mainBackground
+                          : null,
+                      gradient: AppColors.backgroundGradient,
+                    ),
                     child: _isDiscovering
                         ? ServerDiscoverySidebar(
                             gridView: widget.discoveryGridView,

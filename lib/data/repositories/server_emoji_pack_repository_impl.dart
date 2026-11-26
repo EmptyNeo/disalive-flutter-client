@@ -110,10 +110,15 @@ class ServerEmojiPackRepositoryImpl implements ServerEmojiPackRepository {
     required int serverId,
     required String name,
     required File file,
+    required bool removeBackground,
   }) async {
     return await _httpClient.postMultipart<ServerEmojiPack>(
       endpoint: 'serverEmojiPack/upload.php',
-      data: {'serverId': serverId, 'name': name},
+      data: {
+        'serverId': serverId,
+        'name': name,
+        'removeBackground': removeBackground ? '1' : '0',
+      },
       files: {
         'file': [file],
         // Ключ 'file' должен точно совпадать с $_FILES['file'] в PHP

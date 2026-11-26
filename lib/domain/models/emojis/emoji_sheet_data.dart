@@ -40,12 +40,10 @@ class EmojiSheetData {
     final size = meta['size'] as Map<String, dynamic>?;
     final frameWidth = (frameSize['w'] as num?)?.toDouble() ?? 66;
     final frameHeight = (frameSize['h'] as num?)?.toDouble() ?? 66;
-    final sheetWidth = size != null
-        ? (size['w'] as num).toDouble()
-        : frameWidth;
-    final sheetHeight = size != null
-        ? (size['h'] as num).toDouble()
-        : frameHeight;
+    final sheetWidth = (size?['w'] as num?)?.toDouble() ??
+        frameWidth * ((meta['columns'] as num?)?.toDouble() ?? 1);
+    final sheetHeight = (size?['h'] as num?)?.toDouble() ??
+        frameHeight * ((meta['rows'] as num?)?.toDouble() ?? 1);
     final fps =
         _parseFps(meta['fps'] ?? json['fps']) ??
         (json.containsKey('emojis') ? 12 : null);
@@ -71,6 +69,8 @@ class EmojiSheetData {
               .toList(),
           spritePath: data['spritePath'] as String?,
           name: data['name'] as String?,
+          tags:
+              (data['tags'] as List?)?.whereType<String>().toList() ?? const [],
           frameWidth: frameWidth,
           frameHeight: frameHeight,
           sheetWidth: sheetWidth,
@@ -84,6 +84,7 @@ class EmojiSheetData {
       final framesMap = json['frames'] as Map<String, dynamic>;
       for (var entry in framesMap.entries) {
         final frameData = entry.value as Map<String, dynamic>;
+        final frame = EmojiFrame.fromJson(frameData);
 
         if (extractedAssetPath.isEmpty) {
           extractedAssetPath = frameData['spritePath'] as String? ?? '';
@@ -92,9 +93,10 @@ class EmojiSheetData {
         parsedEmojis[entry.key] = EmojiDefinition(
           id: entry.key,
           categoryName: categoryFromSheet,
-          frames: [EmojiFrame.fromJson(frameData)],
+          frames: [frame],
           spritePath: frameData['spritePath'] as String?,
-          name: frameData['name'] as String?,
+          name: frame.name,
+          tags: frame.tags,
           frameWidth: frameWidth,
           frameHeight: frameHeight,
           sheetWidth: sheetWidth,
@@ -110,7 +112,8 @@ class EmojiSheetData {
           sheetNameOverride ?? meta['name'] as String? ?? categoryFromSheet,
       assetPath: extractedAssetPath.isNotEmpty
           ? extractedAssetPath
-          : (meta['path'] as String? ?? ''),
+          : (meta['path'] as String? ??
+                (isNetworkAsset ? '' : 'sprite_sheet_$categoryFromSheet.png')),
       frameWidth: frameWidth,
       frameHeight: frameHeight,
       sheetWidth: sheetWidth,

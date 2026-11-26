@@ -97,6 +97,46 @@ class _Reactions implements ReactionsRepository {
 }
 
 void main() {
+  test('pin fields round trip and MessagePin updates an open chat', () async {
+    final message = Message.fromMap({'id': 10, 'chatId': 1, 'isPinned': true});
+    expect(Message.fromMap(message.toMap()).isPinned, isTrue);
+    final action = HistoryAction.fromMap({
+      'entityActionType': 'Pinned',
+      'relatedMessageId': 10,
+      'messagePreview': 'Пример',
+    });
+    expect(action.entityActionType, EntityActionType.pinned);
+    expect(action.relatedMessageId, 10);
+
+    final repo = _Messages();
+    final bus = WsEventBus();
+    final bloc = MessageBloc(repo, _Reactions(), _Chats(), bus)
+      ..setupListeners();
+    bloc.add(
+      GetMessages(
+        chatId: 1,
+        entityId: 1,
+        entityType: EntityType.chat,
+        lastIdMessage: 0,
+      ),
+    );
+    await bloc.stream.firstWhere((state) => state is MessageLoaded);
+    bus.dispatch(
+      WsEvent(
+        table: 'MessagePin',
+        action: ActionType.update,
+        data: {'chatId': 1, 'messageId': 10, 'isPinned': true},
+        isSelf: true,
+      ),
+    );
+    await bloc.stream.firstWhere(
+      (state) => state is MessageLoaded && state.messages.first.isPinned,
+    );
+    expect(repo.cached!.messages.first.isPinned, isTrue);
+    await bloc.close();
+    bus.dispose();
+  });
+
   test('history actions survive pagination and websocket updates', () async {
     final repo = _Messages();
     final bus = WsEventBus();
@@ -171,6 +211,26 @@ void main() {
     expect(find.textContaining('Алиса'), findsOneWidget);
     expect(find.textContaining('Боб'), findsOneWidget);
     expect(find.text('12:45'), findsOneWidget);
+  });
+
+  testWidgets('pinned history action opens its message', (tester) async {
+    int? openedId;
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: CupertinoPageScaffold(
+          child: HistoryActionItem(
+            action: const HistoryAction(
+              entityActionType: EntityActionType.pinned,
+              relatedMessageId: 42,
+              messagePreview: 'Важное сообщение',
+            ),
+            onMessageTap: (id) => openedId = id,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Важное сообщение'));
+    expect(openedId, 42);
   });
 
   testWidgets('history action on another day has its own separator', (

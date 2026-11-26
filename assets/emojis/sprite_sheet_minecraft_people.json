@@ -2,226 +2,502 @@
   "frames": {
     "0": {
       "x": 0,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_people_0",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "1": {
       "x": 66,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_people_1",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "2": {
       "x": 132,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_people_2",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "3": {
       "x": 198,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_people_3",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "4": {
       "x": 264,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_people_4",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "5": {
       "x": 330,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_people_5",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "6": {
       "x": 396,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_people_6",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "7": {
       "x": 462,
-      "y": 0
+      "y": 0,
+      "name": "minecraft_people_7",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "8": {
       "x": 0,
-      "y": 66
+      "y": 66,
+      "name": "minecraft_people_8",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "9": {
       "x": 66,
-      "y": 66
+      "y": 66,
+      "name": "minecraft_people_9",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "10": {
       "x": 132,
-      "y": 66
+      "y": 66,
+      "name": "minecraft_people_10",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "11": {
       "x": 198,
-      "y": 66
+      "y": 66,
+      "name": "minecraft_people_11",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "12": {
       "x": 264,
-      "y": 66
+      "y": 66,
+      "name": "minecraft_people_12",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "13": {
       "x": 330,
-      "y": 66
+      "y": 66,
+      "name": "minecraft_people_13",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "14": {
       "x": 396,
-      "y": 66
+      "y": 66,
+      "name": "minecraft_people_14",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "15": {
       "x": 462,
-      "y": 66
+      "y": 66,
+      "name": "minecraft_people_15",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "16": {
       "x": 0,
-      "y": 132
+      "y": 132,
+      "name": "minecraft_people_16",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "17": {
       "x": 66,
-      "y": 132
+      "y": 132,
+      "name": "minecraft_people_17",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "18": {
       "x": 132,
-      "y": 132
+      "y": 132,
+      "name": "minecraft_people_18",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "19": {
       "x": 198,
-      "y": 132
+      "y": 132,
+      "name": "minecraft_people_19",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "20": {
       "x": 264,
-      "y": 132
+      "y": 132,
+      "name": "minecraft_people_20",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "21": {
       "x": 330,
-      "y": 132
+      "y": 132,
+      "name": "minecraft_people_21",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "22": {
       "x": 396,
-      "y": 132
+      "y": 132,
+      "name": "minecraft_people_22",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "23": {
       "x": 462,
-      "y": 132
+      "y": 132,
+      "name": "minecraft_people_23",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "24": {
       "x": 0,
-      "y": 198
+      "y": 198,
+      "name": "minecraft_people_24",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "25": {
       "x": 66,
-      "y": 198
+      "y": 198,
+      "name": "minecraft_people_25",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "26": {
       "x": 132,
-      "y": 198
+      "y": 198,
+      "name": "minecraft_people_26",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "27": {
       "x": 198,
-      "y": 198
+      "y": 198,
+      "name": "minecraft_people_27",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "28": {
       "x": 264,
-      "y": 198
+      "y": 198,
+      "name": "minecraft_people_28",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "29": {
       "x": 330,
-      "y": 198
+      "y": 198,
+      "name": "minecraft_people_29",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "30": {
       "x": 396,
-      "y": 198
+      "y": 198,
+      "name": "minecraft_people_30",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "31": {
       "x": 462,
-      "y": 198
+      "y": 198,
+      "name": "minecraft_people_31",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "32": {
       "x": 0,
-      "y": 264
+      "y": 264,
+      "name": "minecraft_people_32",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "33": {
       "x": 66,
-      "y": 264
+      "y": 264,
+      "name": "minecraft_people_33",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "34": {
       "x": 132,
-      "y": 264
+      "y": 264,
+      "name": "minecraft_people_34",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "35": {
       "x": 198,
-      "y": 264
+      "y": 264,
+      "name": "minecraft_people_35",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "36": {
       "x": 264,
-      "y": 264
+      "y": 264,
+      "name": "minecraft_people_36",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "37": {
       "x": 330,
-      "y": 264
+      "y": 264,
+      "name": "minecraft_people_37",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "38": {
       "x": 396,
-      "y": 264
+      "y": 264,
+      "name": "minecraft_people_38",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "39": {
       "x": 462,
-      "y": 264
+      "y": 264,
+      "name": "minecraft_people_39",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "40": {
       "x": 0,
-      "y": 330
+      "y": 330,
+      "name": "minecraft_people_40",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "41": {
       "x": 66,
-      "y": 330
+      "y": 330,
+      "name": "minecraft_people_41",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "42": {
       "x": 132,
-      "y": 330
+      "y": 330,
+      "name": "minecraft_people_42",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "43": {
       "x": 198,
-      "y": 330
+      "y": 330,
+      "name": "minecraft_people_43",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "44": {
       "x": 264,
-      "y": 330
+      "y": 330,
+      "name": "minecraft_people_44",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "45": {
       "x": 330,
-      "y": 330
+      "y": 330,
+      "name": "minecraft_people_45",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "46": {
       "x": 396,
-      "y": 330
+      "y": 330,
+      "name": "minecraft_people_46",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "47": {
       "x": 462,
-      "y": 330
+      "y": 330,
+      "name": "minecraft_people_47",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "48": {
       "x": 0,
-      "y": 396
+      "y": 396,
+      "name": "minecraft_people_48",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "49": {
       "x": 66,
-      "y": 396
+      "y": 396,
+      "name": "minecraft_people_49",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "50": {
       "x": 132,
-      "y": 396
+      "y": 396,
+      "name": "minecraft_people_50",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "51": {
       "x": 198,
-      "y": 396
+      "y": 396,
+      "name": "minecraft_people_51",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "52": {
       "x": 264,
-      "y": 396
+      "y": 396,
+      "name": "minecraft_people_52",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "53": {
       "x": 330,
-      "y": 396
+      "y": 396,
+      "name": "minecraft_people_53",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     },
     "54": {
       "x": 396,
-      "y": 396
+      "y": 396,
+      "name": "minecraft_people_54",
+      "tags": [
+        "майнкрафт персонаж",
+        "minecraft character"
+      ]
     }
   },
   "meta": {
+    "path": "sprite_sheet_minecraft_people.png",
     "size": {
       "w": 528,
       "h": 462
@@ -233,7 +509,6 @@
     "columns": 8,
     "rows": 7,
     "totalFrames": 56,
-    "name": "Смайлы Майнкрафт",
-    "path": "sprite_sheet_minecraft_people.png"
+    "name": "Смайлы Майнкрафт"
   }
 }

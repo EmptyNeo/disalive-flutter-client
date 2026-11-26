@@ -7,6 +7,7 @@ import 'package:disalive/domain/enums/action_type.dart';
 import 'package:disalive/domain/enums/entity_type.dart';
 import 'package:disalive/domain/models/entity_key.dart';
 import 'package:disalive/domain/models/member.dart';
+import 'package:disalive/domain/models/role_member.dart';
 import 'package:disalive/domain/models/user.dart';
 import 'package:disalive/domain/models/ws/ws_event.dart';
 import 'package:disalive/domain/repositories/members_repository.dart';
@@ -28,6 +29,7 @@ class MembersBloc extends Bloc<MembersEvent, MembersState> {
   StreamSubscription<WsEvent>? _updateSubscription;
   StreamSubscription<WsEvent>? _userUpdateSubscription;
   StreamSubscription<WsEvent>? _moderationSubscription;
+  StreamSubscription<WsEvent>? _roleSubscription;
 
   MembersBloc(this._membersRepository, this._eventBus)
     : super(MembersInitial()) {
@@ -35,6 +37,7 @@ class MembersBloc extends Bloc<MembersEvent, MembersState> {
     on<MemberAddedEvent>(_onMemberAdded);
     on<MemberRemovedEvent>(_onMemberRemoved);
     on<MemberUpdatedEvent>(_onMemberUpdated);
+    on<MemberRoleChangedEvent>(_onMemberRoleChanged);
     on<MemberModerationUpdatedEvent>(_onMemberModerationUpdated);
     on<UpdateUserInMembers>(_onUpdateUserInMembers);
   }
@@ -112,6 +115,38 @@ class MembersBloc extends Bloc<MembersEvent, MembersState> {
               updatedMembers: updatedMembers,
             ),
           );
+        }
+      },
+    );
+
+    _roleSubscription = _eventBus.subscribeToTable(
+      table: 'RoleMembers',
+      onData: (event) {
+        final entityId = DataParser.parseInt(event.data['entityId']);
+        final entityTypeValue = event.data['entityType'];
+        if (entityId == null || entityTypeValue is! String) return;
+        final entityType = EntityType.fromString(entityTypeValue);
+        if (event.action == ActionType.update && event.data['role'] is Map) {
+          add(
+            MemberRoleChangedEvent(
+              entityId: entityId,
+              entityType: entityType,
+              role: RoleMember.fromMap(
+                Map<String, dynamic>.from(event.data['role'] as Map),
+              ),
+            ),
+          );
+        } else if (event.action == ActionType.delete) {
+          final roleId = DataParser.parseInt(event.data['roleId']);
+          if (roleId != null) {
+            add(
+              MemberRoleChangedEvent(
+                entityId: entityId,
+                entityType: entityType,
+                removedRoleId: roleId,
+              ),
+            );
+          }
         }
       },
     );
@@ -291,6 +326,34 @@ class MembersBloc extends Bloc<MembersEvent, MembersState> {
     );
   }
 
+  void _onMemberRoleChanged(
+    MemberRoleChangedEvent event,
+    Emitter<MembersState> emit,
+  ) {
+    final current = state;
+    if (current is! MembersLoaded ||
+        current.entityId != event.entityId ||
+        current.entityType != event.entityType) {
+      return;
+    }
+    final updated = current.members.map((member) {
+      final roleId = event.role?.id ?? event.removedRoleId;
+      if (!member.hasRole(roleId)) return member;
+      return event.role != null
+          ? member.withAssignedRole(event.role!)
+          : member.withoutRole(event.removedRoleId!);
+    }).toList();
+    _updateRepositoryCache(event.entityId, event.entityType, updated);
+    emit(
+      MembersLoaded(
+        entityId: current.entityId,
+        entityType: current.entityType,
+        members: updated,
+        memberCount: current.memberCount,
+      ),
+    );
+  }
+
   Future<void> _onMemberModerationUpdated(
     MemberModerationUpdatedEvent event,
     Emitter<MembersState> emit,
@@ -405,5 +468,6 @@ class MembersBloc extends Bloc<MembersEvent, MembersState> {
     _updateSubscription?.cancel();
     _userUpdateSubscription?.cancel();
     _moderationSubscription?.cancel();
+    _roleSubscription?.cancel();
   }
 }

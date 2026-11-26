@@ -153,7 +153,10 @@ class EmojisHandler {
   ) async {
     if (!RegExp(r'^server_[a-z]+$').hasMatch(categoryId)) return;
     if (_serverPackLoadFuture != null) await _serverPackLoadFuture;
-    if (getEmojiById(categoryId, emojiId) != null) return;
+    if (getEmojiById(categoryId, emojiId) != null ||
+        getEmojiByName(':$categoryId/$emojiId:') != null) {
+      return;
+    }
 
     final future = _serverCategoryLoads.putIfAbsent(categoryId, () async {
       final result = await repository.getPacks(categoryId: categoryId);
@@ -234,6 +237,7 @@ class EmojisHandler {
             frames: emoji.frames,
             spritePath: emoji.spritePath,
             name: emoji.name,
+            tags: emoji.tags,
             frameWidth: emoji.frameWidth,
             frameHeight: emoji.frameHeight,
             sheetWidth: emoji.sheetWidth,
@@ -265,7 +269,9 @@ class EmojisHandler {
     if (nameReaction.isEmpty) return null;
 
     final regex = RegExp(r'^\[([a-zA-Z0-9_]+):(\d+)\]$');
-    final match = regex.firstMatch(nameReaction);
+    final match =
+        regex.firstMatch(nameReaction) ??
+        RegExp(r'^([a-zA-Z0-9_]+):(\d+)$').firstMatch(nameReaction);
 
     if (match != null) {
       final category = match.group(1)!;
@@ -274,6 +280,64 @@ class EmojisHandler {
       return getEmojiById(category, id);
     }
 
+    final named = RegExp(
+      r'^:([a-zA-Z0-9_]+/)?([a-zA-Z0-9_-]+):$',
+    ).firstMatch(nameReaction);
+    if (named == null) return null;
+    final category = named.group(1)?.replaceFirst('/', '');
+    final name = named.group(2)!;
+    if (category != null) {
+      if (!category.startsWith('server_')) return null;
+      for (final emoji
+          in _serverSheets[category]?.emojis.values ?? <EmojiDefinition>[]) {
+        if (emoji.name == name) return emoji;
+      }
+      return null;
+    }
+    for (final sheet in _sheets.values) {
+      for (final emoji in sheet.emojis.values) {
+        if (emoji.name == name) return emoji;
+      }
+    }
     return null;
+  }
+
+  List<EmojiDefinition> search(String query, {int? limit}) {
+    final normalized = query
+        .trim()
+        .toLowerCase()
+        .replaceFirst(RegExp(r'^:'), '')
+        .replaceFirst(RegExp(r':$'), '');
+    if (normalized.isEmpty) return const [];
+    final results = <EmojiDefinition>[];
+    for (final sheet in [
+      ..._sheets.values,
+      for (final entry in _serverSheets.entries)
+        if (_serverPacks[entry.key]?.installed == true) entry.value,
+    ]) {
+      for (final emoji in sheet.emojis.values) {
+        final name = emoji.name?.toLowerCase() ?? '';
+        if (name.contains(normalized) ||
+            emoji.tags.any((tag) => tag.toLowerCase().contains(normalized))) {
+          results.add(emoji);
+        }
+      }
+    }
+    results.sort((a, b) {
+      final aName = a.name?.toLowerCase() ?? '';
+      final bName = b.name?.toLowerCase() ?? '';
+      final aRank = aName == normalized
+          ? 0
+          : aName.startsWith(normalized)
+          ? 1
+          : 2;
+      final bRank = bName == normalized
+          ? 0
+          : bName.startsWith(normalized)
+          ? 1
+          : 2;
+      return aRank.compareTo(bRank);
+    });
+    return limit == null ? results : results.take(limit).toList();
   }
 }

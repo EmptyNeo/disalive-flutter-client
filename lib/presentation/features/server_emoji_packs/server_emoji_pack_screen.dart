@@ -40,6 +40,7 @@ class _ServerEmojiPackScreenState extends State<ServerEmojiPackScreen> {
   File? _selectedFile;
   String? _selectedFileName;
   bool _uploadPending = false;
+  bool _removeBackground = true;
   String? _lastFailureMessage;
 
   int get _serverId => widget.server.id!;
@@ -78,8 +79,30 @@ class _ServerEmojiPackScreenState extends State<ServerEmojiPackScreen> {
       _showError('Укажите название и выберите изображение');
       return;
     }
+    if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(name)) {
+      _showError(
+        'Имя эмодзи может содержать только латинские буквы, цифры и _',
+      );
+      return;
+    }
+    final existing = context
+        .read<ServerEmojiPacksBloc>()
+        .state
+        .packs
+        .expand((pack) => pack.jsons ?? const <EmojiSheetData>[])
+        .expand((sheet) => sheet.emojis.values)
+        .any((emoji) => emoji.name?.toLowerCase() == name.toLowerCase());
+    if (existing) {
+      _showError('Эмодзи с таким именем уже есть на сервере');
+      return;
+    }
     context.read<ServerEmojiPacksBloc>().add(
-      UploadServerEmoji(serverId: _serverId, name: name, file: file),
+      UploadServerEmoji(
+        serverId: _serverId,
+        name: name,
+        file: file,
+        removeBackground: _removeBackground,
+      ),
     );
     setState(() => _uploadPending = true);
   }
@@ -367,6 +390,24 @@ class _ServerEmojiPackScreenState extends State<ServerEmojiPackScreen> {
                     ),
                   ),
                 ],
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Убрать фон по краям',
+                        style: TextStyle(color: AppColors.white),
+                      ),
+                    ),
+                    CupertinoSwitch(
+                      value: _removeBackground,
+                      onChanged: state.isWorking || _uploadPending
+                          ? null
+                          : (value) =>
+                                setState(() => _removeBackground = value),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 Text(
                   'PNG, JPG, WEBP или GIF · до 1 МБ',

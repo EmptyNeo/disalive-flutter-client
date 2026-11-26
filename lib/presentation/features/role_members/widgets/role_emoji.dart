@@ -14,13 +14,35 @@ class RoleEmoji extends StatelessWidget {
   Widget build(BuildContext context) {
     final token = value?.trim() ?? '';
     if (token.isEmpty) return const SizedBox.shrink();
+    final handler = EmojisHandler.instance;
+    if (!handler.isInitialized &&
+        (token.startsWith(':') ||
+            token.startsWith('[') ||
+            RegExp(r'^[a-zA-Z0-9_]+:\d+$').hasMatch(token))) {
+      return FutureBuilder<void>(
+        future: handler.initialize(),
+        builder: (context, snapshot) =>
+            snapshot.connectionState == ConnectionState.done
+            ? _buildResolved(token)
+            : SizedBox(width: size, height: size),
+      );
+    }
+    return _buildResolved(token);
+  }
+
+  Widget _buildResolved(String token) {
     final serverMatch = RegExp(
       r'^\[(server_[a-z]+):(\d+)\]$',
+    ).firstMatch(token) ?? RegExp(r'^(server_[a-z]+):(\d+)$').firstMatch(token);
+    final serverNamedMatch = RegExp(
+      r'^:(server_[a-z]+)/([a-zA-Z0-9_-]+):$',
     ).firstMatch(token);
-    if (serverMatch != null) {
+    final category = serverMatch?.group(1) ?? serverNamedMatch?.group(1);
+    final id = serverMatch?.group(2) ?? serverNamedMatch?.group(2);
+    if (category != null && id != null) {
       return EmojiToken(
-        category: serverMatch.group(1)!,
-        id: serverMatch.group(2)!,
+        category: category,
+        id: id,
         token: token,
         size: size,
         style: TextStyle(color: AppColors.white, fontSize: size),

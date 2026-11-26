@@ -33,6 +33,7 @@ class ServerEmojiPacksBloc
           serverId: event.serverId,
           name: event.name,
           file: event.file,
+          removeBackground: event.removeBackground,
         ),
       ),
     );
