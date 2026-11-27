@@ -70,8 +70,6 @@ import 'package:disalive/presentation/widgets/media_picker_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:disalive/presentation/features/polls/poll_create_screen.dart';
 import 'package:disalive/presentation/features/polls/bloc/poll_bloc.dart';
-import 'package:disalive/presentation/widgets/action_bottom_sheet.dart';
-import 'package:disalive/domain/models/ui/action_item.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mime/mime.dart';
@@ -1726,24 +1724,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _inputFocusNode.unfocus();
   }
 
-  Future<void> _pickAttachments() async {
-    await ActionBottomSheet.show(
-      context,
-      actions: [
-        ActionItem(
-          icon: CupertinoIcons.paperclip,
-          label: 'Фото, видео или файл',
-          onTap: _pickMediaAttachments,
-        ),
-        if (_canCreatePoll)
-          ActionItem(
-            icon: CupertinoIcons.chart_bar,
-            label: 'Опрос',
-            onTap: _openPollCreate,
-          ),
-      ],
-    );
-  }
+  Future<void> _pickAttachments() => _pickMediaAttachments();
 
   bool get _canCreatePoll {
     if (!_canSendMessages || _currentChat.isService) return false;
@@ -1797,8 +1778,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final files = await MediaPickerBottomSheet.open(
       context: context,
       allowMultiple: true,
+      onCreatePoll: _canCreatePoll ? _openPollCreate : null,
     );
 
+    if (!mounted) return;
     if (files != null && files.isNotEmpty) {
       setState(() {
         for (final file in files) {

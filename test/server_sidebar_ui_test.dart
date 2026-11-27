@@ -391,7 +391,15 @@ void main() {
     final server = Server.fromMap({'id': 2, 'name': 'Team', 'ban': null});
     final repository = _ServerRepository()..servers = [server];
     final members = _Members();
-    await _pumpSidebar(tester, members: members, servers: repository, server: server, channels: const [ChannelServer(id: 11, serverId: 2, chatId: 90, chatName: 'General')]);
+    await _pumpSidebar(
+      tester,
+      members: members,
+      servers: repository,
+      server: server,
+      channels: const [
+        ChannelServer(id: 11, serverId: 2, chatId: 90, chatName: 'General'),
+      ],
+    );
     expect(find.byType(ChannelServerItem), findsOneWidget);
     expect(members.accessChecks, 0);
   });
