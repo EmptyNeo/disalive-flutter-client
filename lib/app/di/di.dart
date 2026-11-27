@@ -1,6 +1,6 @@
+import 'package:disalive/data/repositories/app_update_repository_impl.dart';
 import 'package:disalive/data/repositories/auth_repository_impl.dart';
 import 'package:disalive/data/repositories/category_channel_repository_impl.dart';
-import 'package:disalive/data/repositories/app_update_repository_impl.dart';
 import 'package:disalive/data/repositories/calls_repository_impl.dart';
 import 'package:disalive/data/repositories/channel_server_repository_impl.dart';
 import 'package:disalive/data/repositories/chat_repository_impl.dart';
@@ -19,6 +19,7 @@ import 'package:disalive/data/repositories/message_repository_impl.dart';
 import 'package:disalive/data/repositories/message_pin_repository_impl.dart';
 import 'package:disalive/data/repositories/bot_button_repository_impl.dart';
 import 'package:disalive/data/repositories/poll_repository_impl.dart';
+import 'package:disalive/domain/repositories/app_update_repository.dart';
 import 'package:disalive/domain/repositories/poll_repository.dart';
 import 'package:disalive/presentation/features/polls/bloc/poll_bloc.dart';
 import 'package:disalive/data/repositories/permission_repository_impl.dart';
@@ -221,6 +222,7 @@ Future<void> setupDependencies() async {
     () => UserStickersPackRepositoryImpl(),
   );
   sl.registerLazySingleton<StickersRepository>(() => StickersRepositoryImpl());
+  sl.registerLazySingleton<AppUpdateRepository>(() => AppUpdateRepositoryImpl());
 
   // BLoC
   sl.registerFactory<AuthBloc>(() => AuthBloc(sl(), sl()));
