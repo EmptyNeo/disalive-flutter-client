@@ -74,6 +74,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p show basename;
+import 'package:photo_manager/photo_manager.dart' show RequestType;
 
 /// Отступ для плавающих хэдера/поля ввода от краёв карточки чата.
 const double _kFloatingPanelMargin = 8;
@@ -1755,11 +1756,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final entity = DeterminingContextService.getEntityKey();
     if (entity == null) return;
     sl<PollBloc>();
-    final message = await Navigator.of(context).push<Message>(
-      CupertinoPageRoute(
-        builder: (_) =>
-            PollCreateScreen(chatId: _currentChat.id, entity: entity),
-      ),
+    final message = await SwipeToDismissRoute.push<Message>(
+      context,
+      (_) => PollCreateScreen(chatId: _currentChat.id, entity: entity),
     );
     if (!mounted || message == null) return;
     _messageBloc.add(
@@ -1777,6 +1776,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   Future<void> _pickMediaAttachments() async {
     final files = await MediaPickerBottomSheet.open(
       context: context,
+      type: RequestType.all,
       allowMultiple: true,
       onCreatePoll: _canCreatePoll ? _openPollCreate : null,
     );

@@ -65,6 +65,7 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
   bool _isLoadingMore = false;
   bool _hasMore = true;
   int _currentPage = 0;
+  int _loadGeneration = 0;
   RequestType _currentType = RequestType.image;
 
   late final AnimationController _slideController;
@@ -85,11 +86,14 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
   }
 
   Future<void> _fetchAssets() async {
+    final generation = ++_loadGeneration;
+    final type = _currentType;
     setState(() {
       _isLoading = true;
       _assets = [];
       _currentPage = 0;
       _hasMore = true;
+      _isLoadingMore = false;
     });
     _selectedAssets.clear();
 
@@ -97,24 +101,7 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
     final hasPhotos = await permissionService.requestPhotosPermission();
 
     if (!hasPhotos) {
-      if (mounted) setState(() => _isLoading = false);
-      return;
-    }
-
-    await _loadPage();
-  }
-
-  Future<void> _loadPage() async {
-    final albums = await PhotoManager.getAssetPathList(
-      type: _currentType,
-      onlyAll: true,
-      filterOption: FilterOptionGroup(
-        orders: [OrderOption(type: OrderOptionType.createDate, asc: false)],
-      ),
-    );
-
-    if (albums.isEmpty) {
-      if (mounted) {
+      if (mounted && generation == _loadGeneration) {
         setState(() {
           _isLoading = false;
           _hasMore = false;
@@ -123,13 +110,38 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
       return;
     }
 
+    if (mounted && generation == _loadGeneration) {
+      await _loadPage(generation, type);
+    }
+  }
+
+  Future<void> _loadPage(int generation, RequestType type) async {
+    final albums = await PhotoManager.getAssetPathList(
+      type: type,
+      onlyAll: true,
+      filterOption: FilterOptionGroup(
+        orders: [OrderOption(type: OrderOptionType.createDate, asc: false)],
+      ),
+    );
+
+    if (albums.isEmpty) {
+      if (mounted && generation == _loadGeneration) {
+        setState(() {
+          _isLoading = false;
+          _hasMore = false;
+        });
+      }
+      return;
+    }
+
+    if (!mounted || generation != _loadGeneration) return;
     final recentAlbum = albums.first;
     final assets = await recentAlbum.getAssetListPaged(
       page: _currentPage,
       size: 60,
     );
 
-    if (mounted) {
+    if (mounted && generation == _loadGeneration) {
       setState(() {
         _assets.addAll(assets);
         _hasMore = assets.length == 60;
@@ -141,9 +153,13 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
 
   Future<void> _loadMore() async {
     if (_isLoadingMore || !_hasMore) return;
+    final generation = _loadGeneration;
+    final type = _currentType;
     setState(() => _isLoadingMore = true);
-    await _loadPage();
-    if (mounted) setState(() => _isLoadingMore = false);
+    await _loadPage(generation, type);
+    if (mounted && generation == _loadGeneration) {
+      setState(() => _isLoadingMore = false);
+    }
   }
 
   Future<void> _takePhoto() async {
@@ -327,92 +343,94 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
                         child: _buildHeader(),
                       ),
                       Expanded(
-                        child: _isLoading
-                            ? const Center(child: CupertinoActivityIndicator())
-                            : GridView.builder(
-                                controller: scrollController,
-                                padding: const EdgeInsets.all(2),
-                                gridDelegate:
-                                    const SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: 3,
-                                      crossAxisSpacing: 2,
-                                      mainAxisSpacing: 2,
-                                    ),
-                                itemCount:
-                                    _assets.length + 1 + (_hasMore ? 1 : 0),
-                                itemBuilder: (context, index) {
-                                  if (index == 0) return _buildCameraTile();
-                                  if (index >= _assets.length + 1) {
-                                    return const Center(
-                                      child: CupertinoActivityIndicator(
-                                        radius: 9,
-                                      ),
-                                    );
-                                  }
-
-                                  final asset = _assets[index - 1];
-                                  final isSelected = _selectedAssets.contains(
-                                    asset,
-                                  );
-
-                                  return GestureDetector(
-                                    onTap: () => _selectAsset(asset),
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        AssetThumbnail(asset: asset),
-                                        if (widget.allowMultiple)
-                                          Positioned(
-                                            top: 4,
-                                            right: 4,
-                                            child: Container(
-                                              width: 22,
-                                              height: 22,
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                color: isSelected
-                                                    ? AppColors.blurple
-                                                    : CupertinoColors.black
-                                                          .withValues(
-                                                            alpha: 0.45,
-                                                          ),
-                                                border: Border.all(
-                                                  color: CupertinoColors.white
-                                                      .withValues(alpha: 0.85),
-                                                  width: 1.5,
-                                                ),
-                                              ),
-                                              child: isSelected
-                                                  ? const Icon(
-                                                      CupertinoIcons.checkmark,
-                                                      color:
-                                                          CupertinoColors.white,
-                                                      size: 13,
-                                                    )
-                                                  : null,
-                                            ),
-                                          ),
-                                        if (asset.type == AssetType.video)
-                                          const Positioned(
-                                            bottom: 4,
-                                            right: 4,
-                                            child: Icon(
-                                              CupertinoIcons.play_circle_fill,
-                                              color: CupertinoColors.white,
-                                              size: 20,
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  );
-                                },
+                        child: GridView.builder(
+                          controller: scrollController,
+                          padding: const EdgeInsets.all(2),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 3,
+                                crossAxisSpacing: 2,
+                                mainAxisSpacing: 2,
                               ),
+                          itemCount: _isLoading
+                              ? 3
+                              : _assets.length + 2 + (_hasMore ? 1 : 0),
+                          itemBuilder: (context, index) {
+                            if (index == 0) return _buildCameraTile();
+                            if (index == 1) return _buildFileTile();
+                            if (_isLoading || index >= _assets.length + 2) {
+                              return const Center(
+                                child: CupertinoActivityIndicator(radius: 9),
+                              );
+                            }
+
+                            final asset = _assets[index - 2];
+                            final isSelected = _selectedAssets.contains(asset);
+
+                            return GestureDetector(
+                              onTap: () => _selectAsset(asset),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  AssetThumbnail(asset: asset),
+                                  if (widget.allowMultiple)
+                                    Positioned(
+                                      top: 4,
+                                      right: 4,
+                                      child: Container(
+                                        width: 22,
+                                        height: 22,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: isSelected
+                                              ? AppColors.blurple
+                                              : CupertinoColors.black
+                                                    .withValues(alpha: 0.45),
+                                          border: Border.all(
+                                            color: CupertinoColors.white
+                                                .withValues(alpha: 0.85),
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                        child: isSelected
+                                            ? const Icon(
+                                                CupertinoIcons.checkmark,
+                                                color: CupertinoColors.white,
+                                                size: 13,
+                                              )
+                                            : null,
+                                      ),
+                                    ),
+                                  if (asset.type == AssetType.video)
+                                    const Positioned(
+                                      bottom: 4,
+                                      right: 4,
+                                      child: Icon(
+                                        CupertinoIcons.play_circle_fill,
+                                        color: CupertinoColors.white,
+                                        size: 20,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                       ),
-                      _buildBottomActions(),
                     ],
                   ),
+                  if (!widget.onlyInitialType || widget.onCreatePoll != null)
+                    Positioned(
+                      bottom: 8,
+                      left: 8,
+                      right: 8,
+                      child: _buildBottomActions(),
+                    ),
                   Positioned(
-                    bottom: 96 + MediaQuery.paddingOf(context).bottom,
+                    bottom:
+                        !widget.onlyInitialType || widget.onCreatePoll != null
+                        ? 88 + MediaQuery.paddingOf(context).bottom
+                        : 16,
                     right: 16,
                     child: AnimatedScale(
                       duration: const Duration(milliseconds: 200),
@@ -517,42 +535,38 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
     return SafeArea(
       top: false,
       child: Container(
-        margin: const EdgeInsets.all(8),
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: AppColors.actionGrey,
           borderRadius: BorderRadius.circular(24),
         ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              if (!widget.onlyInitialType) ...[
-                _buildMediaAction(
-                  'Фото',
-                  CupertinoIcons.photo,
-                  RequestType.image,
-                ),
-                _buildMediaAction(
-                  'Видео',
-                  CupertinoIcons.videocam,
-                  RequestType.video,
-                ),
-                _buildMediaAction(
-                  'Всё',
-                  CupertinoIcons.square_grid_2x2,
-                  RequestType.all,
-                ),
-              ],
-              _buildBottomAction('Файл', CupertinoIcons.doc, _pickFiles),
-              if (widget.onCreatePoll != null)
-                _buildBottomAction(
-                  'Опрос',
-                  CupertinoIcons.chart_bar,
-                  widget.onCreatePoll!,
-                ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            if (!widget.onlyInitialType) ...[
+              _buildMediaAction(
+                'Всё',
+                CupertinoIcons.square_grid_2x2,
+                RequestType.all,
+              ),
+              _buildMediaAction(
+                'Фото',
+                CupertinoIcons.photo,
+                RequestType.image,
+              ),
+              _buildMediaAction(
+                'Видео',
+                CupertinoIcons.videocam,
+                RequestType.video,
+              ),
             ],
-          ),
+            if (widget.onCreatePoll != null)
+              _buildBottomAction(
+                'Опрос',
+                CupertinoIcons.chart_bar,
+                widget.onCreatePoll!,
+              ),
+          ],
         ),
       ),
     );
@@ -573,25 +587,27 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
     bool selected = false,
   }) {
     final color = selected ? AppColors.onBlurple : AppColors.white;
-    return Semantics(
-      selected: selected,
-      child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        onPressed: onTap,
-        child: Container(
-          width: 68,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.blurple : null,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: color, size: 24),
-              const SizedBox(height: 4),
-              Text(label, style: AppText.lowTextStyle.copyWith(color: color)),
-            ],
+    return Expanded(
+      child: Semantics(
+        selected: selected,
+        child: CupertinoButton(
+          padding: EdgeInsets.zero,
+          onPressed: onTap,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.blurple : null,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: color, size: 24),
+                const SizedBox(height: 4),
+                Text(label, style: AppText.lowTextStyle.copyWith(color: color)),
+              ],
+            ),
           ),
         ),
       ),
@@ -614,6 +630,26 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
             const SizedBox(height: 8),
             Text(
               'Камера',
+              style: AppText.lowTextStyle.copyWith(color: AppColors.greyple),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFileTile() {
+    return GestureDetector(
+      onTap: _pickFiles,
+      child: Container(
+        color: AppColors.glassPanelBottom,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(CupertinoIcons.doc_fill, color: AppColors.blurple, size: 28),
+            const SizedBox(height: 8),
+            Text(
+              'Файлы',
               style: AppText.lowTextStyle.copyWith(color: AppColors.greyple),
             ),
           ],
