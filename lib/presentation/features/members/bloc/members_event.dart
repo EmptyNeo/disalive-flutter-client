@@ -93,6 +93,7 @@ class MemberModerationUpdatedEvent extends MembersEvent {
   final String action;
   final bool active;
   final String? expiresAt;
+  final String? reason;
 
   const MemberModerationUpdatedEvent({
     required this.entityId,
@@ -101,6 +102,7 @@ class MemberModerationUpdatedEvent extends MembersEvent {
     required this.action,
     required this.active,
     this.expiresAt,
+    this.reason,
   });
 
   @override
@@ -111,6 +113,7 @@ class MemberModerationUpdatedEvent extends MembersEvent {
     action,
     active,
     expiresAt,
+    reason,
   ];
 }
 

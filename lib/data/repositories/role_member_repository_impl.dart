@@ -219,6 +219,9 @@ class RoleMemberRepositoryImpl implements RoleMemberRepository {
       List<RoleMember>.unmodifiable(_cache[entityKey] ?? const []);
 
   @override
+  bool hasCached(EntityKey entityKey) => _cache.containsKey(entityKey);
+
+  @override
   RoleMember? getByIdCached(int roleId) {
     for (final roles in _cache.values) {
       for (final role in roles) {

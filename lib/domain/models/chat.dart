@@ -6,8 +6,11 @@ import 'package:equatable/equatable.dart';
 import 'package:disalive/domain/models/member.dart';
 import 'package:disalive/domain/models/role_member.dart';
 import 'dart:math' as math;
+import 'package:disalive/domain/models/entity_ban.dart';
 
 class Chat extends Equatable {
+  final EntityBan? ban;
+  final bool hasBanInfo;
   final int id;
   final int? fkCreator;
   final int? roleId;
@@ -37,6 +40,8 @@ class Chat extends Equatable {
   final List<Member>? members;
 
   const Chat({
+    this.ban,
+    this.hasBanInfo = false,
     required this.id,
     this.fkCreator,
     this.roleId,
@@ -70,6 +75,8 @@ class Chat extends Equatable {
     }
 
     return Chat(
+      ban: map['ban'] is Map ? EntityBan.fromMap(map['ban'] as Map) : null,
+      hasBanInfo: map.containsKey('ban'),
       id: map['chatId'],
       fkCreator: map['fkCreator'],
       roleId: map['roleId'],
@@ -105,6 +112,7 @@ class Chat extends Equatable {
 
   Map<String, dynamic> toMap() {
     return {
+      if (hasBanInfo || ban != null) 'ban': ban?.toMap(),
       'chatId': id,
       if (fkCreator != null) 'fkCreator': fkCreator,
       if (roleId != null) 'roleId': roleId,
@@ -139,6 +147,9 @@ class Chat extends Equatable {
   }
 
   Chat copyWith({
+    EntityBan? ban,
+    bool clearBan = false,
+    bool? hasBanInfo,
     int? chatId,
     int? fkCreator,
     int? roleId,
@@ -166,6 +177,8 @@ class Chat extends Equatable {
     List<Member>? members,
   }) {
     return Chat(
+      ban: clearBan ? null : ban ?? this.ban,
+      hasBanInfo: hasBanInfo ?? (clearBan || ban != null || this.hasBanInfo),
       id: chatId ?? id,
       fkCreator: fkCreator ?? this.fkCreator,
       roleId: roleId ?? this.roleId,
@@ -232,6 +245,8 @@ class Chat extends Equatable {
 
   @override
   List<Object?> get props => [
+    ban,
+    hasBanInfo,
     id,
     fkCreator,
     roleId,

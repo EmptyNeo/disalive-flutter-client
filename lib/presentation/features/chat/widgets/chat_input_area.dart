@@ -9,6 +9,7 @@ import 'package:disalive/domain/models/chat.dart';
 import 'package:disalive/domain/models/channel_server.dart';
 import 'package:disalive/domain/models/entity_key.dart';
 import 'package:disalive/domain/models/member.dart';
+import 'package:disalive/domain/models/role_member.dart';
 import 'package:disalive/domain/models/message.dart';
 import 'package:disalive/domain/models/emojis/emoji_definition.dart';
 import 'package:disalive/domain/repositories/server_emoji_pack_repository.dart';
@@ -17,8 +18,15 @@ import 'package:disalive/domain/models/ui/chat_attachment.dart';
 import 'package:disalive/domain/enums/entity_type.dart';
 import 'package:disalive/domain/repositories/channel_server_repository.dart';
 import 'package:disalive/domain/repositories/members_repository.dart';
+import 'package:disalive/domain/repositories/role_member_repository.dart';
+import 'package:disalive/domain/services/determining_context_service.dart';
 import 'package:disalive/presentation/features/chat/channel_mention.dart';
+import 'package:disalive/presentation/features/chat/role_mention.dart';
 import 'package:disalive/presentation/features/chat/user_mention.dart';
+import 'package:disalive/presentation/features/role_members/widgets/role_colored_text.dart';
+import 'package:disalive/presentation/features/role_members/widgets/role_emoji.dart';
+import 'package:disalive/presentation/features/message/bloc/message_bloc.dart';
+import 'package:disalive/presentation/utils/app_clipboard.dart';
 import 'package:disalive/presentation/utils/ui/emoji_text_parser.dart';
 import 'package:disalive/presentation/features/chat/widgets/attachments/attachment_container.dart';
 import 'package:disalive/presentation/features/chat/widgets/banners/input_banner_top.dart';
@@ -27,7 +35,9 @@ import 'package:disalive/presentation/widgets/buttons/glass_icon_button.dart';
 import 'package:disalive/presentation/widgets/emoji_text_editing_controller.dart';
 import 'package:disalive/presentation/widgets/build_avatar.dart';
 import 'package:disalive/presentation/widgets/emoji_widget.dart';
+import 'package:disalive/presentation/widgets/modals/confirmation_modal.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 const double _kFloatingPanelMargin = 8;
 
@@ -38,6 +48,8 @@ class ChatInputArea extends StatefulWidget {
   final bool isReconnect;
   final bool canSendMessages;
   final bool isModerationMuted;
+  final int? currentUserId;
+  final bool canManageMessages;
   final FocusNode inputFocusNode;
   final GlobalKey inputKey;
   final bool hasEdit;
@@ -65,6 +77,8 @@ class ChatInputArea extends StatefulWidget {
     required this.isReconnect,
     this.canSendMessages = true,
     this.isModerationMuted = false,
+    this.currentUserId,
+    this.canManageMessages = false,
     required this.inputKey,
     required this.textController,
     required this.hasEdit,
@@ -99,7 +113,9 @@ class _ChatInputAreaState extends State<ChatInputArea> {
   ({int start, int end, String text})? _emojiQuery;
   bool _loadingChannels = false;
   List<Member> _mentionMembers = const [];
+  List<RoleMember> _mentionRoles = const [];
   EntityKey? _loadedMembersKey;
+  EntityKey? _loadedRolesKey;
   Timer? _slowModeTimer;
   DateTime? _slowModeLastSentAt;
   int _slowModeRemaining = 0;
@@ -109,6 +125,7 @@ class _ChatInputAreaState extends State<ChatInputArea> {
     super.initState();
     widget.textController.addListener(_updateMentionQuery);
     _loadEmojiData();
+    _loadMentionRoles();
     _syncSlowMode();
   }
 
@@ -154,8 +171,13 @@ class _ChatInputAreaState extends State<ChatInputArea> {
         oldWidget.canSendMessages != widget.canSendMessages) {
       _loadedMembersKey = null;
       _mentionMembers = const [];
+      _loadedRolesKey = null;
+      _mentionRoles = const [];
       _updateMentionQuery();
-      if (_userMentionQuery != null) _loadMentionMembers();
+      _loadMentionRoles();
+      if (_userMentionQuery != null) {
+        _loadMentionMembers();
+      }
     }
   }
 
@@ -220,7 +242,10 @@ class _ChatInputAreaState extends State<ChatInputArea> {
       _userMentionQuery = userQuery;
       _emojiQuery = emojiQuery;
     });
-    if (userQuery != null) _loadMentionMembers();
+    if (userQuery != null) {
+      _loadMentionMembers();
+      _loadMentionRoles();
+    }
     final serverId = widget.serverId;
     if (query != null &&
         serverId != null &&
@@ -254,6 +279,28 @@ class _ChatInputAreaState extends State<ChatInputArea> {
     setState(() => _mentionMembers = members);
   }
 
+  Future<void> _loadMentionRoles() async {
+    final key = EntityKey(
+      entityId: widget.serverId ?? widget.chat.id,
+      entityType: widget.serverId == null ? EntityType.chat : EntityType.server,
+    );
+    if (_loadedRolesKey == key) return;
+    _loadedRolesKey = key;
+    final repository = sl<RoleMemberRepository>();
+    var roles = repository.getCached(key);
+    if (!repository.hasCached(key)) {
+      final result = await repository.get(key.entityId, key.entityType);
+      result.fold((_) {
+        if (_loadedRolesKey == key) _loadedRolesKey = null;
+      }, (loaded) => roles = loaded);
+    }
+    if (!mounted || _loadedRolesKey != key) return;
+    if (widget.textController is MessageEditingController) {
+      (widget.textController as MessageEditingController).setKnownRoles(roles);
+    }
+    setState(() => _mentionRoles = roles);
+  }
+
   void _insertUser(Member member) {
     final query = _userMentionQuery;
     final user = member.user;
@@ -263,6 +310,24 @@ class _ChatInputAreaState extends State<ChatInputArea> {
       query,
       user,
     );
+    widget.inputFocusNode.requestFocus();
+  }
+
+  void _insertRole(RoleMember role) {
+    final query = _userMentionQuery;
+    if (query == null) return;
+    if (widget.textController is MessageEditingController) {
+      (widget.textController as MessageEditingController).insertRole(
+        query,
+        role,
+      );
+    } else {
+      widget.textController.value = RoleMention.insert(
+        widget.textController.value,
+        query,
+        role,
+      );
+    }
     widget.inputFocusNode.requestFocus();
   }
 
@@ -417,15 +482,25 @@ class _ChatInputAreaState extends State<ChatInputArea> {
   }
 
   Widget _buildUserSuggestions(UserMentionQuery query) {
+    final roles = _mentionRoles
+        .where(
+          (role) =>
+              role.id != null &&
+              role.mentionLabel.toLowerCase().contains(
+                query.text.toLowerCase(),
+              ),
+        )
+        .take(3)
+        .toList();
     final members = _mentionMembers
         .where((member) {
           final username = member.user?.username;
           return username != null &&
               username.toLowerCase().contains(query.text.toLowerCase());
         })
-        .take(6)
+        .take(6 - roles.length)
         .toList();
-    if (members.isEmpty) return const SizedBox.shrink();
+    if (members.isEmpty && roles.isEmpty) return const SizedBox.shrink();
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       constraints: const BoxConstraints(maxHeight: 224),
@@ -437,9 +512,39 @@ class _ChatInputAreaState extends State<ChatInputArea> {
       child: ListView.builder(
         shrinkWrap: true,
         padding: const EdgeInsets.symmetric(vertical: 5),
-        itemCount: members.length,
+        itemCount: roles.length + members.length,
         itemBuilder: (context, index) {
-          final member = members[index];
+          if (index < roles.length) {
+            final role = roles[index];
+            return CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              onPressed: () => _insertRole(role),
+              child: Row(
+                children: [
+                  Icon(
+                    CupertinoIcons.person_2_fill,
+                    size: 22,
+                    color: AppColors.greyple,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: RoleColoredText(
+                      text: '@${role.mentionLabel}',
+                      role: role,
+                      style: AppText.mediumTextStyle.copyWith(
+                        color: AppColors.white,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (role.emoji?.isNotEmpty == true)
+                    RoleEmoji(role.emoji, size: 18),
+                ],
+              ),
+            );
+          }
+          final member = members[index - roles.length];
           final user = member.user!;
           return CupertinoButton(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -551,8 +656,160 @@ class _ChatInputAreaState extends State<ChatInputArea> {
     bottomRight: const Radius.circular(36),
   );
 
+  void _copySelected(MessageLoaded state) {
+    final contents = state.messages
+        .where((message) => state.selectedMessageIds.contains(message.id))
+        .toList()
+        .reversed
+        .map(
+          (message) => message.plainText.trim().isNotEmpty
+              ? message.plainText.trim()
+              : '[Вложение]',
+        )
+        .join('\n');
+    if (contents.isEmpty) return;
+    AppClipboard.copyText(context, contents);
+    context.read<MessageBloc>().add(StopMessageSelection(widget.chat.id));
+  }
+
+  Future<void> _deleteSelected(MessageLoaded state) async {
+    final selected = state.messages
+        .where((message) => state.selectedMessageIds.contains(message.id))
+        .toList();
+    final currentUserId = widget.currentUserId;
+    if (selected.isEmpty || currentUserId == null) return;
+    if (!widget.canManageMessages &&
+        selected.any((message) => message.userId != currentUserId)) {
+      return;
+    }
+    final entity = DeterminingContextService.getEntityKey();
+    if (entity == null) return;
+    final confirmed = await showConfirmationDialog(
+      context,
+      title: 'Удалить сообщения?',
+      description: 'Выбрано: ${selected.length}',
+      confirmText: 'Удалить',
+      isDestructive: true,
+      icon: CupertinoIcons.trash,
+    );
+    if (confirmed != true || !mounted) return;
+    context.read<MessageBloc>().add(
+      DeleteSelectedMessages(
+        chatId: widget.chat.id,
+        entityId: entity.entityId,
+        entityType: entity.entityType,
+        currentUserId: currentUserId,
+        canManageMessages: widget.canManageMessages,
+      ),
+    );
+  }
+
+  Widget _selectionButton({
+    required String label,
+    required IconData icon,
+    required VoidCallback? onTap,
+    bool filled = false,
+  }) => Semantics(
+    label: label,
+    button: true,
+    child: GlassIconButton(
+      icon: icon,
+      onTap: onTap,
+      filled: filled,
+      size: 36,
+      borderRadius: BorderRadius.circular(20),
+      hasBorderRadius: true,
+    ),
+  );
+
+  Widget _buildSelectionInput(MessageLoaded state) {
+    final count = state.selectedMessageIds.length;
+    final selected = state.messages.where(
+      (message) => state.selectedMessageIds.contains(message.id),
+    );
+    final canDelete =
+        count > 0 &&
+        widget.currentUserId != null &&
+        (widget.canManageMessages ||
+            selected.every(
+              (message) => message.userId == widget.currentUserId,
+            ));
+    final bloc = context.read<MessageBloc>();
+    return Padding(
+      key: widget.inputKey,
+      padding: const EdgeInsets.fromLTRB(
+        _kFloatingPanelMargin,
+        0,
+        _kFloatingPanelMargin,
+        _kFloatingPanelMargin,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              height: 36,
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppColors.lightGrey,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: AppColors.white.withValues(alpha: 0.08),
+                ),
+              ),
+              child: Text(
+                'Выбрано: $count',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.mediumTextStyle.copyWith(color: AppColors.white),
+              ),
+            ),
+          ),
+          const SizedBox(width: 5),
+          _selectionButton(
+            label: 'Выбрать всё',
+            icon: CupertinoIcons.check_mark_circled,
+            onTap: () => bloc.add(SelectAllLoadedMessages(widget.chat.id)),
+          ),
+          const SizedBox(width: 5),
+          _selectionButton(
+            label: 'Копировать',
+            icon: CupertinoIcons.doc_on_doc,
+            onTap: count == 0 ? null : () => _copySelected(state),
+            filled: count > 0,
+          ),
+          const SizedBox(width: 5),
+          _selectionButton(
+            label: 'Удалить',
+            icon: CupertinoIcons.trash,
+            onTap: canDelete ? () => _deleteSelected(state) : null,
+          ),
+          const SizedBox(width: 5),
+          _selectionButton(
+            label: 'Закрыть выделение',
+            icon: CupertinoIcons.xmark,
+            onTap: () => bloc.add(StopMessageSelection(widget.chat.id)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    return BlocBuilder<MessageBloc, MessageState>(
+      builder: (context, state) {
+        if (state is MessageLoaded &&
+            state.chatId == widget.chat.id &&
+            state.isSelecting) {
+          return _buildSelectionInput(state);
+        }
+        return _buildInput(context);
+      },
+    );
+  }
+
+  Widget _buildInput(BuildContext context) {
     final bool isInputAllowed =
         !widget.chat.isService &&
         !widget.chat.isAnyBlocked &&

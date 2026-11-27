@@ -199,6 +199,11 @@ class ChannelServerBloc extends Bloc<ChannelServerEvent, ChannelServerState> {
 
     result.fold(
       (failure) {
+        if (failure is EntityBannedFailure) {
+          _repository.clear(event.serverId);
+          emit(ServerChannelsFailure(event.serverId, failure));
+          return;
+        }
         final current = _repository.getCached(event.serverId);
         if (current.isEmpty) {
           emit(ServerChannelsFailure(event.serverId, failure));

@@ -337,6 +337,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
       // Частичные обновления чата не должны сбрасывать последний текст.
       cachedChats[index] = oldChat.copyWith(
+        ban: newChat.ban,
+        clearBan: newChat.hasBanInfo && newChat.ban == null,
+        hasBanInfo: newChat.hasBanInfo || oldChat.hasBanInfo,
         name: newChat.name,
         isBlocked: newChat.isBlocked,
         pathImage: newChat.pathImage ?? oldChat.pathImage,

@@ -90,6 +90,11 @@ class CategoryChannelBloc
 
     result.fold(
       (failure) {
+        if (failure is EntityBannedFailure) {
+          _repository.clear(event.serverId);
+          emit(ChannelCategoriesFailure(event.serverId, failure));
+          return;
+        }
         final current = _repository.getCached(event.serverId);
         if (current.isEmpty) {
           emit(ChannelCategoriesFailure(event.serverId, failure));

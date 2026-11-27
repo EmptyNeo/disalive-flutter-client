@@ -1,9 +1,8 @@
-import 'package:disalive/app/di/di.dart';
 import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/domain/enums/entity_type.dart';
 import 'package:disalive/domain/models/entity_access.dart';
 import 'package:disalive/domain/models/entity_key.dart';
-import 'package:disalive/domain/repositories/members_repository.dart';
+import 'package:disalive/domain/services/entity_access_service.dart';
 import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 import 'package:flutter/cupertino.dart';
 
@@ -11,7 +10,7 @@ Future<EntityAccess?> checkEntityAccess(
   BuildContext context,
   EntityKey entityKey,
 ) async {
-  final result = await sl<MembersRepository>().checkAccess(entityKey);
+  final result = await resolveEntityAccess(entityKey);
   if (!context.mounted) return null;
 
   final access = result.fold<EntityAccess?>((failure) {

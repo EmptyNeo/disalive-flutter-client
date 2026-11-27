@@ -6,6 +6,9 @@ import 'package:disalive/app/di/di.dart';
 import 'package:disalive/domain/enums/action_type.dart';
 import 'package:disalive/domain/enums/entity_type.dart';
 import 'package:disalive/domain/models/entity_key.dart';
+import 'package:disalive/domain/models/entity_ban.dart';
+import 'package:disalive/domain/repositories/chat_repository.dart';
+import 'package:disalive/domain/repositories/server_repository.dart';
 import 'package:disalive/domain/models/member.dart';
 import 'package:disalive/domain/models/role_member.dart';
 import 'package:disalive/domain/models/user.dart';
@@ -21,6 +24,7 @@ part 'members_event.dart';
 part 'members_state.dart';
 
 class MembersBloc extends Bloc<MembersEvent, MembersState> {
+  final void Function(EntityKey key, EntityBan? ban)? onOwnBanChanged;
   final MembersRepository _membersRepository;
   final WsEventBus _eventBus;
 
@@ -31,7 +35,7 @@ class MembersBloc extends Bloc<MembersEvent, MembersState> {
   StreamSubscription<WsEvent>? _moderationSubscription;
   StreamSubscription<WsEvent>? _roleSubscription;
 
-  MembersBloc(this._membersRepository, this._eventBus)
+  MembersBloc(this._membersRepository, this._eventBus, {this.onOwnBanChanged})
     : super(MembersInitial()) {
     on<GetMembers>(_onGetMembers);
     on<MemberAddedEvent>(_onMemberAdded);
@@ -174,7 +178,6 @@ class MembersBloc extends Bloc<MembersEvent, MembersState> {
         final active = DataParser.parseBool(event.data['active']) ?? false;
         if (userId == null &&
             action == 'ban' &&
-            !active &&
             event.isSelf &&
             sl.isRegistered<UserRepository>()) {
           userId = sl<UserRepository>().getCurrentUser()?.id;
@@ -194,6 +197,7 @@ class MembersBloc extends Bloc<MembersEvent, MembersState> {
             action: action,
             active: active,
             expiresAt: event.data['expiresAt'] as String?,
+            reason: event.data['reason'] as String?,
           ),
         );
       },
@@ -362,6 +366,41 @@ class MembersBloc extends Bloc<MembersEvent, MembersState> {
       entityId: event.entityId,
       entityType: event.entityType,
     );
+    if (event.action == 'ban' &&
+        sl.isRegistered<UserRepository>() &&
+        sl<UserRepository>().getCurrentUser()?.id == event.userId) {
+      final ban = event.active
+          ? EntityBan(reason: event.reason, expiresAt: event.expiresAt)
+          : null;
+      if (event.entityType == EntityType.server &&
+          sl.isRegistered<ServerRepository>()) {
+        final repository = sl<ServerRepository>();
+        repository.updateCache([
+          for (final server in repository.getCached())
+            server.id == event.entityId
+                ? server.copyWith(ban: ban, clearBan: !event.active)
+                : server,
+        ]);
+      } else if (event.entityType == EntityType.chat &&
+          sl.isRegistered<ChatRepository>()) {
+        final repository = sl<ChatRepository>();
+        final chats = repository.getCached();
+        final index = chats.indexWhere((chat) => chat.id == event.entityId);
+        if (index != -1) {
+          chats[index] = chats[index].copyWith(
+            ban: ban,
+            clearBan: !event.active,
+          );
+        }
+        final current = repository.getCurrentChat();
+        if (current?.id == event.entityId) {
+          repository.setCurrentChat(
+            current!.copyWith(ban: ban, clearBan: !event.active),
+          );
+        }
+      }
+      onOwnBanChanged?.call(entityKey, ban);
+    }
     final currentState = state;
     final isCurrentEntity =
         currentState is MembersLoaded &&

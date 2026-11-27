@@ -4,6 +4,20 @@ part of 'message_bloc.dart';
 @immutable
 abstract class MessageEvent {}
 
+class PressBotButton extends MessageEvent {
+  PressBotButton({
+    required this.chatId,
+    required this.messageId,
+    required this.row,
+    required this.button,
+  });
+
+  final int chatId;
+  final int messageId;
+  final int row;
+  final int button;
+}
+
 class StartMessageSelection extends MessageEvent {
   StartMessageSelection(this.chatId, this.messageId);
   final int chatId;

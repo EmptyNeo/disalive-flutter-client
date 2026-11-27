@@ -59,6 +59,9 @@ abstract class RoleMemberRepository {
   );
 
   List<RoleMember> getCached(EntityKey entityKey);
+
+  /// Distinguishes a loaded empty role list from a missing cache entry.
+  bool hasCached(EntityKey entityKey) => getCached(entityKey).isNotEmpty;
   RoleMember? getByIdCached(int roleId);
   void updateCache(EntityKey entityKey, List<RoleMember> roles);
   void clear([EntityKey? entityKey]);

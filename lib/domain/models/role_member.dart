@@ -14,6 +14,16 @@ class RoleMember extends Equatable {
   final int sortOrder;
   final Map<String, bool>? permissions;
 
+  String get mentionLabel {
+    final roleName = name?.trim();
+    if (roleName != null && roleName.isNotEmpty) return roleName;
+    final roleEmoji = emoji?.trim();
+    if (roleEmoji != null && roleEmoji.isNotEmpty) return roleEmoji;
+    return 'Роль ${id ?? ''}'.trim();
+  }
+
+  String? get mentionToken => id == null || id! <= 0 ? null : '<@&$id>';
+
   const RoleMember({
     this.id,
     this.entityId,

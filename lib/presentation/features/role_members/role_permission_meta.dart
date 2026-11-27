@@ -10,6 +10,11 @@ class RolePermissionMeta {
 
 List<RolePermissionMeta> rolePermissionsFor(EntityType type) => [
   const RolePermissionMeta(
+    GeneralPermissions.createPolls,
+    'Создание опросов',
+    'Позволяет участникам создавать опросы.',
+  ),
+  const RolePermissionMeta(
     'administrator',
     'Администратор',
     'Дает все права и обходит любые ограничения.',

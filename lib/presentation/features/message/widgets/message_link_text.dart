@@ -1,14 +1,23 @@
 import 'package:disalive/app/theme/app_theme.dart';
+import 'package:disalive/app/di/di.dart';
+import 'package:disalive/domain/models/entity_key.dart';
+import 'package:disalive/domain/models/role_member.dart';
+import 'package:disalive/domain/repositories/role_member_repository.dart';
+import 'package:disalive/domain/services/determining_context_service.dart';
 import 'package:disalive/domain/services/message_formatting.dart';
 import 'package:disalive/presentation/widgets/message_editing_controller.dart';
 import 'package:disalive/presentation/features/chat/channel_mention.dart';
 import 'package:disalive/presentation/features/chat/user_mention.dart';
+import 'package:disalive/presentation/features/chat/role_mention.dart';
+import 'package:disalive/presentation/features/chat/widgets/role_mention_members_sheet.dart';
 import 'package:disalive/presentation/features/profile/user_profile_screen.dart';
+import 'package:disalive/presentation/features/role_members/widgets/role_colored_text.dart';
 import 'package:disalive/presentation/utils/ui/emoji_text_parser.dart';
 import 'package:disalive/presentation/widgets/link_opener.dart';
 import 'package:disalive/presentation/widgets/modals/confirmation_modal.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
+import 'package:shimmer/shimmer.dart';
 
 /// Текст сообщения с пользовательскими эмодзи и нажимаемыми ссылками.
 class MessageLinkText extends StatefulWidget {
@@ -18,6 +27,7 @@ class MessageLinkText extends StatefulWidget {
     required this.style,
     this.reserveWidth,
     this.onChannelTap,
+    this.roleEntityKey,
     this.maxLines,
     this.overflow,
     this.emojiSize = 20,
@@ -28,6 +38,7 @@ class MessageLinkText extends StatefulWidget {
   final TextStyle style;
   final double? reserveWidth;
   final ValueChanged<int>? onChannelTap;
+  final EntityKey? roleEntityKey;
   final int? maxLines;
   final TextOverflow? overflow;
   final double emojiSize;
@@ -38,6 +49,8 @@ class MessageLinkText extends StatefulWidget {
 }
 
 class _MessageLinkTextState extends State<MessageLinkText> {
+  static final Map<EntityKey, Future<void>> _pendingRoleLoads = {};
+  bool _roleLoadFinished = false;
   static final RegExp _urlPattern = RegExp(
     r'(?:https?://|www\.)[^\s<>"\x27]+|(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:[/?#][^\s<>"\x27]*)?',
     caseSensitive: false,
@@ -51,6 +64,7 @@ class _MessageLinkTextState extends State<MessageLinkText> {
   void initState() {
     super.initState();
     _rebuildSpans();
+    _loadMentionRoles();
   }
 
   @override
@@ -59,9 +73,71 @@ class _MessageLinkTextState extends State<MessageLinkText> {
     if (oldWidget.text != widget.text ||
         oldWidget.style != widget.style ||
         oldWidget.onChannelTap != widget.onChannelTap ||
+        oldWidget.roleEntityKey != widget.roleEntityKey ||
         oldWidget.emojiSize != widget.emojiSize ||
         oldWidget.preview != widget.preview) {
       _rebuildSpans();
+      if (oldWidget.text != widget.text ||
+          oldWidget.roleEntityKey != widget.roleEntityKey) {
+        _roleLoadFinished = false;
+        _loadMentionRoles();
+      }
+    }
+  }
+
+  RoleMember? _roleById(int roleId) {
+    if (!sl.isRegistered<RoleMemberRepository>()) return null;
+    final role = sl<RoleMemberRepository>().getByIdCached(roleId);
+    final entity =
+        widget.roleEntityKey ?? DeterminingContextService.getEntityKey();
+    if (role == null ||
+        (entity != null &&
+            (role.entityId != entity.entityId ||
+                role.entityType != entity.entityType.value))) {
+      return null;
+    }
+    return role;
+  }
+
+  Future<void> _loadMentionRoles() async {
+    if (RoleMention.findAll(widget.text).isEmpty ||
+        !sl.isRegistered<RoleMemberRepository>()) {
+      return;
+    }
+    final sourceText = widget.text;
+    final entityKey =
+        widget.roleEntityKey ?? DeterminingContextService.getEntityKey();
+    if (entityKey == null) {
+      if (mounted && widget.text == sourceText) {
+        setState(() {
+          _roleLoadFinished = true;
+          _rebuildSpans();
+        });
+      }
+      return;
+    }
+    final repository = sl<RoleMemberRepository>();
+    if (repository.hasCached(entityKey)) {
+      _roleLoadFinished = true;
+      if (mounted) setState(_rebuildSpans);
+      return;
+    }
+    final pending = _pendingRoleLoads.putIfAbsent(entityKey, () async {
+      await repository.get(entityKey.entityId, entityKey.entityType);
+    });
+    try {
+      await pending;
+    } finally {
+      _pendingRoleLoads.remove(entityKey);
+    }
+    if (mounted &&
+        widget.text == sourceText &&
+        (widget.roleEntityKey ?? DeterminingContextService.getEntityKey()) ==
+            entityKey) {
+      setState(() {
+        _roleLoadFinished = true;
+        _rebuildSpans();
+      });
     }
   }
 
@@ -147,14 +223,7 @@ class _MessageLinkTextState extends State<MessageLinkText> {
         continue;
       }
       if (widget.preview) {
-        _spans.addAll(
-          EmojiTextParser.parse(
-            text,
-            baseTextStyle: style,
-            emojiSize: widget.emojiSize,
-            animateEmoji: false,
-          ),
-        );
+        _spans.addAll(_previewSpans(text, style));
         continue;
       }
       final link = active
@@ -208,7 +277,7 @@ class _MessageLinkTextState extends State<MessageLinkText> {
         _recognizers.add(recognizer);
         _spans.add(TextSpan(text: text, style: style, recognizer: recognizer));
       } else if (active.any((r) => r.format == MessageFormat.code)) {
-        _spans.add(TextSpan(text: text, style: style));
+        _spans.addAll(_previewSpans(text, style));
       } else {
         _spans.addAll(_plainSpans(text, style));
       }
@@ -222,6 +291,87 @@ class _MessageLinkTextState extends State<MessageLinkText> {
         uri.host.isNotEmpty;
   }
 
+  List<InlineSpan> _previewSpans(String text, TextStyle style) {
+    final spans = <InlineSpan>[];
+    var cursor = 0;
+    for (final mention in RoleMention.findAll(text)) {
+      if (mention.start > cursor) {
+        spans.addAll(
+          EmojiTextParser.parse(
+            text.substring(cursor, mention.start),
+            baseTextStyle: style,
+            emojiSize: widget.emojiSize,
+            animateEmoji: false,
+          ),
+        );
+      }
+      spans.add(_roleSpan(mention.roleId, mention.start, style));
+      cursor = mention.end;
+    }
+    if (cursor < text.length) {
+      spans.addAll(
+        EmojiTextParser.parse(
+          text.substring(cursor),
+          baseTextStyle: style,
+          emojiSize: widget.emojiSize,
+          animateEmoji: false,
+        ),
+      );
+    }
+    return spans;
+  }
+
+  InlineSpan _roleSpan(int roleId, int start, TextStyle style) {
+    final role = _roleById(roleId);
+    if (role == null) {
+      final entity =
+          widget.roleEntityKey ?? DeterminingContextService.getEntityKey();
+      final resolved =
+          _roleLoadFinished ||
+          entity == null ||
+          !sl.isRegistered<RoleMemberRepository>() ||
+          sl<RoleMemberRepository>().hasCached(entity);
+      if (resolved) return TextSpan(text: '@роль', style: style);
+      return WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Shimmer.fromColors(
+          baseColor: AppColors.lightGrey,
+          highlightColor: AppColors.mainGrey,
+          child: Container(
+            width: widget.preview ? 64 : 88,
+            height: widget.preview ? 13 : 17,
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+        ),
+      );
+    }
+    if (widget.preview) {
+      return TextSpan(text: '@${role.mentionLabel}', style: style);
+    }
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: GestureDetector(
+        key: ValueKey('role_mention_${roleId}_$start'),
+        onTap: () => RoleMentionMembersSheet.show(context, role),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+          decoration: BoxDecoration(
+            color: AppColors.blurple.withValues(alpha: 0.25),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: RoleColoredText(
+            text: '@${role.mentionLabel}',
+            role: role,
+            style: style.copyWith(color: AppColors.linkBlue),
+          ),
+        ),
+      ),
+    );
+  }
+
   List<InlineSpan> _plainSpans(String text, TextStyle style) {
     final spans = <InlineSpan>[];
     final matches =
@@ -233,6 +383,7 @@ class _MessageLinkTextState extends State<MessageLinkText> {
             String? url,
             int? channelId,
             String? username,
+            int? roleId,
           })
         >[];
     if (widget.onChannelTap != null) {
@@ -244,6 +395,7 @@ class _MessageLinkTextState extends State<MessageLinkText> {
           url: null,
           channelId: mention.chatId,
           username: null,
+          roleId: null,
         ));
       }
     }
@@ -255,6 +407,18 @@ class _MessageLinkTextState extends State<MessageLinkText> {
         url: null,
         channelId: null,
         username: mention.username,
+        roleId: null,
+      ));
+    }
+    for (final mention in RoleMention.findAll(text)) {
+      matches.add((
+        start: mention.start,
+        end: mention.end,
+        text: '<@&${mention.roleId}>',
+        url: null,
+        channelId: null,
+        username: null,
+        roleId: mention.roleId,
       ));
     }
     for (final match in _urlPattern.allMatches(text)) {
@@ -278,6 +442,7 @@ class _MessageLinkTextState extends State<MessageLinkText> {
         url: target,
         channelId: null,
         username: null,
+        roleId: null,
       ));
     }
     matches.sort((a, b) => a.start.compareTo(b.start));
@@ -293,7 +458,9 @@ class _MessageLinkTextState extends State<MessageLinkText> {
           ),
         );
       }
-      if (match.username != null) {
+      if (match.roleId != null) {
+        spans.add(_roleSpan(match.roleId!, match.start, style));
+      } else if (match.username != null) {
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,

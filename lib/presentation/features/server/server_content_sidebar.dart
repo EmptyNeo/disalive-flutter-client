@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/domain/enums/entity_type.dart';
+import 'package:disalive/domain/failures/failures.dart';
 import 'package:disalive/domain/enums/complaint_type.dart';
 import 'package:disalive/domain/models/call_data.dart';
 import 'package:disalive/domain/models/entity_key.dart';
@@ -19,6 +20,7 @@ import 'package:disalive/domain/repositories/members_repository.dart';
 import 'package:disalive/domain/repositories/server_repository.dart';
 import 'package:disalive/domain/repositories/user_repository.dart';
 import 'package:disalive/domain/services/ws_event_bus.dart';
+import 'package:disalive/domain/services/entity_access_service.dart';
 import 'package:disalive/domain/services/adult_content_access_service.dart';
 import 'package:disalive/presentation/features/category_channel/bloc/category_channel_bloc.dart';
 import 'package:disalive/presentation/features/calls/bloc/call_participants_bloc.dart';
@@ -45,6 +47,7 @@ import 'package:disalive/presentation/features/message/widgets/message_link_text
 import 'package:disalive/presentation/features/server/widgets/server_banner_image.dart';
 import 'package:disalive/presentation/widgets/action_bottom_sheet.dart';
 import 'package:disalive/presentation/widgets/app_text_input_sheet.dart';
+import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 import 'package:disalive/presentation/widgets/buttons/glass_button.dart';
 import 'package:disalive/presentation/widgets/modals/confirmation_modal.dart';
 import 'package:disalive/presentation/utils/data_parser.dart';
@@ -84,7 +87,9 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
   StreamSubscription? _moderationSubscription;
   StreamSubscription? _categoryOrderSubscription;
   StreamSubscription? _channelOrderSubscription;
+  int? _banNoticeServerId;
   bool _checkingServerAccess = true;
+  int _accessEpoch = 0;
 
   int get _serverId => widget.server.id!;
   ServerActionPermissions get _rights =>
@@ -102,11 +107,35 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
       sl<WsEventBus>(),
     )..add(GetChannelCategories(_serverId));
     _categoryOrderSubscription = _categoriesBloc.stream.listen((state) {
+      if (state is ChannelCategoriesFailure &&
+          state.serverId == _serverId &&
+          state.error is EntityBannedFailure) {
+        final failure = state.error as EntityBannedFailure;
+        sl<ChannelServerRepository>().clear(_serverId);
+        unawaited(
+          _showBanNoticeAndLeave({
+            'reason': failure.reason,
+            'expiresAt': failure.expiresAt,
+          }),
+        );
+      }
       if (state is ChannelCategoriesLoaded && state.orderFailure != null) {
         _showMessage(state.orderFailure!.message);
       }
     });
     _channelOrderSubscription = _channelsBloc.stream.listen((state) {
+      if (state is ServerChannelsFailure &&
+          state.serverId == _serverId &&
+          state.error is EntityBannedFailure) {
+        final failure = state.error as EntityBannedFailure;
+        sl<CategoryChannelRepository>().clear(_serverId);
+        unawaited(
+          _showBanNoticeAndLeave({
+            'reason': failure.reason,
+            'expiresAt': failure.expiresAt,
+          }),
+        );
+      }
       if (state is ServerChannelsLoaded && state.orderFailure != null) {
         _showMessage(state.orderFailure!.message);
       }
@@ -118,15 +147,27 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
         ),
       );
     _listenToOwnBanEvents();
-    _verifyServerAccess();
+    unawaited(_verifyServerAccess());
   }
 
   @override
   void didUpdateWidget(covariant ServerContentSidebar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.server.id == widget.server.id &&
+        oldWidget.server.ban != widget.server.ban &&
+        widget.server.hasBanInfo) {
+      if (widget.server.ban?.isActive != true) {
+        _banNoticeServerId = null;
+        _checkingServerAccess = false;
+      } else if (_banNoticeServerId != _serverId) {
+        _checkingServerAccess = true;
+        unawaited(_verifyServerAccess());
+      }
+    }
     if (oldWidget.server.id != widget.server.id) {
+      _banNoticeServerId = null;
       _checkingServerAccess = true;
-      _verifyServerAccess();
+      unawaited(_verifyServerAccess());
       _collapsedCategories.clear();
       _collapsedCalls.clear();
       _ordering = false;
@@ -144,16 +185,29 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
 
   Future<void> _verifyServerAccess() async {
     final serverId = _serverId;
-    final access = await checkEntityAccess(
-      context,
+    final epoch = ++_accessEpoch;
+    final result = await resolveEntityAccess(
       EntityKey(entityId: serverId, entityType: EntityType.server),
     );
-    if (!mounted || widget.server.id != serverId) return;
-    if (access == null) {
-      widget.onLeave?.call();
-      return;
-    }
-    setState(() => _checkingServerAccess = false);
+    if (!mounted || _serverId != serverId || epoch != _accessEpoch) return;
+    await result.fold<Future<void>>(
+      (failure) async {
+        CustomToast.open(context: context, message: failure.message);
+        widget.onLeave?.call();
+      },
+      (access) async {
+        if (access.banned) {
+          sl<ChannelServerRepository>().clear(serverId);
+          sl<CategoryChannelRepository>().clear(serverId);
+          await _showBanNoticeAndLeave({
+            'reason': access.banReason,
+            'expiresAt': access.banExpiresAt,
+          });
+        } else if (_banNoticeServerId != serverId) {
+          setState(() => _checkingServerAccess = false);
+        }
+      },
+    );
   }
 
   void _listenToOwnBanEvents() {
@@ -197,6 +251,8 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
 
   Future<void> _showBanNoticeAndLeave(Map<String, dynamic> data) async {
     final serverId = _serverId;
+    if (!mounted || _banNoticeServerId == serverId) return;
+    setState(() => _banNoticeServerId = serverId);
     await showEntityBanNotice(
       context,
       entityKey: EntityKey(entityId: serverId, entityType: EntityType.server),
@@ -684,9 +740,6 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
 
   @override
   Widget build(BuildContext context) {
-    if (_checkingServerAccess) {
-      return const Center(child: CupertinoActivityIndicator());
-    }
     return MultiBlocProvider(
       providers: [
         BlocProvider<ChannelServerBloc>.value(value: _channelsBloc),
@@ -1040,6 +1093,9 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
   }
 
   Widget _buildStructure() {
+    if (_checkingServerAccess || _banNoticeServerId == _serverId) {
+      return const Center(child: CupertinoActivityIndicator());
+    }
     final canAccess = widget.server.canAccess(
       userIsAdult:
           sl.isRegistered<AdultContentAccessService>() &&

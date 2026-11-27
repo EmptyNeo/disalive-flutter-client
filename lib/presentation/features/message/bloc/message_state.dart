@@ -6,6 +6,17 @@ abstract class MessageState {
   int? get chatId;
 }
 
+enum BotButtonPressStatus { pending, failure }
+
+class BotButtonPressResult {
+  const BotButtonPressResult(this.status, [this.error]);
+  final BotButtonPressStatus status;
+  final String? error;
+}
+
+String botButtonPressKey(int messageId, int row, int button) =>
+    '$messageId:$row:$button';
+
 class MessageInitial extends MessageState {
   @override
   int? get chatId => null;
@@ -28,6 +39,7 @@ class MessageLoaded extends MessageState {
   final bool hasMoreMessages;
   final bool hasNewerMessages;
   final MessageSelection? selection;
+  final Map<String, BotButtonPressResult> botButtonPresses;
   bool get isSelecting => selection != null;
   Set<int> get selectedMessageIds => selection?.messageIds ?? const <int>{};
 
@@ -40,6 +52,7 @@ class MessageLoaded extends MessageState {
     this.hasMoreMessages = true,
     this.hasNewerMessages = true,
     this.selection,
+    this.botButtonPresses = const {},
   });
 
   MessageLoaded copyWith({
@@ -51,6 +64,7 @@ class MessageLoaded extends MessageState {
     bool? hasNewerMessages,
     MessageSelection? selection,
     bool clearSelection = false,
+    Map<String, BotButtonPressResult>? botButtonPresses,
   }) {
     return MessageLoaded(
       chatId: chatId,
@@ -61,6 +75,7 @@ class MessageLoaded extends MessageState {
       hasMoreMessages: hasMoreMessages ?? this.hasMoreMessages,
       hasNewerMessages: hasNewerMessages ?? this.hasNewerMessages,
       selection: clearSelection ? null : selection ?? this.selection,
+      botButtonPresses: botButtonPresses ?? this.botButtonPresses,
     );
   }
 }

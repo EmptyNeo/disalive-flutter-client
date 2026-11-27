@@ -3,8 +3,11 @@ import 'package:disalive/domain/enums/server_type.dart';
 import 'package:disalive/domain/models/role_member.dart';
 import 'package:disalive/domain/models/server_tag.dart';
 import 'package:equatable/equatable.dart';
+import 'package:disalive/domain/models/entity_ban.dart';
 
 class Server extends Equatable {
+  final EntityBan? ban;
+  final bool hasBanInfo;
   final int? id;
   final int? fkOwner;
   final String? name;
@@ -33,6 +36,8 @@ class Server extends Equatable {
   final List<ServerTag> tags;
 
   const Server({
+    this.ban,
+    this.hasBanInfo = false,
     this.id,
     this.fkOwner,
     this.name,
@@ -84,6 +89,8 @@ class Server extends Equatable {
     }
 
     return Server(
+      ban: map['ban'] is Map ? EntityBan.fromMap(map['ban'] as Map) : null,
+      hasBanInfo: map.containsKey('ban'),
       id: map['id'],
       fkOwner: map['fkOwner'],
       name: map['name'],
@@ -131,6 +138,7 @@ class Server extends Equatable {
 
   Map<String, dynamic> toMap() {
     return {
+      if (hasBanInfo || ban != null) 'ban': ban?.toMap(),
       if (id != null) 'id': id,
       if (fkOwner != null) 'fkOwner': fkOwner,
       if (name != null) 'name': name,
@@ -161,6 +169,9 @@ class Server extends Equatable {
   }
 
   Server copyWith({
+    EntityBan? ban,
+    bool clearBan = false,
+    bool? hasBanInfo,
     int? id,
     int? fkOwner,
     String? name,
@@ -190,6 +201,8 @@ class Server extends Equatable {
     List<ServerTag>? tags,
   }) {
     return Server(
+      ban: clearBan ? null : ban ?? this.ban,
+      hasBanInfo: hasBanInfo ?? (clearBan || ban != null || this.hasBanInfo),
       id: id ?? this.id,
       fkOwner: fkOwner ?? this.fkOwner,
       name: name ?? this.name,
@@ -234,6 +247,8 @@ class Server extends Equatable {
 
   @override
   List<Object?> get props => [
+    ban,
+    hasBanInfo,
     id,
     fkOwner,
     name,

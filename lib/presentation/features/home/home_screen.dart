@@ -15,12 +15,14 @@ import 'package:disalive/presentation/features/appeals/blocked_entity_notice.dar
 import 'package:disalive/presentation/features/appeals/bloc/appeal_bloc.dart';
 import 'package:disalive/domain/repositories/appeal_repository.dart';
 import 'package:disalive/domain/repositories/chat_repository.dart';
+import 'package:disalive/domain/repositories/server_repository.dart';
 import 'package:disalive/domain/repositories/calls_repository.dart';
 import 'package:disalive/domain/repositories/chat_server_repository.dart';
 import 'package:disalive/domain/repositories/gifs_repository.dart';
 import 'package:disalive/domain/repositories/members_repository.dart';
 import 'package:disalive/domain/repositories/media_stats_repository.dart';
 import 'package:disalive/domain/repositories/message_repository.dart';
+import 'package:disalive/domain/repositories/bot_button_repository.dart';
 import 'package:disalive/domain/repositories/preferred_reactions_repository.dart';
 import 'package:disalive/domain/repositories/preferred_emojis_repository.dart';
 import 'package:disalive/domain/repositories/reactions_repository.dart';
@@ -32,6 +34,7 @@ import 'package:disalive/domain/repositories/stickers_repository.dart';
 import 'package:disalive/domain/repositories/user_repository.dart';
 import 'package:disalive/domain/repositories/user_stickers_pack_repository.dart';
 import 'package:disalive/domain/services/secure_storage_service.dart';
+import 'package:disalive/domain/services/push_notification_service.dart';
 import 'package:disalive/domain/services/emojis_handler.dart';
 import 'package:disalive/domain/services/ws_event_bus.dart';
 import 'package:disalive/presentation/bloc/auth/auth_bloc.dart';
@@ -306,6 +309,7 @@ class _HomeScreenState extends State<HomeScreen> {
             sl<ReactionsRepository>(),
             sl<ChatRepository>(),
             sl<WsEventBus>(),
+            sl<BotButtonRepository>(),
           ),
         ),
         BlocProvider<InvitesBloc>(create: (_) => sl<InvitesBloc>()),
@@ -314,7 +318,31 @@ class _HomeScreenState extends State<HomeScreen> {
           create: (_) => sl<MediaStatsBloc>()..add(const LoadMediaStats()),
         ),
         BlocProvider<MembersBloc>(
-          create: (_) => MembersBloc(sl<MembersRepository>(), sl<WsEventBus>()),
+          create: (memberContext) => MembersBloc(
+            sl<MembersRepository>(),
+            sl<WsEventBus>(),
+            onOwnBanChanged: (key, ban) {
+              if (!memberContext.mounted) return;
+              if (key.entityType == EntityType.server) {
+                final server = sl<ServerRepository>().getByIdCached(
+                  key.entityId,
+                );
+                if (server != null) {
+                  memberContext.read<ServersBloc>().add(
+                    ServerUpserted(server.toMap()),
+                  );
+                }
+              } else {
+                final chat = sl<ChatRepository>()
+                    .getCached()
+                    .where((c) => c.id == key.entityId)
+                    .firstOrNull;
+                if (chat != null) {
+                  memberContext.read<ChatBloc>().add(UpdateChat(chat));
+                }
+              }
+            },
+          ),
         ),
         BlocProvider<SessionBloc>(
           create: (_) => SessionBloc(
@@ -347,6 +375,9 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Builder(
         builder: (scopeContext) {
           HomeScreen.scopeContext = scopeContext;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            PushNotificationService().openPendingNotification();
+          });
           return MultiBlocListener(
             listeners: [
               BlocListener<ChatServerBloc, ChatServerState>(

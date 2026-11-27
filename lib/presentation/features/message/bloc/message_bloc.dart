@@ -12,6 +12,7 @@ import 'package:disalive/domain/models/responses/symbol_data.dart';
 import 'package:disalive/domain/models/ws/ws_event.dart';
 import 'package:disalive/domain/repositories/chat_repository.dart';
 import 'package:disalive/domain/repositories/message_repository.dart';
+import 'package:disalive/domain/repositories/bot_button_repository.dart';
 import 'package:disalive/domain/repositories/reactions_repository.dart';
 import 'package:disalive/domain/services/ws_event_bus.dart';
 import 'package:disalive/presentation/utils/data_parser.dart';
@@ -26,6 +27,8 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
   final ReactionsRepository _reactionsRepository;
   final ChatRepository _chatRepository;
   final WsEventBus _eventBus;
+  final BotButtonRepository? _botButtonRepository;
+  final Set<String> _pressingBotButtons = {};
 
   StreamSubscription? _createSubscription;
   StreamSubscription? _updateSubscription;
@@ -53,8 +56,9 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
     this._messageRepository,
     this._reactionsRepository,
     this._chatRepository,
-    this._eventBus,
-  ) : super(MessageInitial()) {
+    this._eventBus, [
+    this._botButtonRepository,
+  ]) : super(MessageInitial()) {
     on<GetMessages>(_onGetMessages);
     on<RestoreChatMessages>(_onRestoreChatMessages);
     on<CreateMessage>(_onCreateMessage);
@@ -64,11 +68,79 @@ class MessageBloc extends Bloc<MessageEvent, MessageState> {
     on<UpdateReactionFromWs>(_onUpdateReactionFromWs);
     on<UpsertHistoryAction>(_onUpsertHistoryAction);
     on<MessagePinUpdated>(_onMessagePinUpdated);
+    on<PressBotButton>(_onPressBotButton);
     on<StartMessageSelection>(_onStartSelection);
     on<SetMessageSelected>(_onSetMessageSelected);
     on<SelectAllLoadedMessages>(_onSelectAllLoaded);
     on<StopMessageSelection>(_onStopSelection);
     on<DeleteSelectedMessages>(_onDeleteSelectedMessages);
+  }
+
+  Future<void> _onPressBotButton(
+    PressBotButton event,
+    Emitter<MessageState> emit,
+  ) async {
+    final current = state;
+    if (current is! MessageLoaded || current.chatId != event.chatId) return;
+    if (event.messageId <= 0 ||
+        event.row < 0 ||
+        event.row > 4 ||
+        event.button < 0 ||
+        event.button > 4) {
+      return;
+    }
+    final key = botButtonPressKey(event.messageId, event.row, event.button);
+    if (!_pressingBotButtons.add(key)) return;
+    emit(
+      current.copyWith(
+        botButtonPresses: {
+          ...current.botButtonPresses,
+          key: const BotButtonPressResult(BotButtonPressStatus.pending),
+        },
+      ),
+    );
+    try {
+      final result = await _botButtonRepository?.pressButton(
+        messageId: event.messageId,
+        row: event.row,
+        button: event.button,
+      );
+      final latest = state;
+      if (latest is! MessageLoaded || latest.chatId != event.chatId) return;
+      result?.fold(
+        (failure) => emit(
+          latest.copyWith(
+            botButtonPresses: {
+              ...latest.botButtonPresses,
+              key: BotButtonPressResult(
+                BotButtonPressStatus.failure,
+                failure.message,
+              ),
+            },
+          ),
+        ),
+        (_) => emit(
+          latest.copyWith(
+            botButtonPresses: {...latest.botButtonPresses}..remove(key),
+          ),
+        ),
+      );
+      if (result == null) {
+        emit(
+          latest.copyWith(
+            botButtonPresses: {
+              ...latest.botButtonPresses,
+              key: const BotButtonPressResult(
+                BotButtonPressStatus.failure,
+                'Не удалось нажать кнопку',
+              ),
+            },
+          ),
+        );
+      }
+    } finally {
+      _pressingBotButtons.remove(key);
+    }
   }
 
   MessageSelection? _selectionForChat(int chatId) => _selectionChatId == chatId

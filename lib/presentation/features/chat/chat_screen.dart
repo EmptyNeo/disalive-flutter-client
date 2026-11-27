@@ -68,6 +68,10 @@ import 'package:disalive/presentation/widgets/message_editing_controller.dart';
 import 'package:disalive/presentation/widgets/adult_content_notice.dart';
 import 'package:disalive/presentation/widgets/media_picker_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:disalive/presentation/features/polls/poll_create_screen.dart';
+import 'package:disalive/presentation/features/polls/bloc/poll_bloc.dart';
+import 'package:disalive/presentation/widgets/action_bottom_sheet.dart';
+import 'package:disalive/domain/models/ui/action_item.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mime/mime.dart';
@@ -1284,6 +1288,31 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
       child: MultiBlocListener(
         listeners: [
+          BlocListener<MessageBloc, MessageState>(
+            bloc: _messageBloc,
+            listenWhen: (previous, current) {
+              final wasSelecting =
+                  previous is MessageLoaded &&
+                  previous.chatId == _currentChat.id &&
+                  previous.isSelecting;
+              final isSelecting =
+                  current is MessageLoaded &&
+                  current.chatId == _currentChat.id &&
+                  current.isSelecting;
+              return wasSelecting != isSelecting;
+            },
+            listener: (context, state) {
+              if (state is MessageLoaded && state.isSelecting) {
+                _inputFocusNode.unfocus();
+                if (_isExtraPanelOpen) {
+                  setState(() => _isExtraPanelOpen = false);
+                }
+              }
+              WidgetsBinding.instance.addPostFrameCallback(
+                (_) => _measureInput(),
+              );
+            },
+          ),
           if (widget.profileBloc != null)
             BlocListener<ProfileBloc, ProfileState>(
               bloc: widget.profileBloc,
@@ -1583,6 +1612,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                           child: ChatInputArea(
                             key: const ValueKey('chat_input_area'),
                             chat: _currentChat,
+                            currentUserId: _currentUserId,
+                            canManageMessages: _canManageMessages,
                             channel: _channel,
                             serverId: _channelServerId,
                             inputKey: _inputKey,
@@ -1696,6 +1727,73 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _pickAttachments() async {
+    await ActionBottomSheet.show(
+      context,
+      actions: [
+        ActionItem(
+          icon: CupertinoIcons.paperclip,
+          label: 'Фото, видео или файл',
+          onTap: _pickMediaAttachments,
+        ),
+        if (_canCreatePoll)
+          ActionItem(
+            icon: CupertinoIcons.chart_bar,
+            label: 'Опрос',
+            onTap: _openPollCreate,
+          ),
+      ],
+    );
+  }
+
+  bool get _canCreatePoll {
+    if (!_canSendMessages || _currentChat.isService) return false;
+    if (_currentChat.type == ChatType.personal ||
+        _currentChat.type == ChatType.solo) {
+      return true;
+    }
+    if (_currentChat.type == ChatType.channel) {
+      final server = _channelServerId == null
+          ? null
+          : sl<ServerRepository>().getByIdCached(_channelServerId!);
+      return server?.isServerOwner == true ||
+          server?.hasPermission(GeneralPermissions.createPolls) == true;
+    }
+    final member = _currentChat.member;
+    return _currentChat.isOwner ||
+        member?.role?.hasPermission(GeneralPermissions.createPolls) == true ||
+        member?.roles.any(
+              (role) =>
+                  role.hasPermission(GeneralPermissions.createPolls) ||
+                  role.hasPermission('administrator'),
+            ) ==
+            true;
+  }
+
+  Future<void> _openPollCreate() async {
+    if (!_canCreatePoll) return;
+    final entity = DeterminingContextService.getEntityKey();
+    if (entity == null) return;
+    sl<PollBloc>();
+    final message = await Navigator.of(context).push<Message>(
+      CupertinoPageRoute(
+        builder: (_) =>
+            PollCreateScreen(chatId: _currentChat.id, entity: entity),
+      ),
+    );
+    if (!mounted || message == null) return;
+    _messageBloc.add(
+      CreateMessage(
+        chatId: _currentChat.id,
+        entityId: entity.entityId,
+        entityType: entity.entityType,
+        localGeneratedId: '',
+        message: message,
+        isWs: true,
+      ),
+    );
+  }
+
+  Future<void> _pickMediaAttachments() async {
     final files = await MediaPickerBottomSheet.open(
       context: context,
       allowMultiple: true,

@@ -17,6 +17,10 @@ import 'package:disalive/data/repositories/media_filter_repository_impl.dart';
 import 'package:disalive/data/repositories/media_stats_repository_impl.dart';
 import 'package:disalive/data/repositories/message_repository_impl.dart';
 import 'package:disalive/data/repositories/message_pin_repository_impl.dart';
+import 'package:disalive/data/repositories/bot_button_repository_impl.dart';
+import 'package:disalive/data/repositories/poll_repository_impl.dart';
+import 'package:disalive/domain/repositories/poll_repository.dart';
+import 'package:disalive/presentation/features/polls/bloc/poll_bloc.dart';
 import 'package:disalive/data/repositories/permission_repository_impl.dart';
 import 'package:disalive/data/repositories/preferred_emojis_repository_impl.dart';
 import 'package:disalive/data/repositories/preferred_reactions_repository_impl.dart';
@@ -53,6 +57,7 @@ import 'package:disalive/domain/repositories/media_filter_repository.dart';
 import 'package:disalive/domain/repositories/media_stats_repository.dart';
 import 'package:disalive/domain/repositories/message_repository.dart';
 import 'package:disalive/domain/repositories/message_pin_repository.dart';
+import 'package:disalive/domain/repositories/bot_button_repository.dart';
 import 'package:disalive/domain/repositories/permission_repository.dart';
 import 'package:disalive/domain/repositories/preferred_emojis_repository.dart';
 import 'package:disalive/domain/repositories/preferred_reactions_repository.dart';
@@ -179,6 +184,11 @@ Future<void> setupDependencies() async {
     () => ProfileCommentLikesRepositoryImpl(),
   );
   sl.registerLazySingleton<MessageRepository>(() => MessageRepositoryImpl());
+  sl.registerLazySingleton<BotButtonRepository>(
+    () => BotButtonRepositoryImpl(sl<HttpClientService>()),
+  );
+  sl.registerLazySingleton<PollRepository>(() => PollRepositoryImpl(sl()));
+  sl.registerLazySingleton<PollBloc>(() => PollBloc(sl(), sl(), sl(), sl()));
   sl.registerLazySingleton<MessagePinRepository>(
     () => MessagePinRepositoryImpl(),
   );
@@ -223,7 +233,9 @@ Future<void> setupDependencies() async {
     () => ComplaintBloc(sl<ComplaintRepository>()),
   );
   sl.registerFactory<AppealBloc>(() => AppealBloc(sl<AppealRepository>()));
-  sl.registerFactory<MessageBloc>(() => MessageBloc(sl(), sl(), sl(), sl()));
+  sl.registerFactory<MessageBloc>(
+    () => MessageBloc(sl(), sl(), sl(), sl(), sl<BotButtonRepository>()),
+  );
   sl.registerFactory<ChatServerBloc>(() => ChatServerBloc(sl()));
   sl.registerFactory<RequestsBloc>(() => RequestsBloc(sl(), sl()));
   sl.registerFactory<MembersBloc>(() => MembersBloc(sl(), sl()));

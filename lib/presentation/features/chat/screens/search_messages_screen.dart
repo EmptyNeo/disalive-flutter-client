@@ -13,6 +13,7 @@ import 'package:disalive/domain/repositories/message_repository.dart';
 import 'package:disalive/domain/repositories/user_repository.dart';
 import 'package:disalive/domain/services/determining_context_service.dart';
 import 'package:disalive/presentation/features/message/message_item.dart';
+import 'package:disalive/presentation/features/message/bloc/message_bloc.dart';
 import 'package:disalive/presentation/features/invites/bloc/invites_bloc.dart';
 import 'package:disalive/presentation/features/server/bloc/servers_bloc.dart';
 import 'package:disalive/presentation/navigation/swipe_to_dismiss_route.dart';
@@ -24,12 +25,14 @@ class SearchMessagesScreen extends StatefulWidget {
   final Chat chat;
   final Function(StickerContent sticker) onStickerTap;
   final ValueChanged<String>? onInviteMention;
+  final MessageBloc messageBloc;
 
   const SearchMessagesScreen({
     super.key,
     required this.chat,
     required this.onStickerTap,
     this.onInviteMention,
+    required this.messageBloc,
   });
 
   /// Открывает экран поиска и возвращает выбранное сообщение (или null, если пользователь закрыл экран).
@@ -41,17 +44,20 @@ class SearchMessagesScreen extends StatefulWidget {
   ) {
     final invitesBloc = context.read<InvitesBloc>();
     final serversBloc = context.read<ServersBloc>();
+    final messageBloc = context.read<MessageBloc>();
     return SwipeToDismissRoute.push<Message>(
       context,
       (context) => MultiBlocProvider(
         providers: [
           BlocProvider.value(value: invitesBloc),
           BlocProvider.value(value: serversBloc),
+          BlocProvider.value(value: messageBloc),
         ],
         child: SearchMessagesScreen(
           chat: chat,
           onStickerTap: onStickerTap,
           onInviteMention: onInviteMention,
+          messageBloc: messageBloc,
         ),
       ),
     );
@@ -336,6 +342,7 @@ class _SearchMessagesScreenState extends State<SearchMessagesScreen> {
               hasMessageAbove: false,
               onStickerTap: widget.onStickerTap,
               onInviteMention: widget.onInviteMention,
+              messageBloc: widget.messageBloc,
             ),
           ),
         );

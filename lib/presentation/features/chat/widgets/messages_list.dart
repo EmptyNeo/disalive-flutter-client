@@ -1,4 +1,6 @@
 import 'dart:async'; // 🎯 Для Timer
+import 'package:disalive/presentation/features/polls/bloc/poll_bloc.dart';
+import 'package:disalive/presentation/widgets/modals/confirmation_modal.dart';
 
 import 'package:disalive/app/di/di.dart'; // 🎯 Для sl()
 import 'package:disalive/data/repositories/local_chat_state_repository.dart';
@@ -35,7 +37,6 @@ import 'package:disalive/presentation/utils/ui/message_grouper.dart';
 import 'package:disalive/presentation/utils/ui/util_date.dart';
 import 'package:disalive/presentation/widgets/action_bottom_sheet.dart';
 import 'package:disalive/presentation/widgets/error_state_view.dart';
-import 'package:disalive/presentation/widgets/modals/confirmation_modal.dart';
 import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -183,10 +184,6 @@ class MessagesListState extends State<MessagesList> {
   Timer? _positionTimer;
   double? _lastPositionPixels;
   bool _restoredPosition = false;
-  int? _dragMessageId;
-  double? _dragY;
-  int _dragDirection = 0;
-  bool _dragSelecting = true;
 
   static const double _kBottomThreshold = 200.0;
 
@@ -216,8 +213,6 @@ class MessagesListState extends State<MessagesList> {
   void didUpdateWidget(covariant MessagesList oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.chat.id != widget.chat.id) {
-      _dragMessageId = null;
-      _dragY = null;
       _separatorUpdateTimer?.cancel();
       _fixedSeparatorId = widget.initialAroundId;
       _hasUserScrolled = false;
@@ -273,185 +268,6 @@ class MessagesListState extends State<MessagesList> {
     _highlightTimer?.cancel();
     _positionTimer?.cancel();
     super.dispose();
-  }
-
-  int? _messageAt(Offset position) {
-    for (final entry in _messageKeys.entries) {
-      if (entry.key is! int) continue;
-      final renderBox = entry.value.currentContext?.findRenderObject();
-      if (renderBox is! RenderBox || !renderBox.attached) continue;
-      final top = renderBox.localToGlobal(Offset.zero).dy;
-      if (position.dy >= top && position.dy < top + renderBox.size.height) {
-        return entry.key as int;
-      }
-    }
-    return null;
-  }
-
-  void _setSelected(int id, bool selected) {
-    widget.messageBloc.add(SetMessageSelected(widget.chat.id, id, selected));
-  }
-
-  void _selectionPointerDown(PointerDownEvent event) {
-    final state = _chatState;
-    if (state is! MessageLoaded || !state.isSelecting) return;
-    final id = _messageAt(event.position);
-    _dragMessageId = id;
-    _dragY = event.position.dy;
-    _dragDirection = 0;
-    if (id == null) return;
-    _dragSelecting = !state.selectedMessageIds.contains(id);
-    _setSelected(id, _dragSelecting);
-  }
-
-  void _selectionPointerMove(PointerMoveEvent event) {
-    final state = _chatState;
-    if (state is! MessageLoaded || !state.isSelecting || _dragY == null) return;
-    final id = _messageAt(event.position);
-    if (id == null || id == _dragMessageId) return;
-    final direction = (event.position.dy - _dragY!).sign.toInt();
-    if (_dragDirection != 0 && direction != 0 && direction != _dragDirection) {
-      _dragSelecting = !_dragSelecting;
-    }
-    if (direction != 0) _dragDirection = direction;
-    _dragY = event.position.dy;
-    _dragMessageId = id;
-    _setSelected(id, _dragSelecting);
-  }
-
-  void _selectionPointerEnd(PointerEvent event) {
-    _dragMessageId = null;
-    _dragY = null;
-    _dragDirection = 0;
-  }
-
-  void _copySelected(MessageLoaded state) {
-    final contents = state.messages
-        .where((message) => state.selectedMessageIds.contains(message.id))
-        .toList()
-        .reversed
-        .map(
-          (message) => message.plainText.trim().isNotEmpty
-              ? message.plainText.trim()
-              : '[Вложение]',
-        )
-        .join('\n');
-    if (contents.isEmpty) return;
-    AppClipboard.copyText(context, contents);
-    widget.messageBloc.add(StopMessageSelection(widget.chat.id));
-  }
-
-  Future<void> _deleteSelected(MessageLoaded state) async {
-    final selected = state.messages
-        .where((message) => state.selectedMessageIds.contains(message.id))
-        .toList();
-    if (selected.isEmpty || widget.currentUserId == null) return;
-    if (!widget.canManageMessages &&
-        selected.any((message) => message.userId != widget.currentUserId)) {
-      return;
-    }
-    final entity = _currentEntityKey();
-    if (entity == null) return;
-    final confirmed = await showConfirmationDialog(
-      context,
-      title: 'Удалить сообщения?',
-      description: 'Выбрано: ${selected.length}',
-      confirmText: 'Удалить',
-      isDestructive: true,
-      icon: CupertinoIcons.trash,
-    );
-    if (confirmed != true || !mounted) return;
-    widget.messageBloc.add(
-      DeleteSelectedMessages(
-        chatId: widget.chat.id,
-        entityId: entity.entityId,
-        entityType: entity.entityType,
-        currentUserId: widget.currentUserId!,
-        canManageMessages: widget.canManageMessages,
-      ),
-    );
-  }
-
-  Widget _selectionToolbar(MessageLoaded state) {
-    final count = state.selectedMessageIds.length;
-    final selected = state.messages.where(
-      (message) => state.selectedMessageIds.contains(message.id),
-    );
-    final canDelete =
-        count > 0 &&
-        widget.currentUserId != null &&
-        (widget.canManageMessages ||
-            selected.every(
-              (message) => message.userId == widget.currentUserId,
-            ));
-    return Positioned(
-      left: 12,
-      right: 12,
-      bottom: widget.inputReserve + 8,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [AppColors.glassPanelTop, AppColors.glassPanelBottom],
-          ),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.divider),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Выбрано: $count',
-                    style: AppText.mediumTextStyle.copyWith(
-                      color: AppColors.white,
-                    ),
-                  ),
-                ),
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(36, 36),
-                  onPressed: () => widget.messageBloc.add(
-                    StopMessageSelection(widget.chat.id),
-                  ),
-                  child: Icon(
-                    CupertinoIcons.xmark,
-                    color: AppColors.white,
-                    size: 18,
-                  ),
-                ),
-              ],
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                CupertinoButton(
-                  onPressed: () => widget.messageBloc.add(
-                    SelectAllLoadedMessages(widget.chat.id),
-                  ),
-                  child: const Text('Выбрать всё'),
-                ),
-                CupertinoButton(
-                  onPressed: count == 0 ? null : () => _copySelected(state),
-                  child: const Text('Копировать'),
-                ),
-                CupertinoButton(
-                  onPressed: canDelete ? () => _deleteSelected(state) : null,
-                  child: Text(
-                    'Удалить',
-                    style: TextStyle(
-                      color: canDelete ? AppColors.errorRed : AppColors.greyple,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   // 🎯 3. ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ
@@ -1263,6 +1079,8 @@ class MessagesListState extends State<MessagesList> {
                   onStickerTap: widget.onStickerTap,
                   onInviteMention: widget.onInviteMention,
                   onChannelTap: widget.onChannelTap,
+                  roleEntityKey: _currentEntityKey(),
+                  messageBloc: widget.messageBloc,
                 ),
               ),
             );
@@ -1276,27 +1094,38 @@ class MessagesListState extends State<MessagesList> {
                 : UtilDate.formatDayTime(olderMessage?.time, true);
             final isFirstOfDay = dayLabel != olderDayLabel;
 
-            Widget finalWidget = state.isSelecting
-                ? Container(
-                    color: state.selectedMessageIds.contains(message.id)
-                        ? AppColors.blurple.withValues(alpha: 0.18)
-                        : CupertinoColors.transparent,
-                    child: Row(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(left: 12),
-                          child: Icon(
-                            state.selectedMessageIds.contains(message.id)
-                                ? CupertinoIcons.check_mark_circled_solid
-                                : CupertinoIcons.circle,
-                            color: state.selectedMessageIds.contains(message.id)
-                                ? AppColors.blurple
-                                : AppColors.greyple,
-                            size: 23,
+            Widget finalWidget = state.isSelecting && message.id != null
+                ? GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => widget.messageBloc.add(
+                      SetMessageSelected(
+                        widget.chat.id,
+                        message.id!,
+                        !state.selectedMessageIds.contains(message.id),
+                      ),
+                    ),
+                    child: Container(
+                      color: state.selectedMessageIds.contains(message.id)
+                          ? AppColors.blurple.withValues(alpha: 0.18)
+                          : CupertinoColors.transparent,
+                      child: Row(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(left: 12),
+                            child: Icon(
+                              state.selectedMessageIds.contains(message.id)
+                                  ? CupertinoIcons.check_mark_circled_solid
+                                  : CupertinoIcons.circle,
+                              color:
+                                  state.selectedMessageIds.contains(message.id)
+                                  ? AppColors.blurple
+                                  : AppColors.greyple,
+                              size: 23,
+                            ),
                           ),
-                        ),
-                        Expanded(child: IgnorePointer(child: messageWidget)),
-                      ],
+                          Expanded(child: IgnorePointer(child: messageWidget)),
+                        ],
+                      ),
                     ),
                   )
                 : messageWidget;
@@ -1353,77 +1182,66 @@ class MessagesListState extends State<MessagesList> {
 
           return Stack(
             children: [
-              Listener(
-                behavior: HitTestBehavior.translucent,
-                onPointerDown: state.isSelecting ? _selectionPointerDown : null,
-                onPointerMove: state.isSelecting ? _selectionPointerMove : null,
-                onPointerUp: state.isSelecting ? _selectionPointerEnd : null,
-                onPointerCancel: state.isSelecting
-                    ? _selectionPointerEnd
-                    : null,
-                child: NotificationListener<ScrollNotification>(
-                  onNotification: _onScrollNotification,
-                  child: CustomScrollView(
-                    controller: _scrollController,
-                    physics: _physics,
-                    reverse: true,
-                    center: _centerKey,
-                    slivers: [
-                      // 1. Слайвер для сообщений НОВЕЕ якоря (растет вниз от якоря, в отрицательную сторону offset)
-                      SliverPadding(
-                        padding: EdgeInsets.only(bottom: _bottomPadding),
-                        sliver: SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, j) => buildMessage(anchorIndex - 1 - j),
-                            childCount: anchorIndex,
-                            findChildIndexCallback: (key) {
-                              final i = globalIndexOf(key);
-                              return (i != null && i < anchorIndex)
-                                  ? anchorIndex - 1 - i
-                                  : null;
-                            },
-                          ),
+              NotificationListener<ScrollNotification>(
+                onNotification: _onScrollNotification,
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  physics: _physics,
+                  reverse: true,
+                  center: _centerKey,
+                  slivers: [
+                    // 1. Слайвер для сообщений НОВЕЕ якоря (растет вниз от якоря, в отрицательную сторону offset)
+                    SliverPadding(
+                      padding: EdgeInsets.only(bottom: _bottomPadding),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, j) => buildMessage(anchorIndex - 1 - j),
+                          childCount: anchorIndex,
+                          findChildIndexCallback: (key) {
+                            final i = globalIndexOf(key);
+                            return (i != null && i < anchorIndex)
+                                ? anchorIndex - 1 - i
+                                : null;
+                          },
                         ),
                       ),
-                      // 2. Слайвер для ЯКОРЯ и сообщений СТАРЕЕ него (начало координат, offset 0)
-                      SliverPadding(
-                        key: _centerKey,
-                        padding: EdgeInsets.only(top: widget.headerReserve + 8),
-                        sliver: SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, k) {
-                              final index = anchorIndex + k;
-                              if (index == groupedMessages.length &&
-                                  isLoadingMore) {
-                                return const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 12),
-                                  child: Center(
-                                    child: CupertinoActivityIndicator(
-                                      radius: 10,
-                                    ),
-                                  ),
-                                );
-                              }
-                              if (index < groupedMessages.length) {
-                                return buildMessage(index);
-                              }
-                              return const SizedBox.shrink();
-                            },
-                            childCount:
-                                groupedMessages.length -
-                                anchorIndex +
-                                (isLoadingMore ? 1 : 0),
-                            findChildIndexCallback: (key) {
-                              final i = globalIndexOf(key);
-                              return (i != null && i >= anchorIndex)
-                                  ? i - anchorIndex
-                                  : null;
-                            },
-                          ),
+                    ),
+                    // 2. Слайвер для ЯКОРЯ и сообщений СТАРЕЕ него (начало координат, offset 0)
+                    SliverPadding(
+                      key: _centerKey,
+                      padding: EdgeInsets.only(top: widget.headerReserve + 8),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, k) {
+                            final index = anchorIndex + k;
+                            if (index == groupedMessages.length &&
+                                isLoadingMore) {
+                              return const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 12),
+                                child: Center(
+                                  child: CupertinoActivityIndicator(radius: 10),
+                                ),
+                              );
+                            }
+                            if (index < groupedMessages.length) {
+                              return buildMessage(index);
+                            }
+                            return const SizedBox.shrink();
+                          },
+                          childCount:
+                              groupedMessages.length -
+                              anchorIndex +
+                              (isLoadingMore ? 1 : 0),
+                          findChildIndexCallback: (key) {
+                            final i = globalIndexOf(key);
+                            return (i != null && i >= anchorIndex)
+                                ? i - anchorIndex
+                                : null;
+                          },
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
               if (isLoadingNewer)
@@ -1446,7 +1264,6 @@ class MessagesListState extends State<MessagesList> {
                       : _buildScrollToBottomButton(isAtBottom);
                 },
               ),
-              if (state.isSelecting) _selectionToolbar(state),
             ],
           );
         },
@@ -1626,7 +1443,9 @@ class MessagesListState extends State<MessagesList> {
           label: message.isPinned ? 'Открепить' : 'Закрепить',
           onTap: () => _setMessagePinned(message, !message.isPinned),
         ),
-      if (isMyMessage && message.hasError != ActionType.update)
+      if (isMyMessage &&
+          message.additionalData?.poll == null &&
+          message.hasError != ActionType.update)
         ActionItem(
           icon: CupertinoIcons.pencil,
           label: 'Редактировать',
@@ -1635,11 +1454,47 @@ class MessagesListState extends State<MessagesList> {
             widget.onFocusInput?.call();
           },
         ),
+      if (isMyMessage &&
+          message.id != null &&
+          message.additionalData?.poll != null &&
+          !(sl<PollBloc>().state.polls[message.id!] ??
+                  message.additionalData!.poll!)
+              .ended)
+        ActionItem(
+          icon: CupertinoIcons.stop_circle,
+          label: 'Завершить опрос сейчас',
+          onTap: () async {
+            final pollBloc = sl<PollBloc>();
+            final poll =
+                pollBloc.state.polls[message.id!] ??
+                message.additionalData!.poll!;
+            if (poll.ended) return;
+            final entity = _currentEntityKey();
+            if (entity == null) return;
+            final confirmed = await showConfirmationDialog(
+              context,
+              title: 'Завершить опрос?',
+              description: 'После завершения голосование станет недоступно.',
+              confirmText: 'Завершить',
+            );
+            if (confirmed == true && mounted) {
+              pollBloc.add(
+                PollRequested(
+                  widget.chat.id,
+                  message.id!,
+                  entity,
+                  action: 'end',
+                ),
+              );
+            }
+          },
+        ),
       if (message.id != null)
         ActionItem(
           icon: CupertinoIcons.check_mark_circled_solid,
           label: 'Выделить',
           onTap: () {
+            widget.onUnfocusInput?.call();
             widget.messageBloc.add(
               StartMessageSelection(widget.chat.id, message.id!),
             );

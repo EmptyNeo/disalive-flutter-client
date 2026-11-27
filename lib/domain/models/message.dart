@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:disalive/domain/enums/action_type.dart';
 import 'package:disalive/domain/models/invite_data.dart';
+import 'package:disalive/domain/models/message_additional_data.dart';
 import 'package:disalive/domain/models/link_data.dart';
 import 'package:disalive/domain/models/responses/symbol_data.dart';
 import 'package:disalive/domain/models/ui/meta_file_message.dart';
@@ -32,6 +33,7 @@ class Message extends Equatable {
   final int? forwardMessageId;
   final int? amountFiles;
   final bool isPinned;
+  final MessageAdditionalData? additionalData;
 
   final ActionType? hasError;
   final ActionType? hasLoading;
@@ -59,6 +61,7 @@ class Message extends Equatable {
     this.forwardMessageId,
     this.amountFiles,
     this.isPinned = false,
+    this.additionalData,
     this.hasError,
     this.hasLoading,
     this.newFiles,
@@ -106,6 +109,7 @@ class Message extends Equatable {
           map['isPinned'] == true ||
           map['isPinned'] == 1 ||
           map['isPinned'] == '1',
+      additionalData: MessageAdditionalData.parse(map['additionalData']),
     );
   }
 
@@ -128,6 +132,7 @@ class Message extends Equatable {
       if (answerMessageId != null) 'answerMessageId': answerMessageId,
       if (forwardMessageId != null) 'forwardMessageId': forwardMessageId,
       'isPinned': isPinned,
+      if (additionalData != null) 'additionalData': additionalData!.toMap(),
     };
   }
 
@@ -160,6 +165,7 @@ class Message extends Equatable {
     List<MetaFileMessage>? metaNewFilesMessage,
     SymbolData? symbolData,
     bool? isPinned,
+    MessageAdditionalData? additionalData,
   }) {
     return Message(
       id: id ?? this.id,
@@ -185,6 +191,7 @@ class Message extends Equatable {
       metaNewFilesMessage: metaNewFilesMessage ?? this.metaNewFilesMessage,
       symbolData: symbolData ?? this.symbolData,
       isPinned: isPinned ?? this.isPinned,
+      additionalData: additionalData ?? this.additionalData,
     );
   }
 
@@ -225,6 +232,7 @@ class Message extends Equatable {
     answerMessageId,
     forwardMessageId,
     isPinned,
+    additionalData?.raw,
     hasError,
     hasLoading,
   ];

@@ -301,6 +301,17 @@ class HttpClientService {
         if (response.statusCode == 403 && code == 'ACCOUNT_BANNED') {
           return Left(AccountBannedFailure(error));
         }
+        if (response.statusCode == 403 && code == 'BANNED') {
+          final details = responseData is Map ? responseData : jsonResponse;
+          final ban = details['ban'] is Map ? details['ban'] as Map : details;
+          return Left(
+            EntityBannedFailure(
+              error,
+              reason: ban['reason'] as String?,
+              expiresAt: ban['expiresAt'] as String?,
+            ),
+          );
+        }
 
         if (response.statusCode == 401) {
           if (!requireAuth) {

@@ -2,6 +2,10 @@ import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/data/repositories/local_chat_state_repository.dart';
 import 'package:disalive/domain/models/chat.dart';
+import 'package:disalive/domain/enums/chat_type.dart';
+import 'package:disalive/domain/enums/entity_type.dart';
+import 'package:disalive/domain/models/entity_key.dart';
+import 'package:disalive/domain/repositories/server_repository.dart';
 import 'package:disalive/domain/enums/appeal_target_type.dart';
 import 'package:disalive/presentation/features/appeals/blocked_entity_notice.dart';
 import 'package:disalive/domain/repositories/user_repository.dart';
@@ -72,6 +76,15 @@ class _ChatItemState extends State<ChatItem> {
         currentUserId != null && chat.lastMessageUserId == currentUserId
         ? 'Вы: $lastMessageText'
         : lastMessageText;
+    final selectedServerId = sl<ServerRepository>().selectedServerId;
+    final EntityKey? roleEntityKey = chat.type == ChatType.channel
+        ? selectedServerId == null
+              ? null
+              : EntityKey(
+                  entityId: selectedServerId,
+                  entityType: EntityType.server,
+                )
+        : EntityKey(entityId: chat.id, entityType: EntityType.chat);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -206,10 +219,13 @@ class _ChatItemState extends State<ChatItem> {
                     children: [
                       Expanded(
                         child: hasDraft
-                            ? Text(
-                                draftText.isEmpty
+                            ? MessageLinkText(
+                                text: draftText.isEmpty
                                     ? 'Черновик:'
                                     : 'Черновик: $draftText',
+                                roleEntityKey: roleEntityKey,
+                                preview: true,
+                                emojiSize: 14,
                                 style: const TextStyle(
                                   color: AppColors.red,
                                   fontSize: 13,
@@ -221,6 +237,7 @@ class _ChatItemState extends State<ChatItem> {
                             : lastMessageText.isNotEmpty
                             ? MessageLinkText(
                                 text: lastMessagePreview,
+                                roleEntityKey: roleEntityKey,
                                 preview: true,
                                 emojiSize: 14,
                                 style: TextStyle(

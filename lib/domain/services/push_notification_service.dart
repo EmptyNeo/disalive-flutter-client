@@ -4,8 +4,15 @@ import 'dart:typed_data';
 
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/domain/enums/entity_type.dart';
+import 'package:disalive/domain/enums/chat_type.dart';
 import 'package:disalive/domain/models/entity_key.dart';
+import 'package:disalive/domain/models/push_message_target.dart';
+import 'package:disalive/domain/models/channel_server.dart';
 import 'package:disalive/domain/repositories/chat_repository.dart';
+import 'package:disalive/domain/repositories/channel_server_repository.dart';
+import 'package:disalive/domain/repositories/server_repository.dart';
+import 'package:disalive/presentation/features/server/bloc/servers_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:disalive/domain/services/crop_to_circle.dart';
 import 'package:disalive/presentation/features/chat/chat_screen.dart';
 import 'package:disalive/presentation/features/calls/call_screen.dart';
@@ -39,6 +46,21 @@ class PushNotificationService {
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
   bool _isInitialized = false;
+  RemoteMessage? _pendingNotification;
+  bool _openingPending = false;
+
+  void openPendingNotification() {
+    if (_openingPending || _pendingNotification == null) return;
+    final homeContext = HomeScreen.scopeContext;
+    if (homeContext == null || !homeContext.mounted) return;
+    final message = _pendingNotification!;
+    _pendingNotification = null;
+    _openingPending = true;
+    _onNotificationTap(message).whenComplete(() {
+      _openingPending = false;
+      openPendingNotification();
+    });
+  }
 
   Future<void> init() async {
     if (_isInitialized) return;
@@ -51,9 +73,7 @@ class PushNotificationService {
       playSound: true,
     );
 
-    const androidSettings = AndroidInitializationSettings(
-      'ic_notification',
-    );
+    const androidSettings = AndroidInitializationSettings('ic_notification');
     const iosSettings = DarwinInitializationSettings();
     const settings = InitializationSettings(
       android: androidSettings,
@@ -128,7 +148,7 @@ class PushNotificationService {
     final message = await FirebaseMessaging.instance.getInitialMessage();
     if (message != null) {
       debugPrint('➡️ Найдено сообщение холодного старта: ${message.messageId}');
-      _onNotificationTap(message);
+      _pendingNotification = message;
       return;
     }
 
@@ -140,7 +160,7 @@ class PushNotificationService {
       if (payload != null) {
         try {
           final data = jsonDecode(payload) as Map<String, dynamic>;
-          _onNotificationTap(RemoteMessage(data: data));
+          _pendingNotification = RemoteMessage(data: data);
         } catch (e) {
           debugPrint('Ошибка payload при холодном старте: $e');
         }
@@ -180,6 +200,101 @@ class PushNotificationService {
       await Future.delayed(const Duration(milliseconds: 250));
     }
     return null;
+  }
+
+  Future<void> _openServerMessage(
+    BuildContext context,
+    PushMessageTarget target,
+  ) async {
+    final serverRepository = sl<ServerRepository>();
+    final channelRepository = sl<ChannelServerRepository>();
+    var serverId = target.serverId;
+    if (serverId == null && target.channelId != null) {
+      final channelResult = await channelRepository.getById(target.channelId!);
+      channelResult.fold(
+        (failure) =>
+            debugPrint('Канал из уведомления не найден: ${failure.message}'),
+        (channel) => serverId = channel.serverId,
+      );
+    }
+    if (serverId == null && target.chatId != null) {
+      for (final server in serverRepository.getCached()) {
+        if (server.id == null) continue;
+        if (server.channelChatIds?.contains(target.chatId) == true ||
+            channelRepository
+                .getCached(server.id!)
+                .any((channel) => channel.chatId == target.chatId)) {
+          serverId = server.id;
+          break;
+        }
+      }
+    }
+    if (serverId == null) {
+      final result = await serverRepository.get();
+      final servers = result.getOrElse(() => const []);
+      for (final server in servers) {
+        if (server.id == null) continue;
+        if (server.channelChatIds?.contains(target.chatId) == true ||
+            channelRepository
+                .getCached(server.id!)
+                .any((channel) => channel.chatId == target.chatId)) {
+          serverId = server.id;
+          break;
+        }
+      }
+      if (serverId == null && target.chatId != null) {
+        for (final server in servers) {
+          if (server.id == null) continue;
+          final channelsResult = await channelRepository.get(server.id!);
+          final channels = channelsResult.getOrElse(() => const []);
+          if (channels.any((channel) => channel.chatId == target.chatId)) {
+            serverId = server.id;
+            break;
+          }
+        }
+      }
+    }
+    if (serverId == null || !context.mounted) {
+      debugPrint('Сервер из уведомления не найден');
+      return;
+    }
+    if (serverRepository.getByIdCached(serverId!) == null) {
+      await serverRepository.get();
+    }
+    if (!context.mounted || serverRepository.getByIdCached(serverId!) == null) {
+      debugPrint('Нет доступа к серверу $serverId из уведомления');
+      return;
+    }
+    context.read<ServersBloc>().add(SelectServer(serverId));
+    if (target.chatId == null && target.channelId == null) return;
+
+    var channels = channelRepository.getCached(serverId!);
+    if (!channels.any(
+      (channel) =>
+          channel.chatId == target.chatId ||
+          channel.id == target.channelId ||
+          channel.chatId == target.channelId,
+    )) {
+      final result = await channelRepository.get(serverId!);
+      channels = result.getOrElse(() => const []);
+    }
+    if (!context.mounted) return;
+    final channel = channels
+        .where(
+          (channel) =>
+              channel.chatId == target.chatId ||
+              channel.id == target.channelId ||
+              channel.chatId == target.channelId,
+        )
+        .firstOrNull;
+    if (channel == null) {
+      debugPrint('Канал из уведомления не найден на сервере $serverId');
+      return;
+    }
+    final resolvedChannel = channel.serverId == null
+        ? ChannelServer.fromMap({...channel.toMap(), 'serverId': serverId})
+        : channel;
+    await ChatScreen.openServerChannel(context, resolvedChannel, false);
   }
 
   Future<void> _showNotification(RemoteMessage message) async {
@@ -239,7 +354,7 @@ class PushNotificationService {
     );
   }
 
-  void _onNotificationTap(RemoteMessage? message) async {
+  Future<void> _onNotificationTap(RemoteMessage? message) async {
     if (message == null) return;
 
     final type = message.data['type'];
@@ -251,6 +366,7 @@ class PushNotificationService {
 
         final homeContext = await _waitForHomeContext();
         if (homeContext == null) {
+          _pendingNotification = message;
           debugPrint('❌ HomeScreen не готов, не могу открыть звонок');
           return;
         }
@@ -276,30 +392,48 @@ class PushNotificationService {
         break;
 
       case 'new_message':
-        final int? chatId = int.tryParse('${message.data['chatId']}');
-        if (chatId == null) return;
+      case 'server_message':
+      case 'new_server_message':
+        final target = PushMessageTarget.fromData(message.data);
+        if (target.chatId == null &&
+            target.channelId == null &&
+            target.serverId == null) {
+          return;
+        }
 
         final homeContext = await _waitForHomeContext();
-        if (homeContext == null) {
+        if (homeContext == null || !homeContext.mounted) {
+          _pendingNotification = message;
           debugPrint('❌ HomeScreen не готов, не могу открыть чат');
           return;
         }
 
+        if (target.isServerMessage || type != 'new_message') {
+          await _openServerMessage(homeContext, target);
+          return;
+        }
+
+        final chatId = target.chatId;
+        if (chatId == null) return;
+
         final result = await sl<ChatRepository>().get();
         if (!homeContext.mounted) return;
 
-        result.fold((err) => debugPrint('Чат не найден: $err'), (chats) {
-          final chat = chats.where((c) => c.id == chatId).firstOrNull;
-          if (chat != null) {
-            ChatScreen.open(homeContext, chat, false);
-          } else {
-            debugPrint('Чат $chatId не найден в списке');
-          }
-        });
+        final chats = result.getOrElse(() => const []);
+        final chat = chats.where((c) => c.id == chatId).firstOrNull;
+        if (chat?.type == ChatType.channel) {
+          await _openServerMessage(homeContext, target);
+        } else if (chat != null) {
+          await ChatScreen.open(homeContext, chat, false);
+        } else {
+          // Старые push могут содержать только chatId канала сервера.
+          await _openServerMessage(homeContext, target);
+        }
         break;
 
       case 'friend_request':
         final homeContext = await _waitForHomeContext();
+        if (homeContext == null) _pendingNotification = message;
         if (homeContext != null && homeContext.mounted) {
           RequestsScreen.open(homeContext);
         }

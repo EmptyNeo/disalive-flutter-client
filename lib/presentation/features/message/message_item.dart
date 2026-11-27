@@ -3,6 +3,8 @@ import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/domain/enums/action_type.dart';
 import 'package:disalive/domain/enums/ui/message_tail_direction.dart';
 import 'package:disalive/domain/models/message.dart';
+import 'package:disalive/domain/models/message_additional_data.dart';
+import 'package:disalive/domain/models/entity_key.dart';
 import 'package:disalive/domain/models/reaction_message.dart';
 import 'package:disalive/domain/models/sticker_content.dart';
 import 'package:disalive/presentation/features/message/widgets/answer_preview.dart';
@@ -10,6 +12,8 @@ import 'package:disalive/presentation/features/message/widgets/invite_message_ca
 import 'package:disalive/presentation/features/message/widgets/invite_message_meta.dart';
 import 'package:disalive/presentation/features/message/widgets/link_preview.dart';
 import 'package:disalive/presentation/features/message/widgets/message_link_text.dart';
+import 'package:disalive/presentation/features/message/widgets/message_inline_keyboard.dart';
+import 'package:disalive/presentation/features/message/bloc/message_bloc.dart';
 import 'package:disalive/presentation/features/message/widgets/media/medias_grid.dart';
 import 'package:disalive/presentation/features/message/widgets/message_status_row.dart';
 import 'package:disalive/presentation/features/message/widgets/sticker_pack_message_card.dart';
@@ -20,6 +24,8 @@ import 'package:disalive/presentation/features/reactions/reactions_grid.dart';
 import 'package:disalive/presentation/utils/ui/util_date.dart';
 import 'package:disalive/presentation/widgets/build_avatar.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:disalive/presentation/features/polls/poll_message.dart';
+import 'package:disalive/domain/services/determining_context_service.dart';
 
 class MessageItem extends StatelessWidget {
   final Message message;
@@ -43,6 +49,8 @@ class MessageItem extends StatelessWidget {
   final void Function(Message message, ReactionMessage reaction)? onTapReaction;
   final ValueChanged<String>? onInviteMention;
   final ValueChanged<int>? onChannelTap;
+  final EntityKey? roleEntityKey;
+  final MessageBloc? messageBloc;
 
   bool get hasLoading => isLoading != null;
 
@@ -67,6 +75,8 @@ class MessageItem extends StatelessWidget {
     this.onTapReaction,
     this.onInviteMention,
     this.onChannelTap,
+    this.roleEntityKey,
+    this.messageBloc,
     required this.onStickerTap,
   });
 
@@ -94,7 +104,15 @@ class MessageItem extends StatelessWidget {
     final hasAnswer = message.answerMessage != null;
     final showSenderInfo = !isMine && showSender && showAvatar;
     final showStatusRow = isMine || showTime || hasLoading || hasError;
-    final hasText = displayText.isNotEmpty;
+    final poll = contentMessage.additionalData?.poll;
+    final hasText = displayText.isNotEmpty && poll == null;
+    final List<BotInlineKeyboardRow> keyboardRows =
+        message.user?.isBot == true &&
+            message.id != null &&
+            message.chatId != null
+        ? message.additionalData?.inlineKeyboard ?? const []
+        : const [];
+    final hasKeyboard = keyboardRows.isNotEmpty && messageBloc != null;
 
     final isMediasOnly =
         MediasGrid.hasOnlyImage(contentMessage) &&
@@ -104,7 +122,8 @@ class MessageItem extends StatelessWidget {
         !hasStickerPackCard &&
         !hasReactions &&
         !hasAnswer &&
-        !hasForward;
+        !hasForward &&
+        !hasKeyboard;
 
     final bool useInlineStatus =
         showStatusRow &&
@@ -113,6 +132,7 @@ class MessageItem extends StatelessWidget {
         !hasLinkPreview &&
         !hasInviteData &&
         !hasStickerPackCard &&
+        !hasKeyboard &&
         !MediasGrid.hasOnlyImage(contentMessage);
 
     var backgroundColor = isMine ? AppColors.accent : AppColors.actionGrey;
@@ -274,6 +294,20 @@ class MessageItem extends StatelessWidget {
                         ),
                       ),
 
+                    if (poll != null &&
+                        contentMessage.id != null &&
+                        contentMessage.chatId != null)
+                      PollMessage(
+                        poll: poll,
+                        isMine: isMine,
+                        messageId: contentMessage.id!,
+                        chatId: contentMessage.chatId!,
+                        entity:
+                            roleEntityKey ??
+                            DeterminingContextService.getEntityKey(),
+                        readOnly: hasForward,
+                      ),
+
                     if (hasText && useInlineStatus)
                       Stack(
                         clipBehavior: Clip.none,
@@ -281,6 +315,7 @@ class MessageItem extends StatelessWidget {
                           MessageLinkText(
                             text: displayText,
                             onChannelTap: onChannelTap,
+                            roleEntityKey: roleEntityKey,
                             style: AppText.mediumTextStyle.copyWith(
                               color: isMine
                                   ? AppColors.onBlurple
@@ -306,6 +341,7 @@ class MessageItem extends StatelessWidget {
                       MessageLinkText(
                         text: displayText,
                         onChannelTap: onChannelTap,
+                        roleEntityKey: roleEntityKey,
                         style: AppText.mediumTextStyle.copyWith(
                           color: isMine ? AppColors.onBlurple : AppColors.white,
                         ),
@@ -349,9 +385,20 @@ class MessageItem extends StatelessWidget {
                       MessageLinkText(
                         text: forwardedCaption,
                         onChannelTap: onChannelTap,
+                        roleEntityKey: roleEntityKey,
                         style: AppText.mediumTextStyle.copyWith(
                           color: isMine ? AppColors.onBlurple : AppColors.white,
                         ),
+                      ),
+                    ],
+
+                    if (hasKeyboard) ...[
+                      const SizedBox(height: 7),
+                      MessageInlineKeyboard(
+                        messageId: message.id!,
+                        chatId: message.chatId!,
+                        rows: keyboardRows,
+                        messageBloc: messageBloc!,
                       ),
                     ],
 

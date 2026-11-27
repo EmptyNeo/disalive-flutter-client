@@ -1,0 +1,347 @@
+import 'package:disalive/app/di/di.dart';
+import 'package:disalive/app/theme/app_theme.dart';
+import 'package:disalive/domain/models/entity_key.dart';
+import 'package:disalive/presentation/features/polls/bloc/poll_bloc.dart';
+import 'package:disalive/presentation/features/role_members/widgets/role_emoji.dart';
+import 'package:disalive/presentation/features/role_members/widgets/role_emoji_picker.dart';
+import 'package:disalive/presentation/widgets/action_bottom_sheet.dart';
+import 'package:disalive/domain/models/ui/action_item.dart';
+import 'package:disalive/presentation/widgets/custom_back_button.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+class PollCreateScreen extends StatefulWidget {
+  const PollCreateScreen({
+    super.key,
+    required this.chatId,
+    required this.entity,
+  });
+  final int chatId;
+  final EntityKey entity;
+  @override
+  State<PollCreateScreen> createState() => _PollCreateScreenState();
+}
+
+class _Answer {
+  final controller = TextEditingController();
+  String? emoji;
+}
+
+class _PollCreateScreenState extends State<PollCreateScreen> {
+  final question = TextEditingController();
+  final answers = [_Answer(), _Answer()];
+  final bloc = sl<PollBloc>();
+  bool multiple = false, submitted = false;
+  int duration = 86400;
+  static const durations = {
+    3600: '1 ч.',
+    14400: '4 ч.',
+    28800: '8 ч.',
+    86400: '24 ч.',
+    259200: '3 дня',
+    604800: '7 дней',
+  };
+  bool get valid =>
+      question.text.trim().isNotEmpty &&
+      answers.every((a) => a.controller.text.trim().isNotEmpty);
+  @override
+  void dispose() {
+    question.dispose();
+    for (final answer in answers) {
+      answer.controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Widget field(
+    TextEditingController controller,
+    String placeholder,
+    int max,
+    bool busy,
+  ) => CupertinoTextField(
+    controller: controller,
+    placeholder: placeholder,
+    maxLength: max,
+    enabled: !busy,
+    padding: const EdgeInsets.all(12),
+    style: AppText.mediumTextStyle.copyWith(color: AppColors.white),
+    placeholderStyle: AppText.mediumTextStyle.copyWith(
+      color: AppColors.greyple,
+    ),
+    decoration: BoxDecoration(
+      color: AppColors.lightGrey,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    onChanged: (_) => setState(() {}),
+  );
+  @override
+  Widget build(BuildContext context) => BlocConsumer<PollBloc, PollState>(
+    bloc: bloc,
+    listenWhen: (previous, current) => previous.creating && !current.creating,
+    listener: (context, state) {
+      if (submitted && !state.creating && state.created != null) {
+        Navigator.of(context).pop(state.created);
+      }
+    },
+    builder: (context, state) {
+      final busy = state.creating;
+      return PopScope(
+        canPop: !busy,
+        child: CupertinoPageScaffold(
+          backgroundColor: AppColors.transparent,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppColors.mainGrey,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: AppColors.divider),
+                ),
+                child: Stack(
+                  children: [
+                    Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(52, 18, 20, 18),
+                          child: Text(
+                            'Создание опроса',
+                            style: AppText.mediumTextStyle.copyWith(
+                              color: AppColors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                            children: [
+                              Text(
+                                'Вопрос',
+                                style: AppText.mediumTextStyle.copyWith(
+                                  color: AppColors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              field(question, 'Задайте вопрос', 300, busy),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  '${question.text.characters.length} / 300',
+                                  style: AppText.lowTextStyle.copyWith(
+                                    color: AppColors.greyple,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'Ответы',
+                                style: AppText.mediumTextStyle.copyWith(
+                                  color: AppColors.white,
+                                ),
+                              ),
+                              for (var i = 0; i < answers.length; i++)
+                                Padding(
+                                  key: ObjectKey(answers[i]),
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Row(
+                                    children: [
+                                      CupertinoButton(
+                                        padding: const EdgeInsets.only(
+                                          right: 8,
+                                        ),
+                                        minimumSize: const Size(32, 36),
+                                        onPressed: busy
+                                            ? null
+                                            : () async {
+                                                final answer = answers[i];
+                                                final emoji =
+                                                    await RoleEmojiPicker.show(
+                                                      context,
+                                                    );
+                                                if (mounted &&
+                                                    emoji != null &&
+                                                    answers.contains(answer)) {
+                                                  setState(
+                                                    () => answer.emoji = emoji,
+                                                  );
+                                                }
+                                              },
+                                        onLongPress: busy
+                                            ? null
+                                            : () => setState(
+                                                () => answers[i].emoji = null,
+                                              ),
+                                        child: answers[i].emoji == null
+                                            ? Icon(
+                                                CupertinoIcons.smiley,
+                                                color: AppColors.white,
+                                              )
+                                            : RoleEmoji(answers[i].emoji),
+                                      ),
+                                      Expanded(
+                                        child: field(
+                                          answers[i].controller,
+                                          'Ответ ${i + 1}',
+                                          55,
+                                          busy,
+                                        ),
+                                      ),
+                                      CupertinoButton(
+                                        padding: const EdgeInsets.only(left: 8),
+                                        minimumSize: const Size(30, 36),
+                                        onPressed: busy || answers.length <= 2
+                                            ? null
+                                            : () {
+                                                final removed = answers[i];
+                                                setState(
+                                                  () => answers.removeAt(i),
+                                                );
+                                                removed.controller.dispose();
+                                              },
+                                        child: Icon(
+                                          CupertinoIcons.trash,
+                                          color: answers.length <= 2
+                                              ? AppColors.greyple
+                                              : AppColors.red,
+                                          size: 19,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              CupertinoButton(
+                                onPressed: busy || answers.length >= 10
+                                    ? null
+                                    : () => setState(
+                                        () => answers.add(_Answer()),
+                                      ),
+                                child: const Text('Добавить ещё один ответ'),
+                              ),
+                              CupertinoButton(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                onPressed: busy
+                                    ? null
+                                    : () => ActionBottomSheet.show(
+                                        context,
+                                        title: 'Срок опроса',
+                                        actions: [
+                                          for (final item in durations.entries)
+                                            ActionItem(
+                                              icon: duration == item.key
+                                                  ? CupertinoIcons.check_mark
+                                                  : CupertinoIcons.clock,
+                                              label: item.value,
+                                              onTap: () => setState(
+                                                () => duration = item.key,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Срок',
+                                        style: AppText.mediumTextStyle.copyWith(
+                                          color: AppColors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      durations[duration]!,
+                                      style: AppText.mediumTextStyle.copyWith(
+                                        color: AppColors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Icon(
+                                      CupertinoIcons.chevron_down,
+                                      color: AppColors.greyple,
+                                      size: 14,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Разрешить несколько ответов',
+                                      style: AppText.mediumTextStyle.copyWith(
+                                        color: AppColors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  CupertinoSwitch(
+                                    value: multiple,
+                                    onChanged: busy
+                                        ? null
+                                        : (v) => setState(() => multiple = v),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 20),
+                              if (submitted && state.createError != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Text(
+                                    state.createError!,
+                                    style: AppText.mediumTextStyle.copyWith(
+                                      color: AppColors.red,
+                                    ),
+                                  ),
+                                ),
+                              CupertinoButton(
+                                color: AppColors.blurple,
+                                onPressed: busy || !valid
+                                    ? null
+                                    : () {
+                                        submitted = true;
+                                        bloc.add(
+                                          PollCreated(
+                                            widget.chatId,
+                                            widget.entity,
+                                            {
+                                              'question': question.text.trim(),
+                                              'answers': [
+                                                for (final a in answers)
+                                                  {
+                                                    'text': a.controller.text
+                                                        .trim(),
+                                                    'emoji': a.emoji,
+                                                  },
+                                              ],
+                                              'duration': duration,
+                                              'multiple': multiple,
+                                            },
+                                          ),
+                                        );
+                                      },
+                                child: busy
+                                    ? const CupertinoActivityIndicator()
+                                    : Text(
+                                        'Опубликовать',
+                                        style: AppText.mediumTextStyle.copyWith(
+                                          color: AppColors.onBlurple,
+                                        ),
+                                      ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const CustomBackButton(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}

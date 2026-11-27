@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 
 import 'package:dartz/dartz.dart';
 import 'package:disalive/app/di/di.dart';
@@ -242,6 +243,8 @@ class _Roles implements RoleMemberRepository {
 }
 
 class _Members implements MembersRepository {
+  int accessChecks = 0;
+  Completer<Either<Failure, EntityAccess>>? pendingAccess;
   @override
   Future<Either<Failure, List<Member>>> get(
     int entityId,
@@ -250,9 +253,11 @@ class _Members implements MembersRepository {
       const Right([Member(fkUser: 8, user: UserModel(displayName: 'Alice'))]);
 
   @override
-  Future<Either<Failure, EntityAccess>> checkAccess(
-    EntityKey entityKey,
-  ) async => const Right(EntityAccess());
+  Future<Either<Failure, EntityAccess>> checkAccess(EntityKey entityKey) async {
+    accessChecks++;
+    if (pendingAccess != null) return pendingAccess!.future;
+    return const Right(EntityAccess());
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -294,6 +299,9 @@ class _ServerRepository implements ServerRepository {
   List<Server> getCached() => servers;
 
   @override
+  Server? getByIdCached(int id) => servers.where((s) => s.id == id).firstOrNull;
+
+  @override
   void updateCache(List<Server> updated) => servers = List.of(updated);
 
   @override
@@ -316,12 +324,15 @@ Future<void> _pumpSidebar(
   List<ChannelServer> channels = const [],
   VoidCallback? onInvite,
   ValueChanged<ChannelServer>? onChannelTap,
+  _Members? members,
+  _ServerRepository? servers,
 }) async {
   await sl.reset();
   sl.registerSingleton<WsEventBus>(WsEventBus());
   sl.registerSingleton<CallsRepository>(_Calls());
   sl.registerSingleton<PreferredEmojisRepository>(_PreferredEmojis());
-  sl.registerSingleton<MembersRepository>(_Members());
+  sl.registerSingleton<MembersRepository>(members ?? _Members());
+  if (servers != null) sl.registerSingleton<ServerRepository>(servers);
   sl.registerSingleton<ChannelServerRepository>(_Channels(channels));
   sl.registerSingleton<CategoryChannelRepository>(_Categories(categories));
   await tester.pumpWidget(
@@ -350,6 +361,64 @@ Future<void> _pumpSidebar(
 void main() {
   tearDown(() async {
     await sl.reset();
+  });
+
+  testWidgets(
+    'server loads channels and access together with a single loading area',
+    (tester) async {
+      final members = _Members()
+        ..pendingAccess = Completer<Either<Failure, EntityAccess>>();
+      await _pumpSidebar(
+        tester,
+        members: members,
+        server: const Server(id: 2, name: 'Team', isOwner: true),
+        channels: const [
+          ChannelServer(id: 11, serverId: 2, chatId: 90, chatName: 'General'),
+        ],
+      );
+      expect(find.byKey(const ValueKey('server_settings')), findsOneWidget);
+      expect(sl<ChannelServerRepository>().getCached(2), isNotEmpty);
+      expect(find.byType(ChannelServerItem), findsNothing);
+      expect(members.accessChecks, 1);
+      members.pendingAccess!.complete(const Right(EntityAccess()));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(ChannelServerItem), findsOneWidget);
+    },
+  );
+
+  testWidgets('server list ban info avoids an access request', (tester) async {
+    final server = Server.fromMap({'id': 2, 'name': 'Team', 'ban': null});
+    final repository = _ServerRepository()..servers = [server];
+    final members = _Members();
+    await _pumpSidebar(tester, members: members, servers: repository, server: server, channels: const [ChannelServer(id: 11, serverId: 2, chatId: 90, chatName: 'General')]);
+    expect(find.byType(ChannelServerItem), findsOneWidget);
+    expect(members.accessChecks, 0);
+  });
+
+  testWidgets('ban blocks loaded channels and shows its reason', (
+    tester,
+  ) async {
+    final members = _Members()
+      ..pendingAccess = Completer<Either<Failure, EntityAccess>>();
+    await _pumpSidebar(
+      tester,
+      members: members,
+      server: const Server(id: 2, name: 'Team'),
+      channels: const [
+        ChannelServer(id: 11, serverId: 2, chatId: 90, chatName: 'General'),
+      ],
+    );
+    members.pendingAccess!.complete(
+      const Right(EntityAccess(banned: true, banReason: 'Причина блокировки')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byType(ChannelServerItem), findsNothing);
+    expect(find.textContaining('Причина блокировки'), findsOneWidget);
+    expect(sl<ChannelServerRepository>().getCached(2), isEmpty);
+    await tester.tap(find.text('Понятно'));
+    await tester.pump(const Duration(milliseconds: 250));
   });
 
   testWidgets('режим сортировки открывается в CupertinoApp', (tester) async {
