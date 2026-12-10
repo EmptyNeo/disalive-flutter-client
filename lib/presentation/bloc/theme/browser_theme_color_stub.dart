@@ -1,0 +1,1 @@
+void updateBrowserThemeColor(String color) {}
