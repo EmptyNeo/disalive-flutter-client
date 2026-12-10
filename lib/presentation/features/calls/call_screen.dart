@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/app/theme/app_theme.dart';
@@ -222,7 +223,7 @@ class _CallScreenState extends State<CallScreen> {
     _focusedTileId = CallPipOverlay.selectedTileId;
     _scheduleOverlayHide();
     _listenToOwnBanEvents();
-    if (Platform.isIOS) {
+    if (!kIsWeb && Platform.isIOS) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);
     } else {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -285,7 +286,7 @@ class _CallScreenState extends State<CallScreen> {
     } on PlatformException catch (error) {
       debugPrint('Failed to restore system UI after call: $error');
     }
-    if (Platform.isAndroid) {
+    if (!kIsWeb && Platform.isAndroid) {
       // Android may ignore a system bar change made shortly after another one.
       unawaited(
         Future<void>.delayed(const Duration(milliseconds: 1100), () async {
@@ -331,7 +332,7 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   Future<void> _offerPipSettings() async {
-    if (!Platform.isAndroid || !await PipService.isSupported) return;
+    if (kIsWeb || !Platform.isAndroid || !await PipService.isSupported) return;
     if (await PipService.isAllowed) return;
     if (!mounted ||
         _exiting ||

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:disalive/domain/models/poll.dart';
+import 'package:equatable/equatable.dart';
 
 class BotInlineButtonData {
   const BotInlineButtonData({
@@ -22,27 +23,124 @@ class BotInlineKeyboardRow {
   final List<BotInlineButtonData> buttons;
 }
 
+class BotReplyKeyboardButton extends Equatable {
+  const BotReplyKeyboardButton({required this.text});
+
+  final String text;
+
+  @override
+  List<Object?> get props => [text];
+}
+
+class BotReplyKeyboardData extends Equatable {
+  const BotReplyKeyboardData({
+    this.rows = const [],
+    this.oneTime = false,
+    this.placeholder,
+    this.remove = false,
+  });
+
+  const BotReplyKeyboardData.remove()
+    : rows = const [],
+      oneTime = false,
+      placeholder = null,
+      remove = true;
+
+  final List<List<BotReplyKeyboardButton>> rows;
+  final bool oneTime;
+  final String? placeholder;
+  final bool remove;
+
+  bool get hasButtons => !remove && rows.isNotEmpty;
+
+  static BotReplyKeyboardData? parse(Object? raw) {
+    if (raw == null) return null;
+    if (raw is! Map && raw is! List) return null;
+
+    if (raw is Map && raw['remove'] == true) {
+      return const BotReplyKeyboardData.remove();
+    }
+
+    final dynamic rawRows = raw is List ? raw : (raw as Map)['keyboard'];
+    if (rawRows is! List || rawRows.isEmpty) {
+      return const BotReplyKeyboardData.remove();
+    }
+
+    final cleanRows = <List<BotReplyKeyboardButton>>[];
+    for (final row in rawRows) {
+      if (row is! List) continue;
+      final buttons = <BotReplyKeyboardButton>[];
+      for (final btn in row) {
+        final rawText = btn is String
+            ? btn
+            : btn is Map
+            ? btn['text']
+            : null;
+        if (rawText is String) {
+          final trimmed = rawText.trim();
+          if (trimmed.isNotEmpty) {
+            buttons.add(BotReplyKeyboardButton(text: trimmed));
+          }
+        }
+      }
+      if (buttons.isNotEmpty) {
+        cleanRows.add(buttons);
+      }
+    }
+
+    if (cleanRows.isEmpty) {
+      return const BotReplyKeyboardData.remove();
+    }
+
+    final rawPlaceholder = raw is Map ? raw['placeholder'] : null;
+    final placeholder =
+        rawPlaceholder is String && rawPlaceholder.trim().isNotEmpty
+        ? rawPlaceholder.trim()
+        : null;
+
+    return BotReplyKeyboardData(
+      rows: cleanRows,
+      oneTime: raw is Map && raw['oneTime'] == true,
+      placeholder: placeholder,
+    );
+  }
+
+  @override
+  List<Object?> get props => [rows, oneTime, placeholder, remove];
+}
+
 class MessageAdditionalData {
-  const MessageAdditionalData(this.raw, this.inlineKeyboard);
+  const MessageAdditionalData(
+    this.raw,
+    this.inlineKeyboard, {
+    this.replyKeyboard,
+  });
 
   final Map<String, dynamic> raw;
   Poll? get poll => raw['poll'] is Map
       ? Poll(raw: Map<String, dynamic>.from(raw['poll'] as Map))
       : null;
   final List<BotInlineKeyboardRow> inlineKeyboard;
+  final BotReplyKeyboardData? replyKeyboard;
 
-  static MessageAdditionalData? parse(Object? value) {
-    if (value == null) return null;
+  static MessageAdditionalData? parse(
+    Object? value, {
+    Object? fallbackReplyKeyboard,
+  }) {
+    if (value == null && fallbackReplyKeyboard == null) return null;
     Object? decoded = value;
     if (decoded is String) {
       try {
         decoded = jsonDecode(decoded);
       } catch (_) {
-        return null;
+        decoded = null;
       }
     }
-    if (decoded is! Map) return null;
-    final raw = Map<String, dynamic>.from(decoded);
+    final raw = decoded is Map
+        ? Map<String, dynamic>.from(decoded)
+        : <String, dynamic>{};
+    if (decoded is! Map && fallbackReplyKeyboard == null) return null;
+
     final keyboard = raw['inlineKeyboard'];
     final rows = <BotInlineKeyboardRow>[];
     if (keyboard is List) {
@@ -79,7 +177,13 @@ class MessageAdditionalData {
         }
       }
     }
-    return MessageAdditionalData(raw, rows);
+
+    final rawReplyKeyboard = raw.containsKey('replyKeyboard')
+        ? raw['replyKeyboard']
+        : fallbackReplyKeyboard;
+    final replyKeyboard = BotReplyKeyboardData.parse(rawReplyKeyboard);
+
+    return MessageAdditionalData(raw, rows, replyKeyboard: replyKeyboard);
   }
 
   Map<String, dynamic> toMap() => raw;

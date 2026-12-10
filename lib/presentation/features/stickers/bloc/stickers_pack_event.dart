@@ -71,7 +71,7 @@ class RemoveStickerPack extends StickerPackEvent {
 
 class AddStickerContent extends StickerPackEvent {
   final int packId;
-  final File file;
+  final UploadFile file;
 
   const AddStickerContent({required this.packId, required this.file});
 

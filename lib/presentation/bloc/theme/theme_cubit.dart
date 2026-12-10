@@ -6,6 +6,9 @@ import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/domain/models/app_settings.dart';
 import 'package:disalive/domain/repositories/setting_repository.dart';
 import 'package:disalive/domain/enums/app_theme_mode.dart';
+import 'package:flutter/foundation.dart';
+import 'package:disalive/presentation/bloc/theme/browser_theme_color_stub.dart'
+    if (dart.library.js_interop) 'package:disalive/presentation/bloc/theme/browser_theme_color_web.dart';
 
 class ThemeCubit extends Cubit<ThemeState> {
   final SettingsRepository _settingsRepository;
@@ -82,6 +85,11 @@ class ThemeCubit extends Cubit<ThemeState> {
       isAmoled: mode == AppThemeMode.amoled,
       isViceCity: mode == AppThemeMode.viceCity,
     );
+    if (kIsWeb) {
+      final rgb = AppColors.mainBackground.toARGB32() & 0x00FFFFFF;
+      final color = '#${rgb.toRadixString(16).padLeft(6, '0')}';
+      updateBrowserThemeColor(color);
+    }
 
     CupertinoThemeData theme;
     switch (mode) {

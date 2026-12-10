@@ -1022,3 +1022,82 @@
 - Добавлено необязательное поле даты рождения на втором шаге регистрации и после поля «О себе» в редакторе профиля. Ввод автоматически расставляет точки и проверяет календарную дату и будущие даты.
 - Дата проходит через `RegisterBloc`, экран подтверждения кода и `UserRepository.create`; при редактировании модель передаёт `dateOfBirth` в `users/update.php`, включая очистку поля. Серверная дата в формате ISO отображается как ДД.ММ.ГГГГ.
 - Анализатор не нашёл ошибок в изменённом коде. Локальный `flutter test` не выдал результата и был остановлен; `dart test` здесь недоступен без зависимости `test`.
+
+
+## 2026-12-09 — формат голосовых сообщений в веб-версии
+
+- Причина: в `VoiceRecordOverlay._selectEncoder` первым выбирался `AudioEncoder.opus` (`audio/webm`), а `_stopRecording` сохранял файл с расширением `.webm`. На сервере `v1/messages/create.php` `finfo_file` определяет WebM как `video/webm`, а в списке аудио-расширений (`m4a`, `mp3`, `wav`, `ogg`, `weba`, `aac`, `opus`, `flac`) указано `weba`, но не `webm` (аналогично и в `FileType.fromExtension` на клиенте), поэтому голосовое сообщение сохранялось и отображалось как видео.
+- Вынесена логика выбора кодека и нормализации формата в `lib/presentation/features/chat/widgets/voice/voice_recording_format.dart` и подключена в `lib/presentation/features/chat/widgets/voice/voice_record_overlay.dart`.
+- Приоритет кодеков на web изменён на `aacLc` (`.m4a`) → `opus` (`.weba` / `.opus`) → `wav` (`.wav`). Все возвращаемые браузером MIME-типы (включая `video/webm`, `video/mp4` и пустой `blob.type` с откатом на выбранный кодек) приводятся к поддерживаемым сервером аудио-расширениям и чистому `audio/*` MIME.
+- Проверка: `dart analyze` изменённых файлов прошёл без ошибок (3 прежних `info` про устаревший `minSize`), все 6 тестов `test/voice_recording_format_test.dart` прошли.
+
+
+## 2026-12-09 — ссылка профиля в QR-коде
+
+- В `lib/presentation/features/profile/widgets/profile_qr_sheet.dart` генерация ссылки профиля переведена с `https://disalive.ru/app/#profiles/<username>` на `https://disalive.ru/profile/?username=<username>` через базовый URL `Domain.imageDomain` из `lib/data/network/domain.dart` (`ProfileQrSheet.profileUrl`).
+- Обновлён тест `test/profile_qr_sheet_test.dart` (проверка нового URL, кодирования query-параметра и актуального контейнера шторки `ClipRRect`).
+- Проверка: `dart analyze` без замечаний, оба теста `test/profile_qr_sheet_test.dart` прошли.
+
+
+## 2026-12-10 — раздел «Приложения» в «Путешествии» и установка ботов
+
+- Добавлены enum `BotCategory` (`GAMES`, `ENTERTAINMENT`, `MODERATION`, `SOCIAL`, `UTILITIES`), модели `DiscoverBot`, `BotInstallTargets`/`BotInstallTargetServer`, интерфейс `BotRepository` и реализация `BotRepositoryImpl` для `v1/bots/discover.php`, `v1/bots/manage.php` (`installTargets`, `install`, `uninstall`) и `v1/bots/openChat.php`. Зависимости зарегистрированы в `lib/app/di/di.dart`.
+- Добавлены `BotDiscoveryBloc` (загрузка с фильтрацией по поиску/категории, защита от устаревших ответов, открытие чата с ботом, обновление счётчика серверов) и `BotInstallBloc` (загрузка серверов пользователя, поиск, выбор и установка бота на выбранные серверы).
+- В «Путешествии» (`DiscoverySidebar`, подключённый в `ChatsView`) добавлен переключатель вкладок «Серверы» / «Приложения». `BotDiscoverySidebar` повторяет стиль `ServerDiscoverySidebar`, поддерживает список и сетку, баннер/цвет баннера, категорию, `@username`, кликабельные ссылки в описании (`MessageLinkText`), статус и склонение серверов (`Pluralize.servers`). Для узкого экрана действия скомпонованы как две кнопки («Написать» и «Добавить») + компактная кнопка-иконка «Профиль» (в сетке — две кнопки-иконки), при этом нажатие по шапке карточки (баннер/аватар/имя) также открывает `UserProfileScreen`.
+- Добавлен экран выбора сервера `AddBotToServerScreen` по образцу `CreateChatScreen` (поиск серверов, пометка уже установленных, выбор одного или нескольких серверов и нижняя `ActionButton`).
+- В `UserProfileScreen` и `DirectProfileScreen` для ботов (`user.isBot`) добавлена кнопка «Добавить приложение», открывающая `AddBotToServerScreen`.
+- Проверка: целевой `dart analyze` прошёл без замечаний (`No issues found!`), все 3 теста `test/bot_discovery_test.dart` (API-контракт, узкий экран карточки и экран установки) прошли.
+
+
+## 2026-12-10 — reply-клавиатура, команды и кнопка «Начать» у ботов в чате
+
+- В `MessageAdditionalData` и `Message.fromMap` добавлен разбор `replyKeyboard` (включая строковые и объектные кнопки, `oneTime`, `placeholder`, `remove: true` и верхнеуровневый fallback `map['replyKeyboard']`). Добавлены модели `BotCommand` и `BotChatCommandsInfo`.
+- В `BotRepository` / `BotRepositoryImpl` добавлен метод `getMyCommands(chatId)` (`POST v1/bots/getMyCommands.php`) с кэшированием на 30 секунд.
+- Добавлен `BotChatBloc` (зарегистрирован в DI): загружает команды и признак `isBotChat` для личных чатов, синхронизирует `replyKeyboard` и `hasMessages` по серверным сообщениям, отслеживает `lastKeyboardMessageId` (чтобы ручное скрытие не сбрасывалось при перерисовке), управляет видимостью клавиатуры и панелью «Начать».
+- Добавлены виджеты `BotReplyKeyboardView` (под полем ввода) и `BotCommandsPopover` (над полем ввода при вводе `/` или по кнопке меню команд), интегрированные в `ChatInputArea` и `ChatScreen` (включая переключение клавиатуры, кастомный `placeholder`, скрытие при `oneTime`, кнопку «Начать» для пустого чата с ботом и пересчёт высоты `_measureInput()`).
+- Проверка: целевой `dart analyze` прошёл без замечаний (`No issues found!`), все 10 тестов в `test/bot_chat_controls_test.dart` и `test/bot_discovery_test.dart` прошли.
+
+
+## 2026-12-10 — персональная ссылка-приглашение сервера
+
+- В модель `Server` добавлено поле `vanityCode` (`fromMap`, `toMap`, `copyWith` с `clearVanityCode`, `props`), что также поддерживает слияние из WebSocket-обновлений `Servers`.
+- В `ServerRepository` / `ServerRepositoryImpl` добавлены модель `ServerVanityResult` и метод `updateVanityCode(serverId, vanityCode)` (`POST v1/servers/vanity.php`) с обновлением локального кэша серверов.
+- В `ManageServerInvitesScreen` добавлена карточка «Персональная ссылка-приглашение» (только для `EntityType.server`): подсказка `disalive.ru/имя` → `disalive.ru/invite/имя` через `Domain.imageDomain`, поле с префиксом `disalive.ru/`, локальная и серверная валидация, кнопки «Копировать» и «Сохранить» (с удалением при сохранении пустого поля и проверкой права `ServerPermissions.manageServer` / владельца).
+- Проверка: `dart analyze` без замечаний, все 6 тестов `test/manage_server_invites_screen_test.dart` прошли.
+
+
+## 2026-12-10 — диплинк приглашения `disalive://invite/<code>`
+
+- Добавлен парсер `InviteDeepLink` (`lib/domain/services/invite_deep_link.dart`) для ссылок `disalive://invite/<code>` (включая персональные vanity-коды серверов).
+- В `android/app/src/main/AndroidManifest.xml` добавлен `<data android:host="invite" android:scheme="disalive" />` (на iOS схема `disalive` уже покрывает все хосты).
+- Добавлена шторка `InviteDeepLinkSheet` (`lib/presentation/features/invites/widgets/invite_deep_link_sheet.dart`), загружающая приглашение через `InviteRepository.getByCode(code)` и переиспользующая `InviteMessageCard` с нужными BLoC-провайдерами из `HomeScreen.scopeContext` для проверки участия, принятия и перехода на сервер/в группу/звонок.
+- В `lib/main.dart` обработка диплинков расширена поддержкой `_pendingInviteCode` с открытием `InviteDeepLinkSheet` после авторизации.
+- Проверка: `dart analyze` без замечаний, все 4 теста `test/invite_deep_link_test.dart` прошли.
+
+
+## 2026-12-10 — единые диплинки и веб-маршруты (`profiles`, `invite`, `bot`, `addstickers`)
+
+- Добавлен единый парсер `AppDeepLink` (`lib/domain/services/app_deep_link.dart`) с нормализацией `disalive://<host><path>?<query>` и веб-хэш URL (`/#/...`) к общему формату маршрутов `/profiles/<username>`, `/invite/<code>`, `/bot/<username>[?start=<payload>]`, `/addstickers/<packId>`. В `MyRouter` добавлены соответствующие константы и хелперы маршрутов.
+- В `android/app/src/main/AndroidManifest.xml` добавлены `<data android:host="bot" ... />` и `<data android:host="addstickers" ... />`.
+- В `BotChatBloc`, `ChatInputArea` и `ChatScreen` добавлена поддержка `pendingStartPayload` (отправка `/start <payload>` и кнопка отмены, если в чате уже есть сообщения).
+- В `lib/main.dart` подключены единая обработка диплинков и `onGenerateRoute` для Flutter Web: открытие профиля (`UserProfileScreen`), шторки приглашения (`InviteDeepLinkSheet`), чата с ботом (`BotRepository.openChat` → `ChatScreen`) и просмотра набора стикеров (`StickerPackRepository.getById` → `StickerPackViewBottomSheet`).
+- В `ChatInputArea` кнопки бота перенесены внутрь поля ввода (28×28), а длинный плейсхолдер ограничен одной строкой с `TextOverflow.ellipsis`.
+- Проверка: `dart analyze` без замечаний, все 12 тестов `test/app_deep_link_test.dart` и `test/bot_chat_controls_test.dart` прошли.
+
+
+## 2026-12-10 — украшения аватара (SVG-декорации)
+
+- Добавлены модель `AvatarDecoration`, репозиторий `AvatarDecorationRepository` / `AvatarDecorationRepositoryImpl` (`POST v1/avatarDecorations/get.php`) с кэшированием списка и поиском по ID (`getByIdCached`), а также `AvatarDecorationsBloc` (зарегистрированы в DI; предзагрузка запускается в `HomeScreen`).
+- В `UserModel` добавлены `fkAvatarDecoration`, `avatarDecoration`, `changeAvatarDecoration` и геттеры `resolvedAvatarDecoration` / `avatarDecorationUrl`: если пришёл только `fkAvatarDecoration`, украшение берётся из кэша `AvatarDecorationRepository`; пришедшие объекты `avatarDecoration` также кэшируются по ID.
+- В `BuildAvatar` и `ProfileAvatar` добавлен опциональный `decorationUrl`: SVG-украшение рисуется поверх круглого аватара (масштаб `1.2×`, `IgnorePointer`, под индикатором статуса `StatusDot`) и не применяется к группам, закладкам и служебным чатам. Украшение подключено для аватаров пользователей в профилях, предпросмотре редактора, сообщениях, списке/шапке личных чатов, участниках, комментариях, реакциях, заявках, приглашениях, упоминаниях, настройках и нижнем меню.
+- В `EditProfileScreen` после секции «АВАТАР» добавлена секция «УКРАШЕНИЕ АВАТАРА» с сеткой 2 столбца × N строк (первый элемент — «Без украшения», далее доступные украшения: аватар с наложенным украшением по центру и название снизу) с мгновенным обновлением `LivePreviewDelegate` и сохранением `fkAvatarDecoration`.
+- Проверка: `dart analyze` без замечаний, оба теста `test/avatar_decorations_test.dart` прошли.
+
+
+## 2026-12-10 — поддержка CSS-анимаций в SVG-украшениях аватара
+
+- Причина: `flutter_svg` (`vector_graphics`) рендерит только статический SVG и игнорирует `<style>` / `@keyframes`, используемые во всех украшениях из `resources/avatar-decorations/*.svg`.
+- Добавлен `AnimatedSvgDecoration` (`lib/presentation/widgets/animated_svg_decoration.dart`) и подключён в `BuildAvatar`:
+  - Загружает и кэширует SVG по URL, разбирает `<style>` (`@keyframes`, `transform-origin`, `scale`, `rotate`, `translateX/Y`, `opacity`, `linear`/`ease-in-out`/`steps(...)`, `delay`, `reverse`, несколько анимаций через запятую, игнорируя `@media (prefers-reduced-motion: reduce)`), разбивает SVG на слои с сохранением `<defs>` и z-order.
+  - Анимирует слои через `Ticker` + `Transform` + `Opacity` на 60 FPS (без тикера для статических SVG и с учётом `MediaQuery.maybeDisableAnimationsOf`).
+- Проверка: `dart analyze` без замечаний, все 3 теста `test/avatar_decorations_test.dart` прошли.

@@ -3,21 +3,31 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/data/network/cert_http_overrides.dart';
+import 'package:disalive/domain/models/chat.dart';
 import 'package:disalive/domain/my_router.dart';
+import 'package:disalive/domain/repositories/bot_repository.dart';
+import 'package:disalive/domain/repositories/chat_repository.dart';
+import 'package:disalive/domain/repositories/sticker_pack_repository.dart';
+import 'package:disalive/domain/services/app_deep_link.dart';
 import 'package:disalive/domain/services/emojis_handler.dart';
 import 'package:disalive/domain/services/push_notification_service.dart';
-import 'package:disalive/domain/services/profile_deep_link.dart';
 import 'package:disalive/presentation/bloc/auth/auth_bloc.dart';
 import 'package:disalive/presentation/bloc/theme/theme_cubit.dart';
 import 'package:disalive/presentation/bloc/theme/theme_state.dart';
+import 'package:disalive/presentation/features/chat/bloc/chat_bloc.dart';
+import 'package:disalive/presentation/features/chat/chat_screen.dart';
 import 'package:disalive/presentation/features/home/home_screen.dart';
+import 'package:disalive/presentation/features/invites/widgets/invite_deep_link_sheet.dart';
 import 'package:disalive/presentation/features/login.dart';
 import 'package:disalive/presentation/features/profile/user_profile_screen.dart';
 import 'package:disalive/presentation/features/register/register_screen.dart';
 import 'package:disalive/presentation/features/reset/reset_password_screen.dart';
+import 'package:disalive/presentation/features/stickers/widgets/sticker_pack_view_bottom_sheet.dart';
+import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'presentation/features/splash/splash_screen.dart';
@@ -26,14 +36,14 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final appLinks = AppLinks();
+  final appLinks = kIsWeb ? null : AppLinks();
 
-  await Firebase.initializeApp();
-
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-  await PushNotificationService().init();
-
-  await CertHttpOverrides.init();
+  if (!kIsWeb) {
+    await Firebase.initializeApp();
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    await PushNotificationService().init();
+    await CertHttpOverrides.init();
+  }
 
   await setupDependencies();
 
@@ -54,39 +64,123 @@ class DisaliveApp extends StatefulWidget {
 class _DisaliveAppState extends State<DisaliveApp> {
   late final AuthBloc _authBloc = sl<AuthBloc>()..add(CheckAuthStatus());
   StreamSubscription<Uri>? _linkSubscription;
-  String? _pendingProfileUsername;
+  AppDeepLinkTarget? _pendingTarget;
   bool _navigationScheduled = false;
 
   @override
   void initState() {
     super.initState();
-    _linkSubscription = (widget.appLinks ?? AppLinks()).uriLinkStream.listen(
-      _onLink,
-    );
+    if (kIsWeb) {
+      _onLink(Uri.base);
+    } else {
+      _linkSubscription = (widget.appLinks ?? AppLinks()).uriLinkStream.listen(
+        _onLink,
+      );
+    }
   }
 
   void _onLink(Uri uri) {
-    final username = ProfileDeepLink.usernameFrom(uri);
-    if (username == null) return;
-    _pendingProfileUsername = username;
-    _scheduleProfileNavigation();
+    final target = AppDeepLink.parseUri(uri);
+    if (target == null) return;
+    _queueTarget(target);
   }
 
-  void _scheduleProfileNavigation() {
-    if (_navigationScheduled || _pendingProfileUsername == null) return;
+  void _queueTarget(AppDeepLinkTarget target) {
+    _pendingTarget = target;
+    _schedulePendingNavigation();
+  }
+
+  void _schedulePendingNavigation() {
+    if (_navigationScheduled || _pendingTarget == null) return;
     _navigationScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _navigationScheduled = false;
-      if (!mounted || _pendingProfileUsername == null) return;
+      if (!mounted || _pendingTarget == null) return;
       if (_authBloc.state is! AuthAuthenticated) return;
 
       final homeContext = HomeScreen.scopeContext;
       if (homeContext == null || !homeContext.mounted) return;
 
-      final username = _pendingProfileUsername!;
-      _pendingProfileUsername = null;
-      unawaited(UserProfileScreen.open(homeContext, username: username));
+      final target = _pendingTarget!;
+      _pendingTarget = null;
+      unawaited(_openTarget(homeContext, target));
     });
+  }
+
+  Future<void> _openTarget(
+    BuildContext homeContext,
+    AppDeepLinkTarget target,
+  ) async {
+    switch (target) {
+      case ProfileDeepLinkTarget(:final username):
+        await UserProfileScreen.open(homeContext, username: username);
+      case InviteDeepLinkTarget(:final code):
+        await InviteDeepLinkSheet.show(homeContext, code: code);
+      case BotDeepLinkTarget(:final username, :final startPayload):
+        await _openBotChat(
+          homeContext,
+          username: username,
+          startPayload: startPayload,
+        );
+      case StickerPackDeepLinkTarget(:final packId):
+        await _openStickerPack(homeContext, packId);
+    }
+  }
+
+  Future<void> _openBotChat(
+    BuildContext homeContext, {
+    required String username,
+    String? startPayload,
+  }) async {
+    final result = await sl<BotRepository>().openChat(username: username);
+    if (!homeContext.mounted) return;
+    result.fold(
+      (failure) => CustomToast.open(
+        context: homeContext,
+        message: failure.message,
+      ),
+      (chat) {
+        final cached = sl.isRegistered<ChatRepository>()
+            ? sl<ChatRepository>().getCached()
+            : const <Chat>[];
+        final resolved =
+            cached.where((item) => item.id == chat.id).firstOrNull ?? chat;
+        try {
+          homeContext.read<ChatBloc>().add(GetChats());
+        } catch (_) {}
+        ChatScreen.open(
+          homeContext,
+          resolved,
+          false,
+          initialBotStartPayload: startPayload,
+        );
+      },
+    );
+  }
+
+  Future<void> _openStickerPack(BuildContext homeContext, int packId) async {
+    final result = await sl<StickerPackRepository>().getById(packId, 0, 100);
+    if (!homeContext.mounted) return;
+    result.fold(
+      (failure) => CustomToast.open(
+        context: homeContext,
+        message: failure.message,
+      ),
+      (pack) {
+        if (pack == null) {
+          CustomToast.open(
+            context: homeContext,
+            message: 'Набор стикеров не найден',
+          );
+          return;
+        }
+        StickerPackViewBottomSheet.open(
+          homeContext,
+          pack: pack,
+          onStickerTap: (_) {},
+        );
+      },
+    );
   }
 
   @override
@@ -109,7 +203,7 @@ class _DisaliveAppState extends State<DisaliveApp> {
                 state is AuthAuthenticated || state is AuthUnauthenticated,
             builder: (context, authState) {
               if (authState is AuthAuthenticated) {
-                _scheduleProfileNavigation();
+                _schedulePendingNavigation();
               }
               return CupertinoApp(
                 navigatorKey: navigatorKey,
@@ -122,6 +216,20 @@ class _DisaliveAppState extends State<DisaliveApp> {
                   MyRouter.login: (context) => LoginScreen(),
                   MyRouter.register: (context) => RegisterScreen(),
                   MyRouter.resetPassword: (context) => ResetPasswordScreen(),
+                },
+                onGenerateRoute: (settings) {
+                  final name = settings.name;
+                  if (name != null) {
+                    final target = AppDeepLink.parseRoute(name);
+                    if (target != null) {
+                      _queueTarget(target);
+                      return CupertinoPageRoute<void>(
+                        settings: settings,
+                        builder: (_) => _getPage(authState),
+                      );
+                    }
+                  }
+                  return null;
                 },
               );
             },

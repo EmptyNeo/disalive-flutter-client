@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:disalive/app/theme/app_theme.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 
 class VideoThumbnailItem extends StatelessWidget {
   /// Ссылка на само видео (для будущего открытия)
@@ -110,7 +111,7 @@ class VideoThumbnailItem extends StatelessWidget {
   }
 
   Widget _buildThumbnail() {
-    if (isNetwork) {
+    if (isNetwork || kIsWeb) {
       return CachedNetworkImage(
         imageUrl: thumbnailPath!,
         fit: BoxFit.cover,

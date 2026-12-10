@@ -1,4 +1,5 @@
 import 'package:disalive/app/theme/app_theme.dart';
+import 'package:disalive/data/network/domain.dart';
 import 'package:disalive/domain/models/user.dart';
 import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 import 'package:flutter/cupertino.dart';
@@ -6,12 +7,15 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 class ProfileQrSheet {
+  static String profileUrl(String username) => Uri.parse(
+    Domain.imageDomain,
+  ).resolve('profile/').replace(queryParameters: {'username': username}).toString();
+
   static Future<void> show(BuildContext context, UserModel user) async {
     final username = user.username;
     if (username == null || username.isEmpty) return;
 
-    final link =
-        'https://disalive.ru/app/#profiles/${Uri.encodeComponent(username)}';
+    final link = profileUrl(username);
 
     await showCupertinoModalPopup<void>(
       context: context,

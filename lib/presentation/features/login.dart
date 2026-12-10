@@ -4,7 +4,6 @@ import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/domain/my_router.dart';
 import 'package:disalive/domain/services/push_notification_service.dart';
 import 'package:disalive/presentation/bloc/auth/auth_bloc.dart';
-import 'package:disalive/presentation/features/home/home_screen.dart';
 import 'package:disalive/presentation/features/register/register_screen.dart';
 import 'package:disalive/presentation/features/reset/reset_password_screen.dart';
 import 'package:disalive/presentation/features/verify/totp_verification_screen.dart';
@@ -153,10 +152,9 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           );
         } else if (state is AuthAuthenticated) {
-          Navigator.of(context).pushAndRemoveUntil(
-            CupertinoPageRoute(builder: (context) => const HomeScreen()),
-            (route) => false,
-          );
+          Navigator.of(
+            context,
+          ).pushNamedAndRemoveUntil(MyRouter.home, (route) => false);
         }
       },
       builder: (context, state) {

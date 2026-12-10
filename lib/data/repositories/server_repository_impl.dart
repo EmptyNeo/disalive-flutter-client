@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'dart:convert';
 
 import 'package:dartz/dartz.dart';
@@ -121,8 +121,8 @@ class ServerRepositoryImpl implements ServerRepository {
     int isPrivate = 0,
     bool isAdult = false,
     ServerType? category,
-    File? avatar,
-    File? banner,
+    UploadFile? avatar,
+    UploadFile? banner,
     List<String> tags = const [],
   }) async {
     final data = <String, dynamic>{
@@ -176,8 +176,8 @@ class ServerRepositoryImpl implements ServerRepository {
     bool isSetNullMainChannel = false,
     int? fkMainRole,
     bool isSetNullMainRole = false,
-    File? avatar,
-    File? banner,
+    UploadFile? avatar,
+    UploadFile? banner,
     bool deleteBanner = false,
     List<String>? tags,
   }) async {
@@ -228,6 +228,48 @@ class ServerRepositoryImpl implements ServerRepository {
       }
       return Right(server);
     });
+  }
+
+  @override
+  Future<Either<Failure, ServerVanityResult>> updateVanityCode(
+    int serverId,
+    String? vanityCode,
+  ) async {
+    final result = await _httpClient.postFormData<ServerVanityResult>(
+      endpoint: 'servers/vanity.php',
+      data: {'serverId': serverId, 'vanityCode': vanityCode ?? ''},
+      apiType: ApiType.v1,
+      requireAuth: true,
+      fromJson: (json) {
+        if (json is! Map) {
+          throw const FormatException('Invalid server vanity response');
+        }
+        final map = Map<String, dynamic>.from(json);
+        final rawCode = map['vanityCode']?.toString().trim();
+        final code = rawCode != null && rawCode.isNotEmpty ? rawCode : null;
+        return ServerVanityResult(
+          serverId: map['serverId'] is int
+              ? map['serverId'] as int
+              : int.tryParse('${map['serverId']}') ?? serverId,
+          vanityCode: code,
+          shortUrl: map['shortUrl']?.toString(),
+          inviteUrl: map['inviteUrl']?.toString(),
+        );
+      },
+    );
+
+    result.fold((_) => null, (vanity) {
+      final cached = getByIdCached(serverId);
+      if (cached != null) {
+        _upsert(
+          cached.copyWith(
+            vanityCode: vanity.vanityCode,
+            clearVanityCode: vanity.vanityCode == null,
+          ),
+        );
+      }
+    });
+    return result;
   }
 
   void _upsert(Server server) {

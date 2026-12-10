@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/presentation/widgets/app_selection_sheet.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
 
 class VideoPlayItem extends StatefulWidget {
@@ -50,7 +51,7 @@ class _VideoPlayItemState extends State<VideoPlayItem> {
       previous.removeListener(_videoListener);
       await previous.dispose();
     }
-    final controller = widget.isNetwork
+    final controller = widget.isNetwork || kIsWeb
         ? VideoPlayerController.networkUrl(Uri.parse(widget.source))
         : VideoPlayerController.file(File(widget.source));
     _controller = controller;

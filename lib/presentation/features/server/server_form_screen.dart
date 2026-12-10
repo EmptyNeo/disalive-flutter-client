@@ -1,4 +1,5 @@
-import 'dart:io';
+import 'package:disalive/presentation/widgets/upload_file_image.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/app/theme/app_theme.dart';
@@ -52,8 +53,8 @@ class _ServerFormScreenState extends State<ServerFormScreen> {
   late bool _canInvite;
   late bool _isPrivate;
   late bool _isAdult;
-  File? _avatar;
-  File? _banner;
+  UploadFile? _avatar;
+  UploadFile? _banner;
   bool _deleteBanner = false;
   int? _mainRoleId;
   RoleMember? _mainRole;
@@ -161,7 +162,7 @@ class _ServerFormScreenState extends State<ServerFormScreen> {
   Widget _bannerImage() {
     final local = _banner;
     if (local != null) {
-      return Image.file(
+      return UploadFileImage(
         local,
         fit: BoxFit.cover,
         width: double.infinity,

@@ -5,6 +5,7 @@ import 'package:disalive/domain/enums/file_type.dart';
 import 'package:disalive/domain/models/ui/action_item.dart';
 import 'package:disalive/domain/models/ui/chat_attachment.dart';
 import 'package:disalive/presentation/widgets/action_bottom_sheet.dart';
+import 'package:disalive/presentation/widgets/upload_file_image.dart';
 import 'package:flutter/cupertino.dart';
 
 class AttachmentContainer extends StatelessWidget {
@@ -162,7 +163,7 @@ class _AttachmentItem extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: isImage && !hasUrl
-                  ? Image.file(
+                  ? UploadFileImage(
                       attachment.file!,
                       fit: BoxFit.cover,
                       width: 120,

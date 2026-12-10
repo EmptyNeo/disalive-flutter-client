@@ -1,13 +1,19 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:disalive/app/di/di.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'package:disalive/domain/repositories/permission_repository.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:heic_to_png_jpg/heic_to_png_jpg.dart';
+import 'package:mime/mime.dart';
+import 'package:path/path.dart' as p;
 import 'package:photo_manager/photo_manager.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:disalive/app/theme/app_theme.dart';
+import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 
 class MediaPickerBottomSheet extends StatefulWidget {
   final RequestType initialType;
@@ -25,7 +31,7 @@ class MediaPickerBottomSheet extends StatefulWidget {
     this.onCreatePoll,
   });
 
-  static Future<List<File>?> open({
+  static Future<List<UploadFile>?> open({
     required BuildContext context,
     RequestType type = RequestType.image,
     bool onlyInitialType = false,
@@ -34,7 +40,7 @@ class MediaPickerBottomSheet extends StatefulWidget {
     Future<void> Function()? onCreatePoll,
   }) async {
     var createPoll = false;
-    final files = await showCupertinoModalPopup<List<File>?>(
+    final files = await showCupertinoModalPopup<List<UploadFile>?>(
       context: context,
       builder: (context) => MediaPickerBottomSheet(
         initialType: type,
@@ -88,6 +94,15 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
   Future<void> _fetchAssets() async {
     final generation = ++_loadGeneration;
     final type = _currentType;
+    if (kIsWeb) {
+      setState(() {
+        _isLoading = false;
+        _assets = [];
+        _hasMore = false;
+        _selectedAssets.clear();
+      });
+      return;
+    }
     setState(() {
       _isLoading = true;
       _assets = [];
@@ -163,6 +178,7 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
   }
 
   Future<void> _takePhoto() async {
+    if (kIsWeb) return _pickFiles();
     final permissionService = sl<PermissionRepository>();
     final hasCamera = await permissionService.requestCameraPermission();
     if (!hasCamera) return;
@@ -170,36 +186,211 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(source: ImageSource.camera);
     if (pickedFile != null && mounted) {
-      Navigator.of(context).pop([File(pickedFile.path)]);
-    }
-  }
-
-  Future<void> _pickFiles() async {
-    final result = await FilePicker.platform.pickFiles(
-      allowMultiple: widget.allowMultiple,
-      type: widget.onlyInitialType && widget.initialType == RequestType.image
-          ? FileType.image
-          : FileType.any,
-    );
-    if (result != null && mounted) {
-      final files = result.paths
-          .where((p) => p != null)
-          .map((p) => File(p!))
-          .toList();
-      if (files.isNotEmpty) {
-        Navigator.of(context).pop(files);
+      try {
+        final uploadFile = await _preparePickedPath(
+          pickedFile.path,
+          pickedFile.name,
+        );
+        if (mounted) Navigator.of(context).pop([uploadFile]);
+      } catch (_) {
+        if (mounted) {
+          CustomToast.open(
+            context: context,
+            message: 'Не удалось преобразовать HEIC в JPEG',
+          );
+        }
       }
     }
   }
 
-  Future<File> _prepareFile(File original) async {
-    if (!widget.convertToJpg) return original;
+  Future<void> _pickFiles() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        allowMultiple: widget.allowMultiple,
+        type: widget.onlyInitialType && widget.initialType == RequestType.image
+            ? FileType.image
+            : widget.onlyInitialType && widget.initialType == RequestType.video
+            ? FileType.video
+            : FileType.any,
+        // On mobile browsers, reading the selected file as one large
+        // ArrayBuffer can fail or return incomplete data under memory pressure.
+        // Read it in chunks and verify against the browser-reported file size.
+        withData: !kIsWeb,
+        withReadStream: kIsWeb,
+      );
+      if (result == null || !mounted) return;
+
+      final files = <UploadFile>[];
+      var unreadableFiles = 0;
+      var oversizedFiles = 0;
+      var conversionFailures = 0;
+      for (final file in result.files) {
+        if (file.size > 50 * 1024 * 1024) {
+          oversizedFiles++;
+          continue;
+        }
+        if (kIsWeb) {
+          // Browser paths are not readable filesystem paths. The bytes are the
+          // only portable representation we can preview and upload on web.
+          // Keep the browser's original size (PlatformFile.size) and confirm
+          // every byte arrived before passing the file to the message composer.
+          final readStream = file.readStream;
+          if (readStream == null) {
+            unreadableFiles++;
+            continue;
+          }
+          try {
+            final builder = BytesBuilder(copy: false);
+            await for (final chunk in readStream) {
+              builder.add(chunk);
+            }
+            final bytes = builder.takeBytes();
+            if (bytes.length != file.size) {
+              unreadableFiles++;
+              continue;
+            }
+            try {
+              final uploadFile = await _uploadFileFromBytes(bytes, file.name);
+              if (await uploadFile.length() > 50 * 1024 * 1024) {
+                oversizedFiles++;
+                continue;
+              }
+              files.add(uploadFile);
+            } catch (_) {
+              if (HeicConverter.isHeic(bytes)) {
+                conversionFailures++;
+              } else {
+                unreadableFiles++;
+              }
+            }
+          } catch (_) {
+            unreadableFiles++;
+          }
+        } else if (file.path != null) {
+          try {
+            files.add(await _preparePickedPath(file.path!, file.name));
+          } catch (_) {
+            conversionFailures++;
+          }
+        }
+      }
+
+      if (!mounted) return;
+
+      if (files.isNotEmpty) {
+        if (oversizedFiles > 0) {
+          CustomToast.open(
+            context: context,
+            message: 'Максимальный размер файла — 50 МБ',
+          );
+        } else if (unreadableFiles > 0) {
+          CustomToast.open(
+            context: context,
+            message: 'Не удалось прочитать некоторые выбранные файлы',
+          );
+        } else if (conversionFailures > 0) {
+          CustomToast.open(
+            context: context,
+            message: 'Не удалось преобразовать HEIC в JPEG',
+          );
+        }
+        Navigator.of(context).pop(files);
+      } else if (mounted) {
+        if (oversizedFiles > 0) {
+          CustomToast.open(
+            context: context,
+            message: 'Максимальный размер файла — 50 МБ',
+          );
+        } else if (unreadableFiles > 0) {
+          CustomToast.open(
+            context: context,
+            message:
+                'Не удалось прочитать выбранный файл. Выберите его ещё раз',
+          );
+        } else if (conversionFailures > 0) {
+          CustomToast.open(
+            context: context,
+            message: 'Не удалось преобразовать HEIC в JPEG',
+          );
+        }
+      }
+    } catch (error, stackTrace) {
+      debugPrint('File picker failed: $error\n$stackTrace');
+      if (mounted) {
+        CustomToast.open(
+          context: context,
+          message: 'Не удалось открыть выбранный файл',
+        );
+      }
+    }
+  }
+
+  String _nameMatchingContent(String fileName, Uint8List bytes) {
+    final actualMimeType = lookupMimeType(fileName, headerBytes: bytes);
+    if (actualMimeType == null || lookupMimeType(fileName) == actualMimeType) {
+      return fileName;
+    }
+
+    final extension = extensionFromMime(actualMimeType);
+    if (extension.isEmpty || extension.contains('/')) return fileName;
+    return p.setExtension(fileName, '.$extension');
+  }
+
+  Future<UploadFile> _uploadFileFromBytes(
+    Uint8List bytes,
+    String fileName,
+  ) async {
+    if (HeicConverter.isHeic(bytes)) {
+      final jpeg = await HeicConverter.convertToJPG(
+        heicData: bytes,
+        quality: 88,
+      );
+      if (jpeg.isEmpty ||
+          lookupMimeType('converted.jpg', headerBytes: jpeg) != 'image/jpeg') {
+        throw StateError('HEIC conversion did not produce a JPEG');
+      }
+      return UploadFile.fromBytes(jpeg, name: p.setExtension(fileName, '.jpg'));
+    }
+
+    return UploadFile.fromBytes(
+      bytes,
+      name: _nameMatchingContent(fileName, bytes),
+    );
+  }
+
+  Future<UploadFile> _preparePickedPath(String path, String name) async {
+    final file = File(path);
+    final header = await file
+        .openRead(0, 32)
+        .fold<BytesBuilder>(
+          BytesBuilder(copy: false),
+          (builder, chunk) => builder..add(chunk),
+        );
+    final headerBytes = header.takeBytes();
+    if (!HeicConverter.isHeic(headerBytes)) {
+      return UploadFile.fromPath(path, name: name);
+    }
+    return _uploadFileFromBytes(await file.readAsBytes(), name);
+  }
+
+  Future<UploadFile> _prepareFile(File original) async {
+    final header = await original
+        .openRead(0, 32)
+        .fold<BytesBuilder>(
+          BytesBuilder(copy: false),
+          (builder, chunk) => builder..add(chunk),
+        );
+    final headerBytes = header.takeBytes();
+    if (HeicConverter.isHeic(headerBytes)) {
+      return _uploadFileFromBytes(await original.readAsBytes(), original.path);
+    }
+    if (!widget.convertToJpg) return UploadFile.fromPath(original.path);
 
     final lower = original.path.toLowerCase();
     if (lower.endsWith('.jpg') ||
         lower.endsWith('.jpeg') ||
         lower.endsWith('.gif')) {
-      return original;
+      return UploadFile.fromPath(original.path);
     }
 
     try {
@@ -211,10 +402,10 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
         minWidth: 2048,
         minHeight: 2048,
       );
-      return compressed != null ? File(compressed.path) : original;
+      return UploadFile.fromPath(compressed?.path ?? original.path);
     } catch (e) {
       debugPrint("Ошибка конвертации изображения: $e");
-      return original;
+      return UploadFile.fromPath(original.path);
     }
   }
 
@@ -230,19 +421,38 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
     } else {
       final originalFile = await asset.file;
       if (originalFile == null) return;
-      final finalFile = await _prepareFile(originalFile);
-      if (mounted) Navigator.of(context).pop([finalFile]);
+      try {
+        final finalFile = await _prepareFile(originalFile);
+        if (mounted) Navigator.of(context).pop([finalFile]);
+      } catch (_) {
+        if (mounted) {
+          CustomToast.open(
+            context: context,
+            message: 'Не удалось преобразовать HEIC в JPEG',
+          );
+        }
+      }
     }
   }
 
   Future<void> _confirmSelection() async {
     if (_selectedAssets.isEmpty) return;
 
-    final files = <File>[];
-    for (final asset in _selectedAssets) {
-      final originalFile = await asset.file;
-      if (originalFile == null) continue;
-      files.add(await _prepareFile(originalFile));
+    final files = <UploadFile>[];
+    try {
+      for (final asset in _selectedAssets) {
+        final originalFile = await asset.file;
+        if (originalFile == null) continue;
+        files.add(await _prepareFile(originalFile));
+      }
+    } catch (_) {
+      if (mounted) {
+        CustomToast.open(
+          context: context,
+          message: 'Не удалось преобразовать HEIC в JPEG',
+        );
+      }
+      return;
     }
 
     if (files.isNotEmpty && mounted) {
@@ -354,17 +564,24 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
                               ),
                           itemCount: _isLoading
                               ? 3
-                              : _assets.length + 2 + (_hasMore ? 1 : 0),
+                              : _assets.length +
+                                    (kIsWeb ? 1 : 2) +
+                                    (_hasMore ? 1 : 0),
                           itemBuilder: (context, index) {
-                            if (index == 0) return _buildCameraTile();
-                            if (index == 1) return _buildFileTile();
-                            if (_isLoading || index >= _assets.length + 2) {
+                            if (!kIsWeb && index == 0) {
+                              return _buildCameraTile();
+                            }
+                            if (index == (kIsWeb ? 0 : 1)) {
+                              return _buildFileTile();
+                            }
+                            if (_isLoading ||
+                                index >= _assets.length + (kIsWeb ? 1 : 2)) {
                               return const Center(
                                 child: CupertinoActivityIndicator(radius: 9),
                               );
                             }
 
-                            final asset = _assets[index - 2];
+                            final asset = _assets[index - (kIsWeb ? 1 : 2)];
                             final isSelected = _selectedAssets.contains(asset);
 
                             return GestureDetector(
@@ -419,7 +636,8 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
                       ),
                     ],
                   ),
-                  if (!widget.onlyInitialType || widget.onCreatePoll != null)
+                  if ((!kIsWeb && !widget.onlyInitialType) ||
+                      widget.onCreatePoll != null)
                     Positioned(
                       bottom: 8,
                       left: 8,
@@ -428,7 +646,8 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
                     ),
                   Positioned(
                     bottom:
-                        !widget.onlyInitialType || widget.onCreatePoll != null
+                        (!kIsWeb && !widget.onlyInitialType) ||
+                            widget.onCreatePoll != null
                         ? 88 + MediaQuery.paddingOf(context).bottom
                         : 16,
                     right: 16,
@@ -543,7 +762,7 @@ class _MediaPickerBottomSheetState extends State<MediaPickerBottomSheet>
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            if (!widget.onlyInitialType) ...[
+            if (!kIsWeb && !widget.onlyInitialType) ...[
               _buildMediaAction(
                 'Всё',
                 CupertinoIcons.square_grid_2x2,

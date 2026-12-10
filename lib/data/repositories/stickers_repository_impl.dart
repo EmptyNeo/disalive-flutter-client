@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:dartz/dartz.dart';
 import 'package:disalive/app/di/di.dart';
@@ -14,7 +14,7 @@ class StickersRepositoryImpl extends StickersRepository {
   @override
   Future<Either<Failure, StickerContent?>> create(
     int packId,
-    File? file,
+    UploadFile? file,
   ) async {
     final result = await _httpClient.postMultipart<StickerContent?>(
       endpoint: 'stickerContent/create.php',

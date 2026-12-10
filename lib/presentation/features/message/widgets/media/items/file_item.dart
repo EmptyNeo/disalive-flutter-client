@@ -9,8 +9,10 @@ import 'package:disalive/domain/models/file_message.dart';
 import 'package:disalive/presentation/features/message/widgets/media/painters/progress_ring.dart';
 import 'package:disalive/presentation/utils/ui/util_file.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Один файл-вложение в сообщении: иконка по типу, имя, размер
 /// ([FileMessage.formattedSize]) и кнопка скачивания на устройство.
@@ -56,6 +58,7 @@ class _FileItemState extends State<FileItem> {
   }
 
   Future<void> _checkAlreadyDownloaded() async {
+    if (kIsWeb) return;
     if (widget.file.pathFile == null || widget.file.pathFile!.isEmpty) return;
 
     final path = await _targetPath();
@@ -71,6 +74,11 @@ class _FileItemState extends State<FileItem> {
   Future<void> _startDownload() async {
     final url = widget.file.pathFile;
     if (url == null || url.isEmpty) return;
+    if (kIsWeb) {
+      final uri = Uri.tryParse(url);
+      if (uri != null) await launchUrl(uri, webOnlyWindowName: '_blank');
+      return;
+    }
 
     setState(() {
       _status = DownloadStatus.downloading;
@@ -152,7 +160,11 @@ class _FileItemState extends State<FileItem> {
     final nameColor = widget.isMine ? AppColors.onBlurple : AppColors.white;
 
     return GestureDetector(
-      onTap: _status == DownloadStatus.done ? _openFile : null,
+      onTap: kIsWeb
+          ? _startDownload
+          : _status == DownloadStatus.done
+          ? _openFile
+          : null,
       child: Container(
         margin: const EdgeInsets.only(bottom: 4),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),

@@ -1,5 +1,6 @@
 import 'package:disalive/data/repositories/app_update_repository_impl.dart';
 import 'package:disalive/data/repositories/auth_repository_impl.dart';
+import 'package:disalive/data/repositories/avatar_decoration_repository_impl.dart';
 import 'package:disalive/data/repositories/category_channel_repository_impl.dart';
 import 'package:disalive/data/repositories/calls_repository_impl.dart';
 import 'package:disalive/data/repositories/channel_server_repository_impl.dart';
@@ -18,6 +19,7 @@ import 'package:disalive/data/repositories/media_stats_repository_impl.dart';
 import 'package:disalive/data/repositories/message_repository_impl.dart';
 import 'package:disalive/data/repositories/message_pin_repository_impl.dart';
 import 'package:disalive/data/repositories/bot_button_repository_impl.dart';
+import 'package:disalive/data/repositories/bot_repository_impl.dart';
 import 'package:disalive/data/repositories/poll_repository_impl.dart';
 import 'package:disalive/domain/repositories/app_update_repository.dart';
 import 'package:disalive/domain/repositories/poll_repository.dart';
@@ -42,6 +44,7 @@ import 'package:disalive/data/repositories/user_repository_impl.dart';
 import 'package:disalive/data/repositories/user_stickers_pack_repository_impl.dart';
 import 'package:disalive/data/repositories/ws_repository_impl.dart';
 import 'package:disalive/domain/repositories/auth_repository.dart';
+import 'package:disalive/domain/repositories/avatar_decoration_repository.dart';
 import 'package:disalive/domain/repositories/category_channel_repository.dart';
 import 'package:disalive/domain/repositories/calls_repository.dart';
 import 'package:disalive/domain/repositories/channel_server_repository.dart';
@@ -59,6 +62,7 @@ import 'package:disalive/domain/repositories/media_stats_repository.dart';
 import 'package:disalive/domain/repositories/message_repository.dart';
 import 'package:disalive/domain/repositories/message_pin_repository.dart';
 import 'package:disalive/domain/repositories/bot_button_repository.dart';
+import 'package:disalive/domain/repositories/bot_repository.dart';
 import 'package:disalive/domain/repositories/permission_repository.dart';
 import 'package:disalive/domain/repositories/preferred_emojis_repository.dart';
 import 'package:disalive/domain/repositories/preferred_reactions_repository.dart';
@@ -91,11 +95,15 @@ import 'package:disalive/presentation/features/chat/bloc/chat_bloc.dart';
 import 'package:disalive/presentation/features/chat_server/bloc/chat_server_bloc.dart';
 import 'package:disalive/presentation/features/complaints/bloc/complaint_bloc.dart';
 import 'package:disalive/presentation/features/appeals/bloc/appeal_bloc.dart';
+import 'package:disalive/presentation/features/bots/bloc/bot_chat_bloc.dart';
+import 'package:disalive/presentation/features/bots/bloc/bot_discovery_bloc.dart';
+import 'package:disalive/presentation/features/bots/bloc/bot_install_bloc.dart';
 import 'package:disalive/presentation/features/gifs/bloc/gif_bloc.dart';
 import 'package:disalive/presentation/features/invites/bloc/invites_bloc.dart';
 import 'package:disalive/presentation/features/members/bloc/members_bloc.dart';
 import 'package:disalive/presentation/features/media_stats/bloc/media_stats_bloc.dart';
 import 'package:disalive/presentation/features/message/bloc/message_bloc.dart';
+import 'package:disalive/presentation/features/profile/bloc/avatar_decorations_bloc.dart';
 import 'package:disalive/presentation/features/profile/bloc/profile_bloc.dart';
 import 'package:disalive/presentation/features/profile/bloc/profile_comments_bloc.dart';
 import 'package:disalive/presentation/features/reactions/bloc/preferred_reactions_bloc.dart';
@@ -143,6 +151,9 @@ Future<void> setupDependencies() async {
     () => ChatServerRepositoryImpl(sl(), sl()),
   );
   sl.registerLazySingleton<AuthRepository>(() => AuthRepositoryImpl());
+  sl.registerLazySingleton<AvatarDecorationRepository>(
+    () => AvatarDecorationRepositoryImpl(sl<HttpClientService>()),
+  );
   sl.registerLazySingleton<UserRepository>(() => UserRepositoryImpl());
   sl.registerLazySingleton<AdultContentAccessService>(
     () => AdultContentAccessService(sl<UserRepository>()),
@@ -188,6 +199,9 @@ Future<void> setupDependencies() async {
   sl.registerLazySingleton<BotButtonRepository>(
     () => BotButtonRepositoryImpl(sl<HttpClientService>()),
   );
+  sl.registerLazySingleton<BotRepository>(
+    () => BotRepositoryImpl(sl<HttpClientService>()),
+  );
   sl.registerLazySingleton<PollRepository>(() => PollRepositoryImpl(sl()));
   sl.registerLazySingleton<PollBloc>(() => PollBloc(sl(), sl(), sl(), sl()));
   sl.registerLazySingleton<MessagePinRepository>(
@@ -227,6 +241,9 @@ Future<void> setupDependencies() async {
   // BLoC
   sl.registerFactory<AuthBloc>(() => AuthBloc(sl(), sl()));
   sl.registerFactory<ProfileBloc>(() => ProfileBloc(sl(), sl(), sl()));
+  sl.registerFactory<AvatarDecorationsBloc>(
+    () => AvatarDecorationsBloc(sl<AvatarDecorationRepository>()),
+  );
   sl.registerFactory<ProfileCommentsBloc>(
     () => ProfileCommentsBloc(sl(), sl()),
   );
@@ -235,6 +252,11 @@ Future<void> setupDependencies() async {
     () => ComplaintBloc(sl<ComplaintRepository>()),
   );
   sl.registerFactory<AppealBloc>(() => AppealBloc(sl<AppealRepository>()));
+  sl.registerFactory<BotChatBloc>(() => BotChatBloc(sl<BotRepository>()));
+  sl.registerFactory<BotDiscoveryBloc>(
+    () => BotDiscoveryBloc(sl<BotRepository>()),
+  );
+  sl.registerFactory<BotInstallBloc>(() => BotInstallBloc(sl<BotRepository>()));
   sl.registerFactory<MessageBloc>(
     () => MessageBloc(sl(), sl(), sl(), sl(), sl<BotButtonRepository>()),
   );

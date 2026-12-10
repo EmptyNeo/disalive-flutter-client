@@ -1,26 +1,29 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/domain/repositories/gifs_repository.dart';
+import 'package:disalive/domain/models/upload_file.dart';
+import 'package:disalive/presentation/widgets/upload_file_image.dart';
 import 'package:disalive/presentation/widgets/screens/bloc/gif_crop_bloc.dart';
 import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 import 'package:disalive/presentation/navigation/swipe_to_dismiss_route.dart';
 import 'package:disalive/presentation/widgets/custom_back_button.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
-import 'package:path_provider/path_provider.dart';
 
 class AvatarCropScreen extends StatefulWidget {
-  final File file;
+  final UploadFile file;
 
   const AvatarCropScreen({super.key, required this.file});
 
-  static Future<File?> open(BuildContext context, {required File file}) {
-    return SwipeToDismissRoute.push<File>(
+  static Future<UploadFile?> open(
+    BuildContext context, {
+    required UploadFile file,
+  }) {
+    return SwipeToDismissRoute.push<UploadFile>(
       context,
       (context) => AvatarCropScreen(file: file),
     );
@@ -166,13 +169,11 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       final pngBytes = byteData!.buffer.asUint8List();
 
-      final tempDir = await getTemporaryDirectory();
-      final tempFile = File(
-        '${tempDir.path}/cropped_avatar_${DateTime.now().millisecondsSinceEpoch}.png',
-      );
-      await tempFile.writeAsBytes(pngBytes);
-
-      if (mounted) Navigator.of(context).pop(tempFile);
+      if (mounted) {
+        Navigator.of(
+          context,
+        ).pop(UploadFile.fromBytes(pngBytes, name: 'cropped_avatar.png'));
+      }
     } catch (e) {
       debugPrint("Crop error: $e");
       if (mounted) Navigator.of(context).pop();
@@ -262,7 +263,7 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
                                                   left: _tx,
                                                   top: _ty,
                                                   child: _isGif
-                                                      ? Image.file(
+                                                      ? UploadFileImage(
                                                           widget.file,
                                                           width:
                                                               _naturalWidth *

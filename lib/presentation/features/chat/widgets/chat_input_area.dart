@@ -1,10 +1,11 @@
 import 'package:disalive/presentation/features/chat/widgets/message_formatting_menu.dart';
 import 'package:disalive/presentation/widgets/message_editing_controller.dart';
 import 'dart:async';
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/app/theme/app_theme.dart';
+import 'package:disalive/domain/models/bot_chat_commands.dart';
 import 'package:disalive/domain/models/chat.dart';
 import 'package:disalive/domain/models/channel_server.dart';
 import 'package:disalive/domain/models/entity_key.dart';
@@ -15,11 +16,13 @@ import 'package:disalive/domain/models/emojis/emoji_definition.dart';
 import 'package:disalive/domain/repositories/server_emoji_pack_repository.dart';
 import 'package:disalive/domain/services/emojis_handler.dart';
 import 'package:disalive/domain/models/ui/chat_attachment.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'package:disalive/domain/enums/entity_type.dart';
 import 'package:disalive/domain/repositories/channel_server_repository.dart';
 import 'package:disalive/domain/repositories/members_repository.dart';
 import 'package:disalive/domain/repositories/role_member_repository.dart';
 import 'package:disalive/domain/services/determining_context_service.dart';
+import 'package:disalive/presentation/features/bots/bloc/bot_chat_bloc.dart';
 import 'package:disalive/presentation/features/chat/channel_mention.dart';
 import 'package:disalive/presentation/features/chat/role_mention.dart';
 import 'package:disalive/presentation/features/chat/user_mention.dart';
@@ -30,6 +33,8 @@ import 'package:disalive/presentation/utils/app_clipboard.dart';
 import 'package:disalive/presentation/utils/ui/emoji_text_parser.dart';
 import 'package:disalive/presentation/features/chat/widgets/attachments/attachment_container.dart';
 import 'package:disalive/presentation/features/chat/widgets/banners/input_banner_top.dart';
+import 'package:disalive/presentation/features/chat/widgets/bot_commands_popover.dart';
+import 'package:disalive/presentation/features/chat/widgets/bot_reply_keyboard.dart';
 import 'package:disalive/presentation/features/chat/widgets/voice/voice_record_overlay.dart';
 import 'package:disalive/presentation/widgets/buttons/glass_icon_button.dart';
 import 'package:disalive/presentation/widgets/emoji_text_editing_controller.dart';
@@ -64,10 +69,15 @@ class ChatInputArea extends StatefulWidget {
   final VoidCallback onPickAttachment;
   final Function(ChatAttachment) onRemoveAttachment;
   final Function(ChatAttachment) onUpdateAttachment;
-  final Function(File file, double durationSeconds) onSendVoiceMessage;
+  final Function(UploadFile file, double durationSeconds) onSendVoiceMessage;
   final Function() onToggleExtraPanel;
   final Function() onHideKeyboard;
   final bool isExtraPanelOpen;
+  final BotChatState? botChatState;
+  final VoidCallback? onToggleBotKeyboard;
+  final VoidCallback? onHideBotKeyboard;
+  final VoidCallback? onBotStart;
+  final VoidCallback? onBotStartCancel;
 
   const ChatInputArea({
     super.key,
@@ -97,6 +107,11 @@ class ChatInputArea extends StatefulWidget {
     required this.onToggleExtraPanel,
     required this.onHideKeyboard,
     required this.isExtraPanelOpen,
+    this.botChatState,
+    this.onToggleBotKeyboard,
+    this.onHideBotKeyboard,
+    this.onBotStart,
+    this.onBotStartCancel,
   });
 
   @override
@@ -111,6 +126,8 @@ class _ChatInputAreaState extends State<ChatInputArea> {
   ChannelMentionQuery? _mentionQuery;
   UserMentionQuery? _userMentionQuery;
   ({int start, int end, String text})? _emojiQuery;
+  String? _slashCommandQuery;
+  bool _commandMenuOpenManually = false;
   bool _loadingChannels = false;
   List<Member> _mentionMembers = const [];
   List<RoleMember> _mentionRoles = const [];
@@ -218,7 +235,47 @@ class _ChatInputAreaState extends State<ChatInputArea> {
     }
   }
 
+  String? _slashCommandQueryFromInput() {
+    final commands = widget.botChatState?.commands;
+    if (commands == null || commands.isEmpty || !widget.canSendMessages) {
+      return null;
+    }
+    final text = widget.textController.text.replaceAll('\u00A0', ' ');
+    final match = RegExp(r'^\/([a-zA-Z0-9_]*)$').firstMatch(text);
+    return match?.group(1)?.toLowerCase();
+  }
+
+  List<BotCommand> _visibleBotCommands(bool isInputAllowed) {
+    final commands = widget.botChatState?.commands ?? const <BotCommand>[];
+    if (!isInputAllowed || widget.hasEdit || commands.isEmpty) {
+      return const [];
+    }
+    final slashQuery = _slashCommandQuery;
+    if (slashQuery != null) {
+      if (slashQuery.isEmpty) return commands;
+      return commands
+          .where(
+            (item) =>
+                item.command.toLowerCase().contains(slashQuery) ||
+                item.description.toLowerCase().contains(slashQuery),
+          )
+          .toList();
+    }
+    if (_commandMenuOpenManually) return commands;
+    return const [];
+  }
+
+  void _selectBotCommand(BotCommand command) {
+    widget.textController.clear();
+    setState(() {
+      _commandMenuOpenManually = false;
+      _slashCommandQuery = null;
+    });
+    widget.onSendMessage(Message(text: '/${command.command}'));
+  }
+
   void _updateMentionQuery() {
+    final slashCommandQuery = _slashCommandQueryFromInput();
     final emojiQuery = widget.canSendMessages ? _emojiQueryAtCaret() : null;
     final userQuery = widget.canSendMessages
         ? UserMention.queryAtCaret(widget.textController.value)
@@ -234,13 +291,18 @@ class _ChatInputAreaState extends State<ChatInputArea> {
         userQuery?.text == _userMentionQuery?.text &&
         emojiQuery?.start == _emojiQuery?.start &&
         emojiQuery?.end == _emojiQuery?.end &&
-        emojiQuery?.text == _emojiQuery?.text) {
+        emojiQuery?.text == _emojiQuery?.text &&
+        slashCommandQuery == _slashCommandQuery) {
       return;
     }
     setState(() {
       _mentionQuery = query;
       _userMentionQuery = userQuery;
       _emojiQuery = emojiQuery;
+      _slashCommandQuery = slashCommandQuery;
+      if (slashCommandQuery != null) {
+        _commandMenuOpenManually = false;
+      }
     });
     if (userQuery != null) {
       _loadMentionMembers();
@@ -551,7 +613,12 @@ class _ChatInputAreaState extends State<ChatInputArea> {
             onPressed: () => _insertUser(member),
             child: Row(
               children: [
-                BuildAvatar(url: user.urlAvatar, wh: 28, size: 14),
+                BuildAvatar(
+                  url: user.urlAvatar,
+                  decorationUrl: user.avatarDecorationUrl,
+                  wh: 28,
+                  size: 14,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -809,6 +876,162 @@ class _ChatInputAreaState extends State<ChatInputArea> {
     );
   }
 
+  Widget _inlineBotButton({
+    required Key key,
+    required String label,
+    required IconData icon,
+    required bool active,
+    required VoidCallback? onTap,
+  }) {
+    return Semantics(
+      label: label,
+      button: true,
+      child: GestureDetector(
+        key: key,
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active
+                ? AppColors.blurple
+                : AppColors.white.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(
+            icon,
+            size: 16,
+            color: active ? AppColors.onBlurple : AppColors.greyple,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInputField({
+    required bool isInputAllowed,
+    required BotChatState? botState,
+  }) {
+    final showCommandsBtn =
+        isInputAllowed && botState?.hasCommands == true && !widget.hasEdit;
+    final showKeyboardBtn =
+        isInputAllowed && botState?.hasReplyKeyboard == true && !widget.hasEdit;
+    final hasInlineButtons = showCommandsBtn || showKeyboardBtn;
+    final placeholderText = isInputAllowed
+        ? (botState?.replyKeyboard?.placeholder ?? 'Сообщение...')
+        : getRestrictionMessage();
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              if (placeholderText != null && placeholderText.isNotEmpty)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: widget.textController,
+                      builder: (context, value, _) {
+                        if (value.text.isNotEmpty) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            14,
+                            10,
+                            hasInlineButtons ? 6 : 14,
+                            10,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              placeholderText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.mediumTextStyle.copyWith(
+                                color: AppColors.greyple,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              CupertinoTextField(
+                controller: widget.textController,
+                contextMenuBuilder: (context, state) =>
+                    MessageFormattingMenu.toolbar(
+                      context,
+                      state,
+                      widget.textController,
+                    ),
+                inputFormatters: const [EmojiAtomicDeletionFormatter()],
+                focusNode: widget.inputFocusNode,
+                readOnly: !isInputAllowed,
+                minLines: 1,
+                maxLines: 5,
+                padding: EdgeInsets.fromLTRB(
+                  14,
+                  10,
+                  hasInlineButtons ? 6 : 14,
+                  10,
+                ),
+                style: AppText.mediumTextStyle.copyWith(
+                  color: widget.chat.isAnyBlocked
+                      ? AppColors.white.withValues(alpha: 0.7)
+                      : AppColors.white,
+                ),
+                decoration: null,
+              ),
+            ],
+          ),
+        ),
+        if (hasInlineButtons)
+          Padding(
+            padding: const EdgeInsets.only(right: 6, bottom: 5),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (showCommandsBtn)
+                  _inlineBotButton(
+                    key: const ValueKey('bot_commands_menu_btn'),
+                    label: 'Команды бота',
+                    icon: CupertinoIcons.list_bullet,
+                    active:
+                        _commandMenuOpenManually || _slashCommandQuery != null,
+                    onTap: () {
+                      setState(() {
+                        if (_slashCommandQuery != null) {
+                          _slashCommandQuery = null;
+                          _commandMenuOpenManually = false;
+                        } else {
+                          _commandMenuOpenManually = !_commandMenuOpenManually;
+                        }
+                      });
+                    },
+                  ),
+                if (showCommandsBtn && showKeyboardBtn)
+                  const SizedBox(width: 4),
+                if (showKeyboardBtn)
+                  _inlineBotButton(
+                    key: const ValueKey('bot_keyboard_toggle_btn'),
+                    label: 'Клавиатура бота',
+                    icon: CupertinoIcons.square_grid_2x2,
+                    active: botState!.isReplyKeyboardVisible,
+                    onTap: widget.onToggleBotKeyboard,
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _buildInput(BuildContext context) {
     final bool isInputAllowed =
         !widget.chat.isService &&
@@ -816,6 +1039,77 @@ class _ChatInputAreaState extends State<ChatInputArea> {
         !widget.isReconnect &&
         widget.canSendMessages &&
         (widget.hasEdit || _slowModeRemaining == 0);
+    final botState = widget.botChatState;
+    final visibleBotCommands = _visibleBotCommands(isInputAllowed);
+    final showBotStartPanel =
+        botState?.shouldShowStartPanel == true &&
+        isInputAllowed &&
+        !widget.hasEdit;
+    final showBotReplyKeyboard =
+        !showBotStartPanel &&
+        isInputAllowed &&
+        !widget.hasEdit &&
+        botState?.hasReplyKeyboard == true &&
+        botState?.isReplyKeyboardVisible == true;
+
+    if (showBotStartPanel) {
+      final startCommand = botState?.startCommand ?? '/start';
+      final canCancel = botState?.canCancelStartPanel == true;
+      return Padding(
+        key: widget.inputKey,
+        padding: const EdgeInsets.fromLTRB(
+          _kFloatingPanelMargin,
+          0,
+          _kFloatingPanelMargin,
+          _kFloatingPanelMargin,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: CupertinoButton(
+                key: const ValueKey('bot_start_btn'),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                color: AppColors.blurple,
+                borderRadius: BorderRadius.circular(20),
+                onPressed: () {
+                  widget.onBotStart?.call();
+                  widget.onSendMessage(Message(text: startCommand));
+                },
+                child: Text(
+                  'Начать',
+                  style: AppText.mediumTextStyle.copyWith(
+                    color: AppColors.onBlurple,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+            if (canCancel) ...[
+              const SizedBox(width: 8),
+              Semantics(
+                label: 'Отменить запуск',
+                button: true,
+                child: CupertinoButton(
+                  key: const ValueKey('bot_start_cancel_btn'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  color: AppColors.actionGrey,
+                  borderRadius: BorderRadius.circular(20),
+                  onPressed: widget.onBotStartCancel,
+                  child: Icon(
+                    CupertinoIcons.xmark,
+                    size: 18,
+                    color: AppColors.white,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
 
     return Padding(
       key: widget.inputKey,
@@ -838,6 +1132,11 @@ class _ChatInputAreaState extends State<ChatInputArea> {
               hasBanner: _hasBanner,
               onRemove: widget.onRemoveAttachment,
               onUpdate: widget.onUpdateAttachment,
+            ),
+          if (visibleBotCommands.isNotEmpty)
+            BotCommandsPopover(
+              commands: visibleBotCommands,
+              onSelect: _selectBotCommand,
             ),
           if (_mentionQuery != null && widget.serverId != null)
             _buildChannelSuggestions(widget.serverId!, _mentionQuery!),
@@ -897,37 +1196,9 @@ class _ChatInputAreaState extends State<ChatInputArea> {
                               ),
                             ),
                           )
-                        : CupertinoTextField(
-                            controller: widget.textController,
-                            contextMenuBuilder: (context, state) =>
-                                MessageFormattingMenu.toolbar(
-                                  context,
-                                  state,
-                                  widget.textController,
-                                ),
-                            inputFormatters: const [
-                              EmojiAtomicDeletionFormatter(),
-                            ],
-                            focusNode: widget.inputFocusNode,
-                            readOnly: !isInputAllowed,
-                            minLines: 1,
-                            maxLines: 5,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            placeholder: isInputAllowed
-                                ? 'Сообщение...'
-                                : getRestrictionMessage(),
-                            placeholderStyle: AppText.mediumTextStyle.copyWith(
-                              color: AppColors.greyple,
-                            ),
-                            style: AppText.mediumTextStyle.copyWith(
-                              color: widget.chat.isAnyBlocked
-                                  ? AppColors.white.withValues(alpha: 0.7)
-                                  : AppColors.white,
-                            ),
-                            decoration: null,
+                        : _buildInputField(
+                            isInputAllowed: isInputAllowed,
+                            botState: botState,
                           ),
                   ),
                 ),
@@ -1000,6 +1271,10 @@ class _ChatInputAreaState extends State<ChatInputArea> {
                             : CupertinoIcons.mic_solid,
                         filled: hasText || widget.hasEdit,
                         onTap: () {
+                          if (!hasText && !widget.hasEdit) {
+                            if (kIsWeb) _showVoiceRecorder();
+                            return;
+                          }
                           final message = Message(
                             text:
                                 widget.textController
@@ -1026,6 +1301,17 @@ class _ChatInputAreaState extends State<ChatInputArea> {
               ],
             ],
           ),
+          if (showBotReplyKeyboard)
+            BotReplyKeyboardView(
+              keyboard: botState!.replyKeyboard!,
+              enabled: isInputAllowed,
+              onButtonTap: (text) {
+                if (botState.replyKeyboard!.oneTime) {
+                  widget.onHideBotKeyboard?.call();
+                }
+                widget.onSendMessage(Message(text: text));
+              },
+            ),
         ],
       ),
     );

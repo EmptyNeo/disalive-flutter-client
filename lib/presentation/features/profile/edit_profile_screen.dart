@@ -1,17 +1,19 @@
 import 'dart:async';
-import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/data/network/domain.dart';
 import 'package:disalive/domain/failures/failures.dart';
+import 'package:disalive/domain/models/avatar_decoration.dart';
 import 'package:disalive/domain/models/ui/action_item.dart';
 import 'package:disalive/domain/models/ui/font_option.dart';
 import 'package:disalive/domain/models/user.dart';
 import 'package:disalive/domain/models/server.dart';
 import 'package:disalive/domain/repositories/members_repository.dart';
 import 'package:disalive/domain/repositories/server_repository.dart';
+import 'package:disalive/presentation/features/profile/bloc/avatar_decorations_bloc.dart';
 import 'package:disalive/presentation/features/profile/bloc/featured_server_bloc.dart';
 import 'package:disalive/presentation/features/profile/bloc/profile_bloc.dart';
 import 'package:disalive/presentation/features/profile/widgets/edit_screen/live_preview_delegate.dart';
@@ -22,6 +24,7 @@ import 'package:disalive/presentation/utils/ui/color_service.dart';
 import 'package:disalive/presentation/utils/ui/birth_date_input.dart';
 import 'package:disalive/presentation/utils/ui/max_lines_input_formatter.dart';
 import 'package:disalive/presentation/widgets/action_bottom_sheet.dart';
+import 'package:disalive/presentation/widgets/build_avatar.dart';
 import 'package:disalive/presentation/widgets/custom_back_button.dart';
 import 'package:disalive/presentation/widgets/media_picker_bottom_sheet.dart';
 import 'package:disalive/presentation/widgets/screens/avatar_crop_screen.dart';
@@ -35,8 +38,13 @@ import 'package:photo_manager/photo_manager.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final UserModel user;
+  final AvatarDecorationsBloc? avatarDecorationsBloc;
 
-  const EditProfileScreen({super.key, required this.user});
+  const EditProfileScreen({
+    super.key,
+    required this.user,
+    this.avatarDecorationsBloc,
+  });
 
   static Future<void> open(BuildContext context, UserModel user) {
     ProfileBloc profileBloc = context.read<ProfileBloc>();
@@ -57,7 +65,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _isSaving = false;
   late StreamSubscription<Failure> _errorSubscription;
   late final FeaturedServerBloc _featuredServerBloc;
+  AvatarDecorationsBloc? _avatarDecorationsBloc;
+  bool _ownsDecorationsBloc = false;
   int? _selectedFeaturedServerId;
+  int? _selectedAvatarDecorationId;
 
   late final TextEditingController _displayNameCtrl;
   late final TextEditingController _usernameCtrl;
@@ -65,9 +76,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _dateOfBirthCtrl;
   late final TextEditingController _myThinkCtrl;
 
-  File? _newAvatarFile;
+  UploadFile? _newAvatarFile;
   bool _isAvatarDeleted = false;
-  File? _newBannerFile;
+  UploadFile? _newBannerFile;
   bool _isBannerDeleted = false;
 
   late Color _originalBannerColor;
@@ -115,6 +126,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void initState() {
     super.initState();
     _selectedFeaturedServerId = widget.user.featuredServerId;
+    _selectedAvatarDecorationId = widget.user.fkAvatarDecoration;
+    if (widget.avatarDecorationsBloc != null) {
+      _avatarDecorationsBloc = widget.avatarDecorationsBloc;
+    } else if (sl.isRegistered<AvatarDecorationsBloc>()) {
+      _avatarDecorationsBloc = sl<AvatarDecorationsBloc>()
+        ..add(const LoadAvatarDecorations());
+      _ownsDecorationsBloc = true;
+    }
     _featuredServerBloc = FeaturedServerBloc(
       sl<ServerRepository>(),
       sl<MembersRepository>(),
@@ -176,6 +195,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void dispose() {
     _errorSubscription.cancel();
     _featuredServerBloc.close();
+    if (_ownsDecorationsBloc) {
+      _avatarDecorationsBloc?.close();
+    }
     _displayNameCtrl.dispose();
     _usernameCtrl.dispose();
     _aboutMeCtrl.dispose();
@@ -215,7 +237,157 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             _originalAdditionalProfileColor.toARGB32() ||
         _selectedFont != (widget.user.fontUsername ?? '') ||
         _currentSelectedBadgeId != widget.user.fkMainBadge ||
-        _selectedFeaturedServerId != widget.user.featuredServerId;
+        _selectedFeaturedServerId != widget.user.featuredServerId ||
+        _selectedAvatarDecorationId != widget.user.fkAvatarDecoration;
+  }
+
+  AvatarDecoration? _resolveSelectedDecoration(
+    List<AvatarDecoration> decorations,
+  ) {
+    final id = _selectedAvatarDecorationId;
+    if (id == null || id <= 0) return null;
+    for (final item in decorations) {
+      if (item.id == id) return item;
+    }
+    if (widget.user.fkAvatarDecoration == id) {
+      return widget.user.resolvedAvatarDecoration;
+    }
+    return null;
+  }
+
+  Widget _buildAvatarDecorationsSection() {
+    final bloc = _avatarDecorationsBloc;
+    if (bloc == null) return const SizedBox.shrink();
+    final previewAvatarFile = _isAvatarDeleted ? null : _newAvatarFile;
+    final previewAvatarUrl = _isAvatarDeleted ? null : widget.user.urlAvatar;
+
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('УКРАШЕНИЕ АВАТАРА', style: _sectionTitleStyle()),
+          const SizedBox(height: 12),
+          BlocBuilder<AvatarDecorationsBloc, AvatarDecorationsState>(
+            bloc: bloc,
+            builder: (context, state) {
+              if (state.isLoading && state.decorations.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(child: CupertinoActivityIndicator()),
+                );
+              }
+              final decorations = state.decorations;
+              final itemCount = 1 + decorations.length;
+
+              return GridView.builder(
+                key: const ValueKey('avatar_decorations_grid'),
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: itemCount,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 1.05,
+                ),
+                itemBuilder: (context, index) {
+                  final decoration = index == 0 ? null : decorations[index - 1];
+                  final isSelected =
+                      _selectedAvatarDecorationId == decoration?.id;
+                  return _buildDecorationCard(
+                    decoration: decoration,
+                    isSelected: isSelected,
+                    avatarFile: previewAvatarFile,
+                    avatarUrl: previewAvatarUrl,
+                    onTap: () {
+                      setState(() {
+                        _selectedAvatarDecorationId = decoration?.id;
+                      });
+                    },
+                  );
+                },
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDecorationCard({
+    required AvatarDecoration? decoration,
+    required bool isSelected,
+    required UploadFile? avatarFile,
+    required String? avatarUrl,
+    required VoidCallback onTap,
+  }) {
+    final title = decoration?.name.isNotEmpty == true
+        ? decoration!.name
+        : 'Без украшения';
+
+    return GestureDetector(
+      key: ValueKey('avatar_decoration_option_${decoration?.id ?? 'none'}'),
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.fromLTRB(10, 14, 10, 10),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.blurple.withValues(alpha: 0.16)
+              : AppColors.lightGrey,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isSelected
+                ? AppColors.blurple
+                : AppColors.white.withValues(alpha: 0.08),
+            width: isSelected ? 1.8 : 1,
+          ),
+        ),
+        child: Stack(
+          children: [
+            Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  BuildAvatar(
+                    url: avatarFile != null ? null : avatarUrl,
+                    file: avatarFile,
+                    decorationUrl: decoration?.imageUrl,
+                    wh: 58,
+                    size: 28,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: AppText.lowTextStyle.copyWith(
+                      color: AppColors.white,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (isSelected)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: Icon(
+                  CupertinoIcons.check_mark_circled_solid,
+                  color: AppColors.blurple,
+                  size: 20,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _pickMedia(bool isAvatar) async {
@@ -304,6 +476,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             avatarUrl: _isAvatarDeleted
                                 ? null
                                 : widget.user.urlAvatar,
+                            avatarDecorationUrl: _resolveSelectedDecoration(
+                              _avatarDecorationsBloc?.state.decorations ??
+                                  const [],
+                            )?.imageUrl,
                             bannerFile: _isBannerDeleted
                                 ? null
                                 : _newBannerFile,
@@ -447,6 +623,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             ),
                           ),
                         ),
+                        if (_avatarDecorationsBloc != null) ...[
+                          SliverToBoxAdapter(child: SectionDivider()),
+                          SliverToBoxAdapter(
+                            child: _buildAvatarDecorationsSection(),
+                          ),
+                        ],
                         SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.all(16.0),
@@ -633,6 +815,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       bageAdditionalColor: _additionalProfileColor.toHex(),
       bannerColor: _bannerColor.toHex(),
       fkMainBadge: _currentSelectedBadgeId,
+      fkAvatarDecoration: _selectedAvatarDecorationId,
+      avatarDecoration: _resolveSelectedDecoration(
+        _avatarDecorationsBloc?.state.decorations ?? const [],
+      ),
+      clearAvatarDecoration: _selectedAvatarDecorationId == null,
+      changeAvatarDecoration:
+          _selectedAvatarDecorationId != widget.user.fkAvatarDecoration,
       featuredServerId: _selectedFeaturedServerId,
       clearFeaturedServer: _selectedFeaturedServerId == null,
       changeFeaturedServer:

@@ -1,6 +1,6 @@
 import 'package:disalive/domain/services/message_formatting.dart';
 // lib/domain/models/message.dart
-import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:disalive/domain/enums/action_type.dart';
 import 'package:disalive/domain/models/invite_data.dart';
@@ -38,7 +38,7 @@ class Message extends Equatable {
   final ActionType? hasError;
   final ActionType? hasLoading;
 
-  final List<File>? newFiles;
+  final List<UploadFile>? newFiles;
   final List<MetaFileMessage>? metaCurrentFilesMessage;
   final List<MetaFileMessage>? metaNewFilesMessage;
   final SymbolData? symbolData;
@@ -109,7 +109,10 @@ class Message extends Equatable {
           map['isPinned'] == true ||
           map['isPinned'] == 1 ||
           map['isPinned'] == '1',
-      additionalData: MessageAdditionalData.parse(map['additionalData']),
+      additionalData: MessageAdditionalData.parse(
+        map['additionalData'],
+        fallbackReplyKeyboard: map['replyKeyboard'],
+      ),
     );
   }
 
@@ -136,7 +139,7 @@ class Message extends Equatable {
     };
   }
 
-  Map<String, List<File?>> toMapFiles() {
+  Map<String, List<UploadFile?>> toMapFiles() {
     return {'files[]': newFiles ?? []};
   }
 
@@ -159,8 +162,8 @@ class Message extends Equatable {
     int? forwardMessageId,
     ActionType? hasError,
     ActionType? hasLoading,
-    List<File>? currentFiles,
-    List<File>? newFiles,
+    List<UploadFile>? currentFiles,
+    List<UploadFile>? newFiles,
     List<MetaFileMessage>? metaCurrentFilesMessage,
     List<MetaFileMessage>? metaNewFilesMessage,
     SymbolData? symbolData,

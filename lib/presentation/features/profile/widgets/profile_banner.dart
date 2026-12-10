@@ -1,4 +1,5 @@
-import 'dart:io'; // 🎯 Убедись, что импорт есть
+import 'package:disalive/presentation/widgets/upload_file_image.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:disalive/app/theme/app_theme.dart';
 import 'package:flutter/cupertino.dart';
@@ -7,7 +8,7 @@ import 'package:shimmer/shimmer.dart';
 class ProfileBanner extends StatelessWidget {
   final Color? backgroundColor;
   final String? backgroundImageUrl;
-  final File? backgroundImageFile;
+  final UploadFile? backgroundImageFile;
   final double height;
 
   const ProfileBanner({
@@ -28,7 +29,7 @@ class ProfileBanner extends StatelessWidget {
       height: height,
       width: double.infinity,
       child: hasValidFile
-          ? Image.file(
+          ? UploadFileImage(
               backgroundImageFile!,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) => _buildFallback(),

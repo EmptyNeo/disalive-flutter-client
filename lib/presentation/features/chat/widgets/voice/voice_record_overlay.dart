@@ -3,16 +3,23 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:disalive/app/theme/app_theme.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'package:disalive/presentation/features/chat/utils/audio_duration.dart';
+import 'package:disalive/presentation/features/chat/widgets/voice/voice_recording_blob_stub.dart'
+    if (dart.library.js_interop) 'package:disalive/presentation/features/chat/widgets/voice/voice_recording_blob_web.dart'
+    as recording_blob;
+import 'package:disalive/presentation/features/chat/widgets/voice/voice_recording_format.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 
 enum _DragState { none, cancel, lock }
 
 class VoiceRecordOverlay extends StatefulWidget {
-  final ValueChanged<({File file, double durationSeconds})> onSend;
+  final ValueChanged<({UploadFile file, double durationSeconds})> onSend;
   final VoidCallback onCancel;
   final ValueChanged<bool>? onLock;
 
@@ -30,8 +37,10 @@ class VoiceRecordOverlay extends StatefulWidget {
 class VoiceRecordOverlayState extends State<VoiceRecordOverlay>
     with TickerProviderStateMixin {
   final AudioRecorder _audioRecord = AudioRecorder();
+  AudioEncoder? _selectedEncoder;
   StreamSubscription<Amplitude>? _amplitudeSubscription;
   Timer? _timer;
+  final Stopwatch _recordStopwatch = Stopwatch();
   int _recordSeconds = 0;
   bool _isLocked = false;
   _DragState _dragState = _DragState.none;
@@ -75,31 +84,60 @@ class VoiceRecordOverlayState extends State<VoiceRecordOverlay>
         );
 
     _startRecording();
-    _startTimer();
   }
 
   Future<void> _startRecording() async {
     try {
-      if (await _audioRecord.hasPermission()) {
-        final Directory tempDir = await getTemporaryDirectory();
-        final path =
-            '${tempDir.path}/audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
-
-        await _audioRecord.start(
-          const RecordConfig(
-            encoder: AudioEncoder.aacLc,
-            bitRate: 128000,
-            sampleRate: 44100,
-          ),
-          path: path,
-        );
-
-        _startAmplitudeListener();
-        if (mounted) setState(() {});
+      // Some mobile browsers (notably Safari) do not implement the
+      // Permissions API query for microphones. On web the recorder's
+      // getUserMedia call requests permission directly; native platforms use
+      // the plugin permission check first.
+      if (!kIsWeb && !await _audioRecord.hasPermission()) {
+        if (mounted) {
+          CustomToast.open(
+            context: context,
+            message:
+                'Разрешите доступ к микрофону для записи голосового сообщения',
+          );
+          widget.onCancel();
+        }
+        return;
       }
+
+      final encoder = await _selectEncoder();
+      _selectedEncoder = encoder;
+      final path = kIsWeb
+          ? 'voice_recording'
+          : '${(await getTemporaryDirectory()).path}/audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+
+      await _audioRecord.start(
+        RecordConfig(encoder: encoder, bitRate: 128000, sampleRate: 44100),
+        path: path,
+      );
+
+      _startAmplitudeListener();
+      _recordStopwatch.start();
+      _startTimer();
+      if (mounted) setState(() {});
     } catch (e) {
       debugPrint('Ошибка начала записи: $e');
+      if (mounted) {
+        CustomToast.open(
+          context: context,
+          message: 'Не удалось начать запись голосового сообщения',
+        );
+        widget.onCancel();
+      }
     }
+  }
+
+  Future<AudioEncoder> _selectEncoder() async {
+    if (!kIsWeb) return AudioEncoder.aacLc;
+
+    for (final encoder in webVoiceEncoderPriority) {
+      if (await _audioRecord.isEncoderSupported(encoder)) return encoder;
+    }
+    throw UnsupportedError('Браузер не поддерживает запись аудио');
   }
 
   void _startTimer() {
@@ -135,20 +173,44 @@ class VoiceRecordOverlayState extends State<VoiceRecordOverlay>
         });
   }
 
-  Future<String?> _stopRecording() async {
+  Future<UploadFile?> _stopRecording() async {
     _timer?.cancel();
     _amplitudeSubscription?.cancel();
+    _recordStopwatch.stop();
 
     try {
       if (await _audioRecord.isRecording()) {
         final result = await _audioRecord.stop();
         if (result != null && result.isNotEmpty) {
-          return result;
+          if (kIsWeb) {
+            final recording = await recording_blob.readRecordingBlob(result);
+            final format = resolveWebVoiceRecordingFormat(
+              recording.mimeType,
+              fallbackEncoder: _selectedEncoder,
+            );
+            return UploadFile.fromBytes(
+              recording.bytes,
+              name: 'Голосовое сообщение.${format.extension}',
+              mimeType: format.mimeType,
+              previewUrl: result,
+            );
+          }
+          return UploadFile.fromPath(
+            result,
+            name: 'Голосовое сообщение.m4a',
+            mimeType: 'audio/mp4',
+          );
         }
         debugPrint('Ошибка: запись вернула пустой результат');
       }
     } catch (e) {
       debugPrint('Ошибка остановки записи: $e');
+      if (mounted) {
+        CustomToast.open(
+          context: context,
+          message: 'Не удалось сохранить голосовое сообщение',
+        );
+      }
     }
     return null;
   }
@@ -248,10 +310,11 @@ class VoiceRecordOverlayState extends State<VoiceRecordOverlay>
   }
 
   void send() async {
-    final path = await _stopRecording();
-    if (path != null) {
-      final file = File(path);
-      final durationSeconds = await AudioDuration.getDurationInSeconds(file);
+    final file = await _stopRecording();
+    if (file != null) {
+      final durationSeconds = kIsWeb
+          ? _recordStopwatch.elapsedMilliseconds / 1000
+          : await AudioDuration.getDurationInSeconds(File(file.path));
       widget.onSend((file: file, durationSeconds: durationSeconds));
     } else {
       widget.onCancel();
@@ -259,7 +322,13 @@ class VoiceRecordOverlayState extends State<VoiceRecordOverlay>
   }
 
   void _handleCancel() async {
-    await _stopRecording();
+    _timer?.cancel();
+    _amplitudeSubscription?.cancel();
+    try {
+      await _audioRecord.cancel();
+    } catch (e) {
+      debugPrint('Ошибка отмены записи: $e');
+    }
     widget.onCancel();
   }
 
@@ -306,37 +375,40 @@ class VoiceRecordOverlayState extends State<VoiceRecordOverlay>
               child: Row(
                 children: [
                   const SizedBox(width: 5),
-                  Container(
-                    height: 40,
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.white.withValues(alpha: 0.3),
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: Row(
-                      children: [
-                        AnimatedOpacity(
-                          opacity: _showCancelIndicator ? 1.0 : 0.6,
-                          duration: const Duration(milliseconds: 200),
-                          child: SlideTransition(
-                            position: _slideCancelAnimation,
-                            child: Icon(
-                              CupertinoIcons.back,
-                              color: AppColors.onBlurple,
-                              size: 16,
+                  GestureDetector(
+                    onTap: kIsWeb ? _handleCancel : null,
+                    child: Container(
+                      height: 40,
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.white.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      child: Row(
+                        children: [
+                          AnimatedOpacity(
+                            opacity: _showCancelIndicator ? 1.0 : 0.6,
+                            duration: const Duration(milliseconds: 200),
+                            child: SlideTransition(
+                              position: _slideCancelAnimation,
+                              child: Icon(
+                                CupertinoIcons.back,
+                                color: AppColors.onBlurple,
+                                size: 16,
+                              ),
                             ),
                           ),
-                        ),
-                        AnimatedOpacity(
-                          opacity: _showCancelIndicator ? 1.0 : 0.6,
-                          duration: const Duration(milliseconds: 200),
-                          child: Icon(
-                            CupertinoIcons.delete,
-                            color: AppColors.onBlurple,
-                            size: 26,
+                          AnimatedOpacity(
+                            opacity: _showCancelIndicator ? 1.0 : 0.6,
+                            duration: const Duration(milliseconds: 200),
+                            child: Icon(
+                              CupertinoIcons.delete,
+                              color: AppColors.onBlurple,
+                              size: 26,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -477,7 +549,9 @@ class VoiceRecordOverlayState extends State<VoiceRecordOverlay>
             right: 0,
             child: Center(
               child: Text(
-                "Отпустите, чтобы отправить",
+                kIsWeb
+                    ? 'Нажмите на стрелку, чтобы отправить'
+                    : 'Отпустите, чтобы отправить',
                 style: AppText.mediumTextStyle.copyWith(
                   color: AppColors.onBlurple,
                 ),

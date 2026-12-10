@@ -1,4 +1,5 @@
-import 'dart:io';
+import 'package:disalive/presentation/widgets/upload_file_image.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:disalive/app/theme/app_theme.dart';
@@ -6,6 +7,7 @@ import 'package:disalive/data/network/domain.dart';
 import 'package:disalive/domain/constants/assets.dart';
 import 'package:disalive/domain/enums/chat_type.dart';
 import 'package:disalive/domain/enums/user_status.dart';
+import 'package:disalive/presentation/widgets/animated_svg_decoration.dart';
 import 'package:disalive/presentation/widgets/status_dot.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -13,7 +15,8 @@ import 'package:shimmer/shimmer.dart';
 
 class BuildAvatar extends StatefulWidget {
   final String? url;
-  final File? file;
+  final String? decorationUrl;
+  final UploadFile? file;
   final double wh;
   final double size;
   final UserStatus? status;
@@ -28,6 +31,7 @@ class BuildAvatar extends StatefulWidget {
   const BuildAvatar({
     super.key,
     this.url,
+    this.decorationUrl,
     this.file,
     this.isBookmark = false,
     this.isGroup = false,
@@ -65,6 +69,14 @@ class _BuildAvatarState extends State<BuildAvatar> {
         (widget.url?.endsWith(AppAssets.defaultGroupImage) ?? false);
 
     final hasStatus = widget.status != null;
+    final hasDecoration =
+        widget.decorationUrl != null &&
+        widget.decorationUrl!.isNotEmpty &&
+        !widget.isGroup &&
+        !widget.isBookmark &&
+        widget.chatType != ChatType.service;
+    final decorationSize = widget.wh * 1.2;
+    final decorationOffset = (widget.wh - decorationSize) / 2;
 
     final notchCenter = Offset(
       widget.wh - widget.statusPosition - widget.statusSize / 2,
@@ -86,6 +98,39 @@ class _BuildAvatarState extends State<BuildAvatar> {
             child: _buildImage(hasValidUrl, hasDefaultImage),
           ),
         ),
+        if (hasDecoration)
+          Positioned(
+            left: decorationOffset,
+            top: decorationOffset,
+            width: decorationSize,
+            height: decorationSize,
+            child: IgnorePointer(
+              child: hasStatus
+                  ? ClipPath(
+                      clipper: _DecorationNotchClipper(
+                        center: Offset(
+                          notchCenter.dx - decorationOffset,
+                          notchCenter.dy - decorationOffset,
+                        ),
+                        radius: notchRadius,
+                      ),
+                      child: AnimatedSvgDecoration(
+                        key: ValueKey(
+                          'avatar_decoration_${widget.decorationUrl}',
+                        ),
+                        url: widget.decorationUrl!,
+                        size: decorationSize,
+                      ),
+                    )
+                  : AnimatedSvgDecoration(
+                      key: ValueKey(
+                        'avatar_decoration_${widget.decorationUrl}',
+                      ),
+                      url: widget.decorationUrl!,
+                      size: decorationSize,
+                    ),
+            ),
+          ),
         if (hasStatus)
           Positioned(
             bottom: widget.statusPosition,
@@ -147,7 +192,7 @@ class _BuildAvatarState extends State<BuildAvatar> {
     }
 
     if (widget.file != null) {
-      return Image.file(
+      return UploadFileImage(
         widget.file!,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) {
@@ -226,4 +271,32 @@ class _CircleClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+/// Вырезает только "укус" под индикатор статуса из области украшения,
+/// сохраняя выступающие за круг аватара элементы (ушки, корону, частицы).
+class _DecorationNotchClipper extends CustomClipper<Path> {
+  const _DecorationNotchClipper({required this.center, required this.radius});
+
+  final Offset center;
+  final double radius;
+
+  @override
+  Path getClip(Size size) {
+    // Берём область с запасом, чтобы анимированные элементы (scale/translate)
+    // не обрезались по границам квадрата, а вырезался только кружок статуса.
+    const pad = 40.0;
+    final outer = Path()
+      ..addRect(
+        Rect.fromLTRB(-pad, -pad, size.width + pad, size.height + pad),
+      );
+    final notch = Path()
+      ..addOval(Rect.fromCircle(center: center, radius: radius));
+    return Path.combine(PathOperation.difference, outer, notch);
+  }
+
+  @override
+  bool shouldReclip(covariant _DecorationNotchClipper oldClipper) {
+    return oldClipper.center != center || oldClipper.radius != radius;
+  }
 }

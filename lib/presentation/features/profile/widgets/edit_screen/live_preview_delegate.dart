@@ -1,12 +1,11 @@
 // --- ДЕЛЕГАТ ДЛЯ ЖИВОГО ПРЕДПРОСМОТРА (Без изменений, он уже идеален) ---
-import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/presentation/features/profile/items/badge_item.dart';
 import 'package:disalive/presentation/features/profile/widgets/profile_avatar.dart';
 import 'package:disalive/presentation/features/profile/widgets/profile_banner.dart';
 import 'package:disalive/presentation/features/profile/widgets/profile_thoughts_bubble.dart';
-import 'package:disalive/presentation/widgets/custom_divider.dart';
 import 'package:flutter/cupertino.dart';
 
 import '../../../../../domain/models/badge.dart';
@@ -17,9 +16,10 @@ class LivePreviewDelegate extends SliverPersistentHeaderDelegate {
   final String username;
   final String aboutMe;
   final String myThink;
-  final File? avatarFile;
+  final UploadFile? avatarFile;
   final String? avatarUrl;
-  final File? bannerFile;
+  final String? avatarDecorationUrl;
+  final UploadFile? bannerFile;
   final String? bannerUrl;
   final Color bannerColor;
   final Color mainColor;
@@ -36,6 +36,7 @@ class LivePreviewDelegate extends SliverPersistentHeaderDelegate {
     required this.myThink,
     required this.avatarFile,
     required this.avatarUrl,
+    this.avatarDecorationUrl,
     required this.bannerFile,
     required this.bannerUrl,
     required this.bannerColor,
@@ -137,6 +138,7 @@ class LivePreviewDelegate extends SliverPersistentHeaderDelegate {
                     children: [
                       ProfileAvatar(
                         url: avatarFile != null ? null : avatarUrl,
+                        decorationUrl: avatarDecorationUrl,
                         file: avatarFile,
                         wh: avatarSize,
                         size: avatarSize * 0.5,
@@ -212,7 +214,7 @@ class LivePreviewDelegate extends SliverPersistentHeaderDelegate {
                           style: AppText.lowTextStyle.copyWith(
                             color: AppColors.white.withValues(alpha: 0.95),
                             height: 1.4, // Улучшенная читаемость
-                            fontWeight: FontWeight.w600
+                            fontWeight: FontWeight.w600,
                           ),
                           maxLines: 4,
                           overflow: TextOverflow.ellipsis,
@@ -282,6 +284,7 @@ class LivePreviewDelegate extends SliverPersistentHeaderDelegate {
         oldDelegate.avatarFile?.path != avatarFile?.path ||
         oldDelegate.bannerFile?.path != bannerFile?.path ||
         oldDelegate.avatarUrl != avatarUrl ||
+        oldDelegate.avatarDecorationUrl != avatarDecorationUrl ||
         oldDelegate.bannerUrl != bannerUrl;
   }
 }

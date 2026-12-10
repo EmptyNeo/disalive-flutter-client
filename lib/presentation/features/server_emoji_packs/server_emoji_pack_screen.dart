@@ -1,4 +1,5 @@
-import 'dart:io';
+import 'package:disalive/presentation/widgets/upload_file_image.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/app/theme/app_theme.dart';
@@ -37,7 +38,7 @@ class ServerEmojiPackScreen extends StatefulWidget {
 
 class _ServerEmojiPackScreenState extends State<ServerEmojiPackScreen> {
   final TextEditingController _nameController = TextEditingController();
-  File? _selectedFile;
+  UploadFile? _selectedFile;
   String? _selectedFileName;
   bool _uploadPending = false;
   bool _removeBackground = true;
@@ -378,7 +379,7 @@ class _ServerEmojiPackScreenState extends State<ServerEmojiPackScreen> {
                       width: double.infinity,
                       color: AppColors.lightGrey,
                       alignment: Alignment.center,
-                      child: Image.file(
+                      child: UploadFileImage(
                         _selectedFile!,
                         fit: BoxFit.contain,
                         errorBuilder: (_, _, _) => Icon(

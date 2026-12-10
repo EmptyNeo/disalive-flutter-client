@@ -36,7 +36,12 @@ class RequestItem extends StatelessWidget {
       ),
       child: Row(
         children: [
-          BuildAvatar(url: user?.urlAvatar, wh: 36, size: 18),
+          BuildAvatar(
+            url: user?.urlAvatar,
+            decorationUrl: user?.avatarDecorationUrl,
+            wh: 36,
+            size: 18,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

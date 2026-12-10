@@ -236,6 +236,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 BuildAvatar(
                   url: user.pathImage,
+                  decorationUrl: user.avatarDecorationUrl,
                   wh: 32,
                   size: 22,
                   status: user.status,

@@ -10,7 +10,7 @@ void main() {
     tester,
   ) async {
     const user = UserModel(username: 'alex', displayName: 'Alex');
-    const link = 'https://disalive.ru/app/#profiles/alex';
+    const link = 'https://disalive.ru/profile/?username=alex';
     String? copied;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -40,11 +40,12 @@ void main() {
 
     expect(find.byType(QrImageView), findsOneWidget);
     expect(find.text(link), findsOneWidget);
+    final sheet = find
+        .ancestor(of: find.byType(QrImageView), matching: find.byType(ClipRRect))
+        .first;
     expect(
-      tester.getSize(find.byType(CupertinoPopupSurface)).width,
-      MediaQuery.sizeOf(
-        tester.element(find.byType(CupertinoPopupSurface)),
-      ).width,
+      tester.getSize(sheet).width,
+      MediaQuery.sizeOf(tester.element(sheet)).width,
     );
 
     await tester.tap(find.text('Скопировать ссылку'));
@@ -53,5 +54,16 @@ void main() {
     expect(copied, link);
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
+  });
+
+  test('profileUrl uses Domain.imageDomain with username query parameter', () {
+    expect(
+      ProfileQrSheet.profileUrl('alex.smith'),
+      'https://disalive.ru/profile/?username=alex.smith',
+    );
+    expect(
+      ProfileQrSheet.profileUrl('alex&bob'),
+      'https://disalive.ru/profile/?username=alex%26bob',
+    );
   });
 }

@@ -94,6 +94,7 @@ class DirectProfileContent extends StatelessWidget {
                     left: 16,
                     child: ProfileAvatar(
                       url: user.urlAvatar,
+                      decorationUrl: isSoloChat ? null : user.avatarDecorationUrl,
                       status: user.status,
                       isBookmark: isSoloChat,
                       wh: 80,

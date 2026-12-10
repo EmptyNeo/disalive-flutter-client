@@ -1,6 +1,5 @@
-import 'dart:io';
-
 import 'package:bloc/bloc.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'package:dartz/dartz.dart';
 import 'package:disalive/domain/failures/failures.dart';
 import 'package:disalive/domain/models/server_emoji_pack.dart';

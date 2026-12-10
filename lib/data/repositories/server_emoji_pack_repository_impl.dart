@@ -1,5 +1,5 @@
 // lib/data/repositories/server_emoji_pack_repository_impl.dart
-import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'package:dartz/dartz.dart';
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/domain/enums/api_type.dart';
@@ -109,7 +109,7 @@ class ServerEmojiPackRepositoryImpl implements ServerEmojiPackRepository {
   Future<Either<Failure, ServerEmojiPack>> uploadEmoji({
     required int serverId,
     required String name,
-    required File file,
+    required UploadFile file,
     required bool removeBackground,
   }) async {
     return await _httpClient.postMultipart<ServerEmojiPack>(

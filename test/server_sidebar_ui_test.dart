@@ -15,6 +15,7 @@ import 'package:disalive/domain/models/member.dart';
 import 'package:disalive/domain/models/preferred_emoji.dart';
 import 'package:disalive/domain/models/role_member.dart';
 import 'package:disalive/domain/models/server.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'package:disalive/domain/models/user.dart';
 import 'package:disalive/domain/repositories/category_channel_repository.dart';
 import 'package:disalive/domain/repositories/calls_repository.dart';
@@ -281,8 +282,8 @@ class _ServerRepository implements ServerRepository {
     bool isSetNullMainChannel = false,
     int? fkMainRole,
     bool isSetNullMainRole = false,
-    File? avatar,
-    File? banner,
+    UploadFile? avatar,
+    UploadFile? banner,
     bool deleteBanner = false,
     List<String>? tags,
   }) async {

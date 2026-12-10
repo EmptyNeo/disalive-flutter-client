@@ -275,7 +275,13 @@ class _ReactionUserRow extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 7),
     child: Row(
       children: [
-        BuildAvatar(url: user.urlAvatar, wh: 42, size: 24, status: user.status),
+        BuildAvatar(
+          url: user.urlAvatar,
+          decorationUrl: user.avatarDecorationUrl,
+          wh: 42,
+          size: 24,
+          status: user.status,
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

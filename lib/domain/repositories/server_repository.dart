@@ -1,10 +1,28 @@
-import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:dartz/dartz.dart';
 import 'package:disalive/domain/enums/server_type.dart';
 import 'package:disalive/domain/failures/failures.dart';
 import 'package:disalive/domain/models/server.dart';
 import 'package:disalive/domain/models/server_tag.dart';
+import 'package:equatable/equatable.dart';
+
+class ServerVanityResult extends Equatable {
+  const ServerVanityResult({
+    required this.serverId,
+    this.vanityCode,
+    this.shortUrl,
+    this.inviteUrl,
+  });
+
+  final int serverId;
+  final String? vanityCode;
+  final String? shortUrl;
+  final String? inviteUrl;
+
+  @override
+  List<Object?> get props => [serverId, vanityCode, shortUrl, inviteUrl];
+}
 
 abstract class ServerRepository {
   Future<Either<Failure, String>> requestDeletionCode(int serverId);
@@ -26,8 +44,8 @@ abstract class ServerRepository {
     int isPrivate = 0,
     bool isAdult = false,
     ServerType? category,
-    File? avatar,
-    File? banner,
+    UploadFile? avatar,
+    UploadFile? banner,
     List<String> tags = const [],
   });
 
@@ -43,11 +61,16 @@ abstract class ServerRepository {
     bool isSetNullMainChannel = false,
     int? fkMainRole,
     bool isSetNullMainRole = false,
-    File? avatar,
-    File? banner,
+    UploadFile? avatar,
+    UploadFile? banner,
     bool deleteBanner = false,
     List<String>? tags,
   });
+
+  Future<Either<Failure, ServerVanityResult>> updateVanityCode(
+    int serverId,
+    String? vanityCode,
+  );
 
   List<Server> getCached();
 

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
@@ -9,6 +10,7 @@ class VideoHandler {
 
   /// Генерирует путь к файлу миниатюры (thumbnail) для видео
   static Future<String?> generateThumbnail(String source) async {
+    if (kIsWeb) return null;
     try {
       final tempDir = await getTemporaryDirectory();
 
@@ -29,10 +31,10 @@ class VideoHandler {
 
   /// Создает и инициализирует VideoPlayerController
   static Future<VideoPlayerController> createController(
-      String source,
-      bool isNetwork,
-      ) async {
-    final controller = isNetwork
+    String source,
+    bool isNetwork,
+  ) async {
+    final controller = isNetwork || kIsWeb
         ? VideoPlayerController.networkUrl(Uri.parse(source))
         : VideoPlayerController.file(File(source));
 

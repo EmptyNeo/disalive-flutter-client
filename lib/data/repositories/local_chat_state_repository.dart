@@ -6,6 +6,7 @@ import 'package:disalive/domain/enums/file_content_type.dart';
 import 'package:disalive/domain/enums/file_type.dart';
 import 'package:disalive/domain/models/message.dart';
 import 'package:disalive/domain/models/ui/chat_attachment.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -35,8 +36,14 @@ class ChatDraft {
 
   Map<String, dynamic> toMap() => {
     'text': text,
-    'attachments': attachments.map(_attachmentToMap).toList(),
-    'deletedAttachments': deletedAttachments.map(_attachmentToMap).toList(),
+    'attachments': attachments
+        .where((a) => a.file == null || a.file!.hasNativePath)
+        .map(_attachmentToMap)
+        .toList(),
+    'deletedAttachments': deletedAttachments
+        .where((a) => a.file == null || a.file!.hasNativePath)
+        .map(_attachmentToMap)
+        .toList(),
     if (answerMessage != null)
       'answerMessage': {
         'id': answerMessage!.id,
@@ -64,7 +71,9 @@ class ChatDraft {
 
   static Map<String, dynamic> _attachmentToMap(ChatAttachment attachment) => {
     'id': attachment.id,
-    'path': attachment.file?.path,
+    'path': attachment.file?.hasNativePath == true
+        ? attachment.file!.path
+        : null,
     'url': attachment.url,
     'name': attachment.name,
     'size': attachment.size,
@@ -83,7 +92,7 @@ class ChatDraft {
       final path = map['path'] as String?;
       return ChatAttachment(
         id: map['id'] as int?,
-        file: path == null ? null : File(path),
+        file: path == null || kIsWeb ? null : UploadFile.fromPath(path),
         url: map['url'] as String?,
         name: map['name'] as String? ?? '',
         size: (map['size'] as num?)?.toDouble() ?? 0,
@@ -265,9 +274,11 @@ class LocalChatStateRepository {
       _pending.remove(key);
     }
 
-    final root = await _directoryProvider();
-    final folder = Directory(p.join(root.path, 'chat_drafts', '$id'));
-    if (await folder.exists()) await folder.delete(recursive: true);
+    if (!kIsWeb) {
+      final root = await _directoryProvider();
+      final folder = Directory(p.join(root.path, 'chat_drafts', '$id'));
+      if (await folder.exists()) await folder.delete(recursive: true);
+    }
     _notifyDraftChanged();
   }
 
@@ -285,6 +296,7 @@ class LocalChatStateRepository {
   }
 
   Future<ChatDraft> _copyFiles(int? userId, int chatId, ChatDraft draft) async {
+    if (kIsWeb) return draft;
     if (![
       ...draft.attachments,
       ...draft.deletedAttachments,
@@ -305,7 +317,7 @@ class LocalChatStateRepository {
           result.add(attachment);
           continue;
         }
-        if (!await file.exists()) continue;
+        if (!file.hasNativePath || !await File(file.path).exists()) continue;
         final target = p.isWithin(folder.path, file.path)
             ? file.path
             : p.join(
@@ -313,12 +325,12 @@ class LocalChatStateRepository {
                 '${file.path.hashCode.toUnsigned(32)}_${p.basename(file.path)}',
               );
         if (file.path != target && !await File(target).exists()) {
-          await file.copy(target);
+          await File(file.path).copy(target);
         }
         result.add(
           ChatAttachment(
             id: attachment.id,
-            file: File(target),
+            file: UploadFile.fromPath(target),
             url: attachment.url,
             name: attachment.name,
             size: attachment.size,

@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:convert';
+import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:disalive/data/repositories/local_chat_state_repository.dart';
 import 'package:disalive/domain/enums/file_content_type.dart';
@@ -69,7 +71,7 @@ void main() {
       ChatDraft(
         attachments: [
           ChatAttachment(
-            file: original,
+            file: UploadFile.fromPath(original.path),
             name: 'original.txt',
             size: 10,
             unit: 'Б',
@@ -84,31 +86,34 @@ void main() {
     final restored = LocalChatStateRepository(prefs).getDraft(4, 10);
     expect(restored?.attachments, hasLength(1));
     expect(
-      await restored!.attachments.single.file!.readAsString(),
+      utf8.decode(await restored!.attachments.single.file!.readAsBytes()),
       'attachment',
     );
   });
 
-  test('persists bottom and history action positions across sessions', () async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final storage = LocalChatStateRepository(prefs);
+  test(
+    'persists bottom and history action positions across sessions',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = LocalChatStateRepository(prefs);
 
-    await storage.saveChatPosition(4, 10, const ChatPosition.bottom());
-    await storage.saveChatPosition(
-      4,
-      11,
-      const ChatPosition.historyAction(27, 145),
-    );
+      await storage.saveChatPosition(4, 10, const ChatPosition.bottom());
+      await storage.saveChatPosition(
+        4,
+        11,
+        const ChatPosition.historyAction(27, 145),
+      );
 
-    final reopened = LocalChatStateRepository(prefs);
-    expect(reopened.getChatPosition(4, 10)?.kind, ChatPositionKind.bottom);
-    final action = reopened.getChatPosition(4, 11);
-    expect(action?.kind, ChatPositionKind.historyAction);
-    expect(action?.id, 27);
-    expect(action?.aroundMessageId, 145);
-    expect(reopened.getFirstVisibleMessageId(4, 11), isNull);
-  });
+      final reopened = LocalChatStateRepository(prefs);
+      expect(reopened.getChatPosition(4, 10)?.kind, ChatPositionKind.bottom);
+      final action = reopened.getChatPosition(4, 11);
+      expect(action?.kind, ChatPositionKind.historyAction);
+      expect(action?.id, 27);
+      expect(action?.aroundMessageId, 145);
+      expect(reopened.getFirstVisibleMessageId(4, 11), isNull);
+    },
+  );
 
   test('reads older numeric message positions', () async {
     SharedPreferences.setMockInitialValues({'chat_4_10_position': 91});

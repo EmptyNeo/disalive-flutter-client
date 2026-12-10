@@ -1,4 +1,5 @@
-import 'dart:io';
+import 'package:disalive/presentation/widgets/upload_file_image.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/app/theme/app_theme.dart';
@@ -34,7 +35,7 @@ class _EditGroupScreenState extends State<EditGroupScreen> {
   late final String _initialName;
   late final TextEditingController _nameController;
 
-  File? _selectedAvatarFile;
+  UploadFile? _selectedAvatarFile;
   bool _isAvatarDeleted = false;
   bool _isSaving = false;
   String defaultUrlImage = "/resources/DefaultGroupImage.png";
@@ -224,7 +225,7 @@ class _EditGroupScreenState extends State<EditGroupScreen> {
                       size: _avatarSize * 0.4,
                     )
                   : (_selectedAvatarFile != null
-                        ? Image.file(
+                        ? UploadFileImage(
                             _selectedAvatarFile!,
                             width: _avatarSize,
                             height: _avatarSize,

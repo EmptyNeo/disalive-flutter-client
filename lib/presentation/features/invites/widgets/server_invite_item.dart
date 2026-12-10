@@ -50,7 +50,12 @@ class ServerInviteItem extends StatelessWidget {
         children: [
           Row(
             children: [
-              BuildAvatar(url: user?.urlAvatar, wh: 36, size: 24),
+              BuildAvatar(
+                url: user?.urlAvatar,
+                decorationUrl: user?.avatarDecorationUrl,
+                wh: 36,
+                size: 24,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

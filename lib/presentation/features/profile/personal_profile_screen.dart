@@ -119,6 +119,7 @@ class PersonalProfileScreen extends StatelessWidget {
                             onTap: () => UserStatusSheet.show(context, user),
                             child: ProfileAvatar(
                               url: user.urlAvatar,
+                              decorationUrl: user.avatarDecorationUrl,
                               status: user.status,
                               isBookmark: false,
                               wh: 80,

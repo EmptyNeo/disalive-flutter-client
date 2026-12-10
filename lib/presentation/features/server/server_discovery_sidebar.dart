@@ -24,11 +24,13 @@ class ServerDiscoverySidebar extends StatefulWidget {
     required this.onOpenServer,
     required this.onJoinedServer,
     required this.gridView,
+    this.topTabs,
   });
 
   final ValueChanged<Server> onOpenServer;
   final ValueChanged<Server> onJoinedServer;
   final bool gridView;
+  final Widget? topTabs;
 
   @override
   State<ServerDiscoverySidebar> createState() => _ServerDiscoverySidebarState();
@@ -139,7 +141,7 @@ class _ServerDiscoverySidebarState extends State<ServerDiscoverySidebar> {
 
   Widget _header() => Container(
     width: double.infinity,
-    padding: const EdgeInsets.fromLTRB(18, 20, 0, 16),
+    padding: EdgeInsets.fromLTRB(18, widget.topTabs != null ? 16 : 20, 0, 16),
     decoration: const BoxDecoration(
       borderRadius: BorderRadius.only(topLeft: Radius.circular(28)),
       gradient: LinearGradient(
@@ -151,6 +153,13 @@ class _ServerDiscoverySidebarState extends State<ServerDiscoverySidebar> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (widget.topTabs != null) ...[
+          Padding(
+            padding: const EdgeInsets.only(right: 18),
+            child: widget.topTabs!,
+          ),
+          const SizedBox(height: 14),
+        ],
         Padding(
           padding: const EdgeInsets.only(right: 18),
           child: Text(

@@ -17,6 +17,7 @@ import 'package:disalive/domain/repositories/chat_repository.dart';
 import 'package:disalive/domain/repositories/members_repository.dart';
 import 'package:disalive/domain/repositories/server_repository.dart';
 import 'package:disalive/domain/repositories/user_repository.dart';
+import 'package:disalive/presentation/features/bots/add_bot_to_server_screen.dart';
 import 'package:disalive/presentation/features/chat/bloc/chat_bloc.dart';
 import 'package:disalive/presentation/features/chat/chat_screen.dart';
 import 'package:disalive/presentation/features/calls/bloc/call_bloc.dart';
@@ -413,6 +414,8 @@ class _UserProfileViewState extends State<_UserProfileView> {
         !user.isFriend &&
         !_acceptedFriend &&
         (request != null || user.canSendMeRequest != false);
+    final showAddBotAction =
+        !isSelf && user.isBot && username != null && username.isNotEmpty;
     final showChatAction = !isSelf && user.personalChatId != null;
     if (isSelf || user.id == null) return null;
 
@@ -420,6 +423,18 @@ class _UserProfileViewState extends State<_UserProfileView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (showAddBotAction)
+          _actionButton(
+            'Добавить приложение',
+            CupertinoIcons.plus_app,
+            () => AddBotToServerScreen.open(
+              context,
+              botUsername: username,
+              botName: user.getDisplayName,
+            ),
+            primary: true,
+          ),
+        if (showAddBotAction && showFriendActions) const SizedBox(height: 8),
         if (showFriendActions && incomingRequest) ...[
           _actionButton(
             'Принять',
@@ -447,14 +462,15 @@ class _UserProfileViewState extends State<_UserProfileView> {
             primary: true,
           ),
         if (showChatAction) ...[
-          if (showFriendActions) const SizedBox(height: 8),
+          if (showAddBotAction || showFriendActions) const SizedBox(height: 8),
           _actionButton(
             'Открыть чат',
             CupertinoIcons.chat_bubble_2,
             () => _openChat(user),
           ),
         ],
-        if (showFriendActions || showChatAction) const SizedBox(height: 8),
+        if (showAddBotAction || showFriendActions || showChatAction)
+          const SizedBox(height: 8),
         _actionButton(
           'Пожаловаться',
           CupertinoIcons.flag,

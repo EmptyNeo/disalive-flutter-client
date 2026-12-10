@@ -8,6 +8,7 @@ import 'package:disalive/domain/failures/failures.dart';
 import 'package:disalive/domain/models/role_member.dart';
 import 'package:disalive/domain/models/server.dart';
 import 'package:disalive/domain/models/server_tag.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'package:disalive/domain/repositories/role_member_repository.dart';
 import 'package:disalive/domain/repositories/server_repository.dart';
 import 'package:disalive/domain/services/ws_event_bus.dart';
@@ -66,8 +67,8 @@ class _Servers implements ServerRepository {
     int isPrivate = 0,
     bool isAdult = false,
     ServerType? category,
-    File? avatar,
-    File? banner,
+    UploadFile? avatar,
+    UploadFile? banner,
     List<String> tags = const [],
   }) async {
     savedTags = tags;
@@ -98,8 +99,8 @@ class _Servers implements ServerRepository {
     bool isSetNullMainChannel = false,
     int? fkMainRole,
     bool isSetNullMainRole = false,
-    File? avatar,
-    File? banner,
+    UploadFile? avatar,
+    UploadFile? banner,
     bool deleteBanner = false,
     List<String>? tags,
   }) async {

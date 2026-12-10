@@ -23,6 +23,7 @@ import 'package:disalive/domain/models/responses/symbol_data.dart';
 import 'package:disalive/domain/models/sticker_content.dart';
 import 'package:disalive/domain/models/ui/chat_attachment.dart';
 import 'package:disalive/domain/models/ui/meta_file_message.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'package:disalive/domain/repositories/chat_repository.dart';
 import 'package:disalive/domain/repositories/chat_server_repository.dart';
 import 'package:disalive/domain/repositories/channel_server_repository.dart';
@@ -41,6 +42,7 @@ import 'package:disalive/presentation/features/calls/bloc/call_bloc.dart';
 import 'package:disalive/presentation/features/calls/call_screen.dart';
 import 'package:disalive/presentation/features/calls/widgets/call_activity_banner.dart';
 import 'package:disalive/presentation/features/chat/screens/search_messages_screen.dart';
+import 'package:disalive/presentation/features/bots/bloc/bot_chat_bloc.dart';
 import 'package:disalive/presentation/features/chat/screens/pinned_messages_screen.dart';
 import 'package:disalive/presentation/features/chat/widgets/chat_header.dart';
 import 'package:disalive/presentation/features/chat/widgets/chat_input_area.dart';
@@ -73,7 +75,7 @@ import 'package:disalive/presentation/features/polls/bloc/poll_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mime/mime.dart';
-import 'package:path/path.dart' as p show basename;
+import 'package:flutter/foundation.dart';
 import 'package:photo_manager/photo_manager.dart' show RequestType;
 
 /// Отступ для плавающих хэдера/поля ввода от краёв карточки чата.
@@ -95,6 +97,7 @@ class ChatScreen extends StatefulWidget {
   final ProfileBloc? profileBloc;
   final bool initiallyModerationMuted;
   final String? initialModerationMuteExpiresAt;
+  final String? initialBotStartPayload;
 
   const ChatScreen({
     super.key,
@@ -103,6 +106,7 @@ class ChatScreen extends StatefulWidget {
     this.profileBloc,
     this.initiallyModerationMuted = false,
     this.initialModerationMuteExpiresAt,
+    this.initialBotStartPayload,
   });
 
   static Future<void> openServerChannel(
@@ -196,6 +200,7 @@ class ChatScreen extends StatefulWidget {
     bool isReconnect, {
     EntityAccess? entityAccess,
     ChannelServer? initialChannel,
+    String? initialBotStartPayload,
   }) async {
     if (chat.isGroup && chat.isChatBlocked) {
       await BlockedEntityNotice.show(
@@ -272,6 +277,7 @@ class ChatScreen extends StatefulWidget {
             profileBloc: profileBloc,
             initiallyModerationMuted: chat.member?.isChatMuted ?? false,
             initialModerationMuteExpiresAt: chat.member?.chatMuteExpiresAt,
+            initialBotStartPayload: initialBotStartPayload,
           ),
         ),
       );
@@ -417,6 +423,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   late Chat _currentChat;
+  BotChatBloc? _botChatBloc;
   bool _blockedNoticeOpen = false;
 
   Future<void> _showBlockedAndLeave(
@@ -699,6 +706,27 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
     _messageBloc = context.read<MessageBloc>();
     _chatBloc = context.read<ChatBloc>();
+    if (sl.isRegistered<BotChatBloc>()) {
+      _botChatBloc = sl<BotChatBloc>()
+        ..add(
+          LoadBotChatCommands(
+            chatId: _currentChat.id,
+            isPersonalChat:
+                _channelServerId == null &&
+                (_currentChat.isPersonalChat ||
+                    _currentChat.type == ChatType.personal),
+          ),
+        );
+      if (widget.initialBotStartPayload != null &&
+          widget.initialBotStartPayload!.isNotEmpty) {
+        _botChatBloc!.add(SetBotPendingStart(widget.initialBotStartPayload));
+      }
+      final currentMessages = _messageBloc.state;
+      if (currentMessages is MessageLoaded &&
+          currentMessages.chatId == _currentChat.id) {
+        _botChatBloc!.add(SyncBotChatMessages(currentMessages.messages));
+      }
+    }
     _callParticipantsBloc = CallParticipantsBloc(sl<CallsRepository>());
     if (_currentChat.isSoloChat != true) {
       final serverId = _currentChat.type == ChatType.channel
@@ -1114,6 +1142,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     setState(() {
       _isExtraPanelOpen = !_isExtraPanelOpen;
     });
+    if (_isExtraPanelOpen) {
+      _botChatBloc?.add(const HideBotReplyKeyboard());
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -1250,6 +1281,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       timer.cancel();
     }
     _callParticipantsBloc.close();
+    _botChatBloc?.close();
     _channelReadSubscription?.cancel();
     _channelMessageSubscription?.cancel();
     _channelAccessSubscription?.cancel();
@@ -1287,6 +1319,31 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
       child: MultiBlocListener(
         listeners: [
+          BlocListener<MessageBloc, MessageState>(
+            bloc: _messageBloc,
+            listenWhen: (previous, current) =>
+                current is MessageLoaded && current.chatId == _currentChat.id,
+            listener: (context, state) {
+              if (state is MessageLoaded && state.chatId == _currentChat.id) {
+                _botChatBloc?.add(SyncBotChatMessages(state.messages));
+              }
+            },
+          ),
+          if (_botChatBloc != null)
+            BlocListener<BotChatBloc, BotChatState>(
+              bloc: _botChatBloc,
+              listenWhen: (previous, current) =>
+                  previous.isReplyKeyboardVisible !=
+                      current.isReplyKeyboardVisible ||
+                  previous.shouldShowStartPanel !=
+                      current.shouldShowStartPanel ||
+                  previous.replyKeyboard != current.replyKeyboard,
+              listener: (context, state) {
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => _measureInput(),
+                );
+              },
+            ),
           BlocListener<MessageBloc, MessageState>(
             bloc: _messageBloc,
             listenWhen: (previous, current) {
@@ -1608,74 +1665,16 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                           left: 0,
                           right: 0,
                           bottom: _isExtraPanelOpen ? _extraPanelHeight : 0,
-                          child: ChatInputArea(
-                            key: const ValueKey('chat_input_area'),
-                            chat: _currentChat,
-                            currentUserId: _currentUserId,
-                            canManageMessages: _canManageMessages,
-                            channel: _channel,
-                            serverId: _channelServerId,
-                            inputKey: _inputKey,
-                            textController: _textController,
-                            hasEdit: _hasEdit,
-                            hasAnswer: _hasAnswer,
-                            answerMessage: _answerMessage,
-                            hasNeedSend: _hasNeedSend,
-                            cancelBanner: _cancelBanner,
-                            onSendMessage: _onSendMessage,
-                            onApplyEdit: _onApplyEdit,
-                            inputFocusNode: _inputFocusNode,
-                            isReconnect: isReconnect,
-                            canSendMessages: _canSendMessages,
-                            isModerationMuted: _isModerationMuted,
-                            attachments: _attachments,
-                            onPickAttachment: _pickAttachments,
-                            onRemoveAttachment: (attachment) {
-                              setState(() {
-                                if (!attachment.isNew &&
-                                    attachment.id != null) {
-                                  attachment.isDeleted = true;
-                                  _deletedAttachments.add(attachment);
-                                }
-                                _attachments.remove(attachment);
-                                _scheduleDraftSave();
-                                WidgetsBinding.instance.addPostFrameCallback(
-                                  (_) => _measureInput(),
-                                );
-                              });
-                            },
-                            onUpdateAttachment: (updatedAttachment) {
-                              setState(() {
-                                final index = _attachments.indexWhere((a) {
-                                  if (a.id != null &&
-                                      updatedAttachment.id != null) {
-                                    return a.id == updatedAttachment.id;
-                                  }
-                                  if (a.file != null &&
-                                      updatedAttachment.file != null) {
-                                    return a.file!.path ==
-                                        updatedAttachment.file!.path;
-                                  }
-                                  return false;
-                                });
-                                if (index != -1) {
-                                  _attachments[index] = updatedAttachment;
-                                }
-                                _scheduleDraftSave();
-                              });
-                              WidgetsBinding.instance.addPostFrameCallback(
-                                (_) => _measureInput(),
-                              );
-                            },
-                            onSendVoiceMessage: _onSendVoiceMessage,
-                            onToggleExtraPanel: _toggleExtraPanel,
-                            onHideKeyboard: () {
-                              if (_inputFocusNode.hasFocus) {
-                                _inputFocusNode.unfocus();
-                              }
-                            },
-                            isExtraPanelOpen: _isExtraPanelOpen,
-                          ),
+                          child: _botChatBloc == null
+                              ? _buildChatInputArea(isReconnect, null)
+                              : BlocBuilder<BotChatBloc, BotChatState>(
+                                  bloc: _botChatBloc,
+                                  builder: (context, botChatState) =>
+                                      _buildChatInputArea(
+                                        isReconnect,
+                                        botChatState,
+                                      ),
+                                ),
                         ),
                     ],
                   ),
@@ -1685,6 +1684,83 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildChatInputArea(bool isReconnect, BotChatState? botChatState) {
+    return ChatInputArea(
+      key: const ValueKey('chat_input_area'),
+      chat: _currentChat,
+      currentUserId: _currentUserId,
+      canManageMessages: _canManageMessages,
+      channel: _channel,
+      serverId: _channelServerId,
+      inputKey: _inputKey,
+      textController: _textController,
+      hasEdit: _hasEdit,
+      hasAnswer: _hasAnswer,
+      answerMessage: _answerMessage,
+      hasNeedSend: _hasNeedSend,
+      cancelBanner: _cancelBanner,
+      onSendMessage: _onSendMessage,
+      onApplyEdit: _onApplyEdit,
+      inputFocusNode: _inputFocusNode,
+      isReconnect: isReconnect,
+      canSendMessages: _canSendMessages,
+      isModerationMuted: _isModerationMuted,
+      attachments: _attachments,
+      onPickAttachment: _pickAttachments,
+      onRemoveAttachment: (attachment) {
+        setState(() {
+          if (!attachment.isNew && attachment.id != null) {
+            attachment.isDeleted = true;
+            _deletedAttachments.add(attachment);
+          }
+          _attachments.remove(attachment);
+          _scheduleDraftSave();
+          WidgetsBinding.instance.addPostFrameCallback((_) => _measureInput());
+        });
+      },
+      onUpdateAttachment: (updatedAttachment) {
+        setState(() {
+          final index = _attachments.indexWhere((a) {
+            if (a.id != null && updatedAttachment.id != null) {
+              return a.id == updatedAttachment.id;
+            }
+            if (a.file != null && updatedAttachment.file != null) {
+              return a.file!.path == updatedAttachment.file!.path;
+            }
+            return false;
+          });
+          if (index != -1) {
+            _attachments[index] = updatedAttachment;
+          }
+          _scheduleDraftSave();
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) => _measureInput());
+      },
+      onSendVoiceMessage: _onSendVoiceMessage,
+      onToggleExtraPanel: _toggleExtraPanel,
+      onHideKeyboard: () {
+        if (_inputFocusNode.hasFocus) {
+          _inputFocusNode.unfocus();
+        }
+      },
+      isExtraPanelOpen: _isExtraPanelOpen,
+      botChatState: botChatState,
+      onToggleBotKeyboard: () {
+        final nextVisible = !(botChatState?.isReplyKeyboardVisible ?? false);
+        if (nextVisible) {
+          _inputFocusNode.unfocus();
+          if (_isExtraPanelOpen) {
+            setState(() => _isExtraPanelOpen = false);
+          }
+        }
+        _botChatBloc?.add(const ToggleBotReplyKeyboard());
+      },
+      onHideBotKeyboard: () => _botChatBloc?.add(const HideBotReplyKeyboard()),
+      onBotStart: () => _botChatBloc?.add(const MarkBotChatStarted()),
+      onBotStartCancel: () => _botChatBloc?.add(const CancelBotPendingStart()),
     );
   }
 
@@ -1783,14 +1859,17 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
     if (!mounted) return;
     if (files != null && files.isNotEmpty) {
+      final sizes = await Future.wait(files.map((file) => file.length()));
+      if (!mounted) return;
       setState(() {
-        for (final file in files) {
-          final name = p.basename(file.path);
+        for (var index = 0; index < files.length; index++) {
+          final file = files[index];
+          final name = file.name;
 
-          final mimeType = lookupMimeType(file.path);
+          final mimeType = lookupMimeType(name);
           final fileType = FileType.fromMimeType(mimeType);
 
-          final sizeBytes = file.lengthSync();
+          final sizeBytes = sizes[index];
           (double, String) unit = UtilFile.getFileSizeAndUnit(sizeBytes);
 
           _attachments.add(
@@ -1840,15 +1919,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     var localGeneratedId = message.localGeneratedId ?? IdGenerator.generateId();
 
     final metaNewFiles = <MetaFileMessage>[];
-    final newFilesList = <File>[];
+    final newFilesList = <UploadFile>[];
 
     if (message.attachments != null && message.attachments!.isNotEmpty) {
       for (int i = 0; i < message.attachments!.length; i++) {
         final att = message.attachments![i];
         if (att.pathFile != null && att.pathFile!.isNotEmpty) {
-          final file = File(att.pathFile!);
-          if (file.existsSync()) {
-            newFilesList.add(file);
+          if (!kIsWeb && File(att.pathFile!).existsSync()) {
+            final file = File(att.pathFile!);
+            newFilesList.add(UploadFile.fromPath(file.path));
             metaNewFiles.add(
               MetaFileMessage(
                 index: i,
@@ -1981,21 +2060,21 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _scheduleDraftSave();
   }
 
-  void _onSendVoiceMessage(File file, double durationSeconds) {
+  void _onSendVoiceMessage(UploadFile file, double durationSeconds) async {
     if (!_canSendMessages || _slowModeRemainingSeconds > 0) return;
     final entity = DeterminingContextService.getEntityKey();
     if (entity == null) return;
     _recordSlowModeMessageSent();
     var localGeneratedId = IdGenerator.generateId();
-    final bytes = file.lengthSync();
+    final bytes = await file.length();
     final (sizeVal, sizeUnit) = UtilFile.getFileSizeAndUnit(bytes);
 
     // 🎯 1. Формируем списки для отправки на сервер (как мы делали с обычными файлами)
-    final newFilesList = <File>[file];
+    final newFilesList = <UploadFile>[file];
     final metaNewFilesList = <MetaFileMessage>[
       MetaFileMessage(
         index: 0,
-        name: "Голосовое сообщение.m4a",
+        name: file.name,
         duration: durationSeconds,
         isSpoiler: false,
         deleted: false,
@@ -2016,14 +2095,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         FileMessage(
           id: -1,
           messageId: null,
-          pathFile: file.path,
-          originalName: 'Голосовое сообщение.m4a',
+          pathFile: file.previewUrl ?? file.path,
+          originalName: file.name,
           size: sizeVal,
           unit: sizeUnit,
           fileType: FileType.audio,
           contentType: FileContentType.voice,
           duration: durationSeconds,
           isSpoiler: 0,
+          mimeType: file.mimeType,
         ),
       ],
       newFiles: newFilesList,
@@ -2083,7 +2163,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
     final metaCurrentFiles = <MetaFileMessage>[];
     final metaNewFiles = <MetaFileMessage>[];
-    final newFilesList = <File>[];
+    final newFilesList = <UploadFile>[];
 
     final allAttachments = [..._attachments, ..._deletedAttachments];
 

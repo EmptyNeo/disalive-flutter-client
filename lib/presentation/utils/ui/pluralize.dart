@@ -45,4 +45,9 @@ class Pluralize {
   static String photos(int count) {
     return '$count ${format(count, 'фотография', 'фотографии', 'фотографий')}';
   }
+
+  /// Удобный метод для серверов
+  static String servers(int count) {
+    return '$count ${format(count, 'сервер', 'сервера', 'серверов')}';
+  }
 }

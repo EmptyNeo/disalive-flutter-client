@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:dartz/dartz.dart';
 import 'package:disalive/domain/failures/failures.dart';
@@ -11,7 +11,7 @@ abstract class ChatRepository {
 
   Future<Either<Failure, bool>> update(
     int chatId,
-    File? image,
+    UploadFile? image,
     String name,
     bool deleted,
   );

@@ -89,6 +89,15 @@
                 <data
                     android:host="profiles"
                     android:scheme="disalive" />
+                <data
+                    android:host="invite"
+                    android:scheme="disalive" />
+                <data
+                    android:host="bot"
+                    android:scheme="disalive" />
+                <data
+                    android:host="addstickers"
+                    android:scheme="disalive" />
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

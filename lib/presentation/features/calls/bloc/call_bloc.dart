@@ -384,7 +384,7 @@ class CallBloc extends Bloc<CallEvent, CallState> {
     if (room == null || state.status != CallStatus.connected) return;
     final enabled = !state.screenShareEnabled;
     try {
-      if (enabled && Platform.isAndroid) {
+      if (enabled && !kIsWeb && Platform.isAndroid) {
         // Android 14 требует согласие MediaProjection до старта foreground service.
         if (!await rtc.Helper.requestCapturePermission(fullScreenOnly: true)) {
           return;

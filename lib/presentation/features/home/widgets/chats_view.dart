@@ -12,9 +12,9 @@ import 'package:disalive/presentation/features/chat/bloc/chat_bloc.dart';
 import 'package:disalive/presentation/features/chat/chat_screen.dart';
 import 'package:disalive/presentation/features/dm_sidebar/dm_sidebar.dart';
 import 'package:disalive/presentation/features/server/bloc/servers_bloc.dart';
+import 'package:disalive/presentation/features/discovery/discovery_sidebar.dart';
 import 'package:disalive/presentation/features/server/server_content_sidebar.dart';
 import 'package:disalive/presentation/features/server/server_form_screen.dart';
-import 'package:disalive/presentation/features/server/server_discovery_sidebar.dart';
 import 'package:disalive/presentation/features/members/moderation/entity_access_guard.dart';
 import 'package:disalive/presentation/features/server/servers_sidebar.dart';
 import 'package:disalive/presentation/widgets/error_state_view.dart';
@@ -106,8 +106,9 @@ class _ChatsViewState extends State<ChatsView> {
                       gradient: AppColors.backgroundGradient,
                     ),
                     child: _isDiscovering
-                        ? ServerDiscoverySidebar(
+                        ? DiscoverySidebar(
                             gridView: widget.discoveryGridView,
+                            isReconnect: widget.isReconnect,
                             onOpenServer: _openDiscoveredServer,
                             onJoinedServer: (server) => _openDiscoveredServer(
                               server,

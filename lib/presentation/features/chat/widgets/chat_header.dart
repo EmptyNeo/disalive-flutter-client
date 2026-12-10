@@ -222,6 +222,9 @@ class _ChatHeaderState extends State<ChatHeader> {
                         else
                           BuildAvatar(
                             url: chat.urlAvatar,
+                            decorationUrl: chat.isPersonalChat
+                                ? chat.user?.avatarDecorationUrl
+                                : null,
                             chatType: chat.type,
                             wh: 26,
                             size: 20,

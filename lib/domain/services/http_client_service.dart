@@ -1,11 +1,13 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:dartz/dartz.dart';
 import 'package:disalive/data/network/domain.dart';
 import 'package:disalive/domain/enums/api_type.dart';
 import 'package:disalive/domain/services/secure_storage_service.dart';
 import 'package:disalive/domain/services/user_agent_client.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
+import 'package:mime/mime.dart';
 import 'package:disalive/domain/failures/failures.dart';
 import 'package:flutter/foundation.dart'; // Для kIsWeb, если нужно
 
@@ -16,7 +18,8 @@ class HttpClientService {
   HttpClientService({
     http.Client? client,
     required SecureStorageService secureStorage,
-  }) : _client = client ?? UserAgentClient(http.Client()),
+  }) : _client =
+           client ?? (kIsWeb ? http.Client() : UserAgentClient(http.Client())),
        _secureStorage = secureStorage;
 
   Future<Either<Failure, T>> postJson<T>({
@@ -102,7 +105,7 @@ class HttpClientService {
   Future<Either<Failure, T>> postMultipart<T>({
     required String endpoint,
     Map<String, dynamic>? data,
-    required Map<String, List<File?>> files,
+    required Map<String, List<UploadFile?>> files,
     required T Function(dynamic json) fromJson,
     ApiType apiType = ApiType.v1,
     bool requireAuth = true,
@@ -138,13 +141,7 @@ class HttpClientService {
 
         for (final file in fileList) {
           if (file == null) continue;
-          request.files.add(
-            await http.MultipartFile.fromPath(
-              fieldName,
-              file.path,
-              filename: file.uri.pathSegments.last,
-            ),
-          );
+          request.files.add(await _multipartFile(fieldName, file));
         }
       }
 
@@ -167,7 +164,7 @@ class HttpClientService {
   Future<Either<Failure, Uint8List>> postMultipartBytes({
     required String endpoint,
     required Map<String, dynamic> data,
-    required Map<String, List<File?>> files,
+    required Map<String, List<UploadFile?>> files,
     ApiType apiType = ApiType.v1,
     bool requireAuth = true,
   }) async {
@@ -187,9 +184,7 @@ class HttpClientService {
       for (final entry in files.entries) {
         for (final file in entry.value) {
           if (file == null) continue;
-          request.files.add(
-            await http.MultipartFile.fromPath(entry.key, file.path),
-          );
+          request.files.add(await _multipartFile(entry.key, file));
         }
       }
       final response = await http.Response.fromStream(
@@ -373,5 +368,30 @@ class HttpClientService {
 
   void dispose() {
     _client.close();
+  }
+
+  Future<http.MultipartFile> _multipartFile(
+    String fieldName,
+    UploadFile file,
+  ) async {
+    final mimeType =
+        file.mimeType ??
+        lookupMimeType(file.name, headerBytes: file.bytes) ??
+        'application/octet-stream';
+    final contentType = MediaType.parse(mimeType);
+    if (file.hasNativePath) {
+      return http.MultipartFile.fromPath(
+        fieldName,
+        file.path,
+        filename: file.name,
+        contentType: contentType,
+      );
+    }
+    return http.MultipartFile.fromBytes(
+      fieldName,
+      await file.readAsBytes(),
+      filename: file.name,
+      contentType: contentType,
+    );
   }
 }

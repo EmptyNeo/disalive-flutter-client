@@ -181,6 +181,7 @@ class BottomMenu extends StatelessWidget {
               padding: const EdgeInsets.all(2),
               child: BuildAvatar(
                 url: user.urlAvatar,
+                decorationUrl: user.avatarDecorationUrl,
                 wh: 24,
                 size: 16,
                 status: user.status,

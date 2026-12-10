@@ -712,6 +712,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.0"
+  heic_to_png_jpg:
+    dependency: "direct main"
+    description:
+      name: heic_to_png_jpg
+      sha256: "01f1dc02be760d313cc10b74679a34a83fd8736bafe664ffcf8b977fae2a0cd9"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.2"
+  heif_converter:
+    dependency: transitive
+    description:
+      name: heif_converter
+      sha256: "18e77f19ab6f10c4741e19fbc0f22f157e4f4b4cbbcb52c7478b32d301409e2c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.1.0"
   hooks:
     dependency: transitive
     description:
@@ -737,7 +753,7 @@ packages:
     source: hosted
     version: "1.6.0"
   http_parser:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: http_parser
       sha256: "178d74305e7866013777bab2c3d8726205dc5a4dd935297175b19a23a2e66571"

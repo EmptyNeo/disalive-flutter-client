@@ -1,5 +1,5 @@
 // lib/presentation/features/chat/models/chat_attachment.dart
-import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:disalive/domain/enums/file_content_type.dart';
 import 'package:disalive/domain/enums/file_type.dart';
@@ -7,7 +7,7 @@ import 'package:disalive/domain/models/file_message.dart';
 
 class ChatAttachment {
   final int? id; // null, если это новый файл
-  final File? file; // null, если это существующий файл из редактирования
+  final UploadFile? file; // null, если это существующий файл из редактирования
   final String? url;
   final String name;
   final double size; // в байтах

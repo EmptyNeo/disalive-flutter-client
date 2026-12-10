@@ -1,13 +1,13 @@
-import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 
-import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/domain/enums/user_status.dart';
 import 'package:disalive/presentation/widgets/build_avatar.dart';
 import 'package:flutter/cupertino.dart';
 
 class ProfileAvatar extends StatelessWidget {
   final String? url;
-  final File? file;
+  final String? decorationUrl;
+  final UploadFile? file;
   final UserStatus? status;
   final bool isBookmark;
   final double wh;
@@ -17,6 +17,7 @@ class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar({
     super.key,
     this.url,
+    this.decorationUrl,
     this.file,
     this.status,
     this.isBookmark = false,
@@ -29,14 +30,12 @@ class ProfileAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: colorOutline,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: colorOutline, shape: BoxShape.circle),
       child: BuildAvatar(
         wh: wh,
         size: size,
         url: url,
+        decorationUrl: decorationUrl,
         file: file,
         isBookmark: isBookmark,
         status: status,

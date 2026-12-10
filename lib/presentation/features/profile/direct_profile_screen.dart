@@ -2,6 +2,7 @@
 import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/domain/models/chat.dart';
 import 'package:disalive/domain/models/media_filter_item.dart';
+import 'package:disalive/presentation/features/bots/add_bot_to_server_screen.dart';
 import 'package:disalive/presentation/features/chat/bloc/chat_bloc.dart';
 import 'package:disalive/presentation/features/profile/widgets/direct_profile_content.dart';
 import 'package:disalive/presentation/features/profile/widgets/media_stats_section.dart';
@@ -87,6 +88,41 @@ class DirectProfileScreenState extends State<DirectProfileScreen> {
                             user: _chat.user!,
                             isSoloChat: widget.chat.isSoloChat ?? false,
                             chatId: _chat.id,
+                            actions:
+                                _chat.user!.isBot &&
+                                    _chat.user!.username?.isNotEmpty == true
+                                ? CupertinoButton(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 10,
+                                    ),
+                                    color: AppColors.blurple,
+                                    borderRadius: BorderRadius.circular(12),
+                                    onPressed: () => AddBotToServerScreen.open(
+                                      context,
+                                      botUsername: _chat.user!.username!,
+                                      botName: _chat.user!.getDisplayName,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.max,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          CupertinoIcons.plus_app,
+                                          size: 18,
+                                          color: AppColors.white,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          'Добавить приложение',
+                                          style: AppText.mediumTextStyle
+                                              .copyWith(color: AppColors.white),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : null,
                             onMediaCategoryTap: widget.onMediaCategoryTap,
                             onGroupTap: widget.onGroupTap,
                             onServerTap: widget.onServerTap,

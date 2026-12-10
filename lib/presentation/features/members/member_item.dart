@@ -118,6 +118,7 @@ class _MemberItemState extends State<MemberItem> {
           children: [
             BuildAvatar(
               url: user.urlAvatar,
+              decorationUrl: user.avatarDecorationUrl,
               wh: 32,
               size: 22,
               status: widget.member.user?.status,

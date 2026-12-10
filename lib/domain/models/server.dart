@@ -11,6 +11,7 @@ class Server extends Equatable {
   final int? id;
   final int? fkOwner;
   final String? name;
+  final String? vanityCode;
   final String? description;
   final String? pathAvatar;
   final String? pathBanner;
@@ -41,6 +42,7 @@ class Server extends Equatable {
     this.id,
     this.fkOwner,
     this.name,
+    this.vanityCode,
     this.description,
     this.pathAvatar,
     this.pathBanner,
@@ -94,6 +96,10 @@ class Server extends Equatable {
       id: map['id'],
       fkOwner: map['fkOwner'],
       name: map['name'],
+      vanityCode:
+          (map['vanityCode'] as String?)?.trim().isNotEmpty == true
+          ? (map['vanityCode'] as String).trim()
+          : null,
       description: map['description'] as String?,
       pathAvatar: map['pathAvatar'],
       pathBanner: map['pathBanner'],
@@ -142,6 +148,7 @@ class Server extends Equatable {
       if (id != null) 'id': id,
       if (fkOwner != null) 'fkOwner': fkOwner,
       if (name != null) 'name': name,
+      'vanityCode': vanityCode,
       'description': description,
       if (pathAvatar != null) 'pathAvatar': pathAvatar,
       'pathBanner': pathBanner,
@@ -175,6 +182,8 @@ class Server extends Equatable {
     int? id,
     int? fkOwner,
     String? name,
+    String? vanityCode,
+    bool clearVanityCode = false,
     String? description,
     bool clearDescription = false,
     String? pathAvatar,
@@ -206,6 +215,7 @@ class Server extends Equatable {
       id: id ?? this.id,
       fkOwner: fkOwner ?? this.fkOwner,
       name: name ?? this.name,
+      vanityCode: clearVanityCode ? null : (vanityCode ?? this.vanityCode),
       description: clearDescription ? null : (description ?? this.description),
       pathAvatar: pathAvatar ?? this.pathAvatar,
       pathBanner: pathBanner ?? this.pathBanner,
@@ -252,6 +262,7 @@ class Server extends Equatable {
     id,
     fkOwner,
     name,
+    vanityCode,
     description,
     pathAvatar,
     pathBanner,

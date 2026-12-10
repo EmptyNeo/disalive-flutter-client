@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:dartz/dartz.dart';
 import 'package:disalive/data/repositories/local_chat_state_repository.dart';
@@ -86,7 +87,7 @@ void main() {
         text: 'Не отправлено',
         attachments: [
           ChatAttachment(
-            file: original,
+            file: UploadFile.fromPath(original.path),
             name: 'photo.jpg',
             size: 3,
             unit: 'Б',

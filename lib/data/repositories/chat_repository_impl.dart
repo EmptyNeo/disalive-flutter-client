@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:dartz/dartz.dart';
 import 'package:disalive/app/di/di.dart';
@@ -60,7 +60,7 @@ class ChatRepositoryImpl implements ChatRepository {
   @override
   Future<Either<Failure, bool>> update(
     int chatId,
-    File? image,
+    UploadFile? image,
     String name,
     bool deleted,
   ) async {
@@ -68,7 +68,7 @@ class ChatRepositoryImpl implements ChatRepository {
         ? {
             'image': [image],
           }
-        : <String, List<File?>>{};
+        : <String, List<UploadFile?>>{};
 
     final result = await _httpClient.postMultipart<bool>(
       endpoint: 'chats/update.php',

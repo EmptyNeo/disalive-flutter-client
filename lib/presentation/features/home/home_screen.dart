@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/app/theme/app_theme.dart';
@@ -16,6 +17,7 @@ import 'package:disalive/presentation/features/appeals/bloc/appeal_bloc.dart';
 import 'package:disalive/domain/repositories/appeal_repository.dart';
 import 'package:disalive/domain/repositories/chat_repository.dart';
 import 'package:disalive/domain/repositories/server_repository.dart';
+import 'package:disalive/domain/repositories/avatar_decoration_repository.dart';
 import 'package:disalive/domain/repositories/calls_repository.dart';
 import 'package:disalive/domain/repositories/chat_server_repository.dart';
 import 'package:disalive/domain/repositories/gifs_repository.dart';
@@ -144,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _checkForUpdates() async {
-    if (_checkedForUpdates || !Platform.isAndroid) return;
+    if (_checkedForUpdates || kIsWeb || !Platform.isAndroid) return;
     _checkedForUpdates = true;
     try {
       final package = await PackageInfo.fromPlatform();
@@ -286,6 +288,9 @@ class _HomeScreenState extends State<HomeScreen> {
             final auth = context.read<AuthBloc>().state;
             if (auth is! AuthAuthenticated || !auth.accountBanned) {
               bloc.add(GetProfile(userResponseType: UserResponseType.user));
+              if (sl.isRegistered<AvatarDecorationRepository>()) {
+                unawaited(sl<AvatarDecorationRepository>().getAvailable());
+              }
             }
             return bloc;
           },
@@ -376,7 +381,7 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (scopeContext) {
           HomeScreen.scopeContext = scopeContext;
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            PushNotificationService().openPendingNotification();
+            if (!kIsWeb) PushNotificationService().openPendingNotification();
           });
           return MultiBlocListener(
             listeners: [

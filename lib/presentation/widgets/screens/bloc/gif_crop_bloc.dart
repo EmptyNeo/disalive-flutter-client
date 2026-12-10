@@ -1,15 +1,13 @@
-import 'dart:io';
-
 import 'package:bloc/bloc.dart';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'package:disalive/domain/repositories/gifs_repository.dart';
-import 'package:path_provider/path_provider.dart';
 
 sealed class GifCropEvent {}
 
 class GifCropRequested extends GifCropEvent {
   GifCropRequested(this.image, this.x, this.y, this.width, this.height);
 
-  final File image;
+  final UploadFile image;
   final int x;
   final int y;
   final int width;
@@ -22,7 +20,7 @@ class GifCropState {
   const GifCropState(this.status, {this.file, this.error});
 
   final GifCropStatus status;
-  final File? file;
+  final UploadFile? file;
   final String? error;
 }
 
@@ -39,28 +37,15 @@ class GifCropBloc extends Bloc<GifCropEvent, GifCropState> {
         height: event.height,
       );
       if (emit.isDone) return;
-      await result.fold(
-        (failure) async =>
+      result.fold(
+        (failure) =>
             emit(GifCropState(GifCropStatus.failure, error: failure.message)),
-        (bytes) async {
-          try {
-            final dir = await getTemporaryDirectory();
-            final file = File(
-              '${dir.path}/cropped_gif_${DateTime.now().microsecondsSinceEpoch}.gif',
-            );
-            await file.writeAsBytes(bytes);
-            if (emit.isDone) return;
-            emit(GifCropState(GifCropStatus.success, file: file));
-          } catch (_) {
-            if (emit.isDone) return;
-            emit(
-              const GifCropState(
-                GifCropStatus.failure,
-                error: 'Не удалось сохранить GIF',
-              ),
-            );
-          }
-        },
+        (bytes) => emit(
+          GifCropState(
+            GifCropStatus.success,
+            file: UploadFile.fromBytes(bytes, name: 'cropped.gif'),
+          ),
+        ),
       );
     });
   }

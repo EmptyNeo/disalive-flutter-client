@@ -58,6 +58,7 @@ class ProfileCommentItem extends StatelessWidget {
                       wh: 32,
                       size: 16,
                       url: comment.author?.urlAvatar,
+                      decorationUrl: comment.author?.avatarDecorationUrl,
                     )
                   else
                     Icon(

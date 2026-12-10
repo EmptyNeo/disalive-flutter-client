@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'package:dartz/dartz.dart';
 import 'package:disalive/domain/failures/failures.dart';
 import 'package:disalive/domain/models/responses/install_server_emoji_pack.dart';
@@ -30,7 +30,7 @@ abstract class ServerEmojiPackRepository {
   Future<Either<Failure, ServerEmojiPack>> uploadEmoji({
     required int serverId,
     required String name,
-    required File file,
+    required UploadFile file,
     required bool removeBackground,
   });
 }

@@ -120,6 +120,9 @@ class _ChatItemState extends State<ChatItem> {
           children: [
             BuildAvatar(
               url: chat.urlAvatar,
+              decorationUrl: chat.isPersonalChat
+                  ? chat.user?.avatarDecorationUrl
+                  : null,
               chatType: chat.type,
               isBookmark: chat.isSoloChat ?? false,
               isGroup: chat.isGroup,

@@ -11,7 +11,7 @@ class PipService {
   static bool _initialized = false;
 
   static void initialize() {
-    if (_initialized || !Platform.isAndroid) return;
+    if (_initialized || kIsWeb || !Platform.isAndroid) return;
     _initialized = true;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'onPiPModeChanged') {
@@ -21,7 +21,7 @@ class PipService {
   }
 
   static Future<bool> get isSupported async {
-    if (!Platform.isAndroid) return false;
+    if (kIsWeb || !Platform.isAndroid) return false;
     try {
       return await _channel.invokeMethod<bool>('isPipSupported') ?? false;
     } on PlatformException {
@@ -30,7 +30,7 @@ class PipService {
   }
 
   static Future<bool> get isAllowed async {
-    if (!Platform.isAndroid) return false;
+    if (kIsWeb || !Platform.isAndroid) return false;
     try {
       return await _channel.invokeMethod<bool>('isPipAllowed') ?? false;
     } on PlatformException {
@@ -39,7 +39,7 @@ class PipService {
   }
 
   static Future<bool> openSettings() async {
-    if (!Platform.isAndroid) return false;
+    if (kIsWeb || !Platform.isAndroid) return false;
     try {
       return await _channel.invokeMethod<bool>('openPipSettings') ?? false;
     } on PlatformException catch (error) {
@@ -49,7 +49,7 @@ class PipService {
   }
 
   static Future<void> setCallActive(bool active) async {
-    if (!Platform.isAndroid) return;
+    if (kIsWeb || !Platform.isAndroid) return;
     initialize();
     try {
       await _channel.invokeMethod<void>('setCallActive', active);
@@ -59,7 +59,7 @@ class PipService {
   }
 
   static Future<void> startCallService() async {
-    if (!Platform.isAndroid) return;
+    if (kIsWeb || !Platform.isAndroid) return;
     try {
       await _channel.invokeMethod<void>('startCallService');
     } on PlatformException catch (error) {
@@ -68,7 +68,7 @@ class PipService {
   }
 
   static Future<void> stopCallService() async {
-    if (!Platform.isAndroid) return;
+    if (kIsWeb || !Platform.isAndroid) return;
     try {
       await _channel.invokeMethod<void>('stopCallService');
     } on PlatformException catch (error) {

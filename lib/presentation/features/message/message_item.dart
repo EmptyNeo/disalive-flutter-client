@@ -182,6 +182,7 @@ class MessageItem extends StatelessWidget {
                 },
                 child: BuildAvatar(
                   url: message.user?.pathImage,
+                  decorationUrl: message.user?.avatarDecorationUrl,
                   wh: 26,
                   size: 16,
                 ),
@@ -259,6 +260,8 @@ class MessageItem extends StatelessWidget {
                         children: [
                           BuildAvatar(
                             url: message.forwardMessage?.user?.pathImage,
+                            decorationUrl:
+                                message.forwardMessage?.user?.avatarDecorationUrl,
                             wh: 16,
                             size: 10,
                           ),

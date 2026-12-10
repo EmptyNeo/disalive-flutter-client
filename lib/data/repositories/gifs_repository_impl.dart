@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 import 'dart:typed_data';
 import "package:dartz/dartz.dart";
 import "package:disalive/app/di/di.dart";
@@ -15,7 +15,7 @@ class GifsRepositoryImpl extends GifsRepository {
 
   @override
   Future<Either<Failure, Uint8List>> crop(
-    File image, {
+    UploadFile image, {
     required int x,
     required int y,
     required int width,

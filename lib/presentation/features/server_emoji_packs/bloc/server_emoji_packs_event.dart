@@ -28,7 +28,7 @@ class CreateServerEmojiPack extends ServerEmojiPacksEvent {
 class UploadServerEmoji extends ServerEmojiPacksEvent {
   final int serverId;
   final String name;
-  final File file;
+  final UploadFile file;
   final bool removeBackground;
 
   const UploadServerEmoji({

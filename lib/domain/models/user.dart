@@ -1,12 +1,15 @@
 // lib/domain/models/user.dart
-import 'dart:io';
+import 'package:disalive/domain/models/upload_file.dart';
 
+import 'package:disalive/app/di/di.dart';
 import 'package:disalive/data/network/domain.dart';
+import 'package:disalive/domain/models/avatar_decoration.dart';
 import 'package:disalive/domain/models/badge.dart';
 import 'package:disalive/domain/models/badge_user.dart';
 import 'package:disalive/domain/models/friend_request.dart';
 import 'package:disalive/domain/models/role_member.dart';
 import 'package:disalive/domain/models/server.dart';
+import 'package:disalive/domain/repositories/avatar_decoration_repository.dart';
 import 'package:disalive/presentation/utils/data_parser.dart';
 import 'package:equatable/equatable.dart';
 import 'package:disalive/domain/enums/user_status.dart';
@@ -50,14 +53,17 @@ class UserModel extends Equatable {
   final List<BadgeUserModel>? badges;
   final int? fkMainBadge;
   final BadgeModel? mainBadge;
+  final int? fkAvatarDecoration;
+  final AvatarDecoration? avatarDecoration;
+  final bool changeAvatarDecoration;
   final int? featuredServerId;
   final Server? featuredServer;
   final bool changeFeaturedServer;
   final RoleMember? role;
   final bool? isNsfw;
   final bool? hasFcm;
-  final File? fileAvatar;
-  final File? fileBanner;
+  final UploadFile? fileAvatar;
+  final UploadFile? fileBanner;
   final bool? deleteAvatar;
   final bool? deleteBanner;
 
@@ -100,6 +106,9 @@ class UserModel extends Equatable {
     this.badges,
     this.fkMainBadge,
     this.mainBadge,
+    this.fkAvatarDecoration,
+    this.avatarDecoration,
+    this.changeAvatarDecoration = false,
     this.featuredServerId,
     this.featuredServer,
     this.changeFeaturedServer = false,
@@ -113,6 +122,22 @@ class UserModel extends Equatable {
   });
 
   factory UserModel.fromMap(Map<String, dynamic> map) {
+    final parsedDecoration = map['avatarDecoration'] is Map
+        ? AvatarDecoration.fromMap(
+            Map<String, dynamic>.from(map['avatarDecoration'] as Map),
+          )
+        : null;
+    if (parsedDecoration != null &&
+        parsedDecoration.id > 0 &&
+        sl.isRegistered<AvatarDecorationRepository>()) {
+      sl<AvatarDecorationRepository>().cacheDecorations([parsedDecoration]);
+    }
+    final fkAvatarDecoration =
+        DataParser.parseInt(map['fkAvatarDecoration']) ??
+        (parsedDecoration != null && parsedDecoration.id > 0
+            ? parsedDecoration.id
+            : null);
+
     return UserModel(
       id: map['id'],
       rolePrefix: map['rolePrefix'],
@@ -165,6 +190,8 @@ class UserModel extends Equatable {
       mainBadge: map['mainBadge'] != null
           ? BadgeModel.fromMap(map['mainBadge'] as Map<String, dynamic>)
           : null,
+      fkAvatarDecoration: fkAvatarDecoration,
+      avatarDecoration: parsedDecoration,
       featuredServerId: DataParser.parseInt(map['featuredServerId']),
       featuredServer: map['featuredServer'] is Map
           ? Server.fromMap(
@@ -223,6 +250,12 @@ class UserModel extends Equatable {
       if (badges != null) 'badges': badges?.map((e) => e.toMap()).toList(),
       if (fkMainBadge != null) 'fkMainBadge': fkMainBadge,
       if (mainBadge != null) 'mainBadge': mainBadge?.toMap(),
+      if (changeAvatarDecoration)
+        'fkAvatarDecoration': fkAvatarDecoration ?? 0
+      else if (fkAvatarDecoration != null)
+        'fkAvatarDecoration': fkAvatarDecoration,
+      if (avatarDecoration != null)
+        'avatarDecoration': avatarDecoration!.toMap(),
       if (changeFeaturedServer) 'featuredServerId': featuredServerId ?? 0,
       if (role != null) 'role': role?.toMap(),
       if (deleteAvatar != null) 'deleteAvatar': deleteAvatar ?? false ? 1 : 0,
@@ -230,7 +263,7 @@ class UserModel extends Equatable {
     };
   }
 
-  Map<String, List<File?>> toMapFiles() {
+  Map<String, List<UploadFile?>> toMapFiles() {
     return {
       if (fileAvatar != null) "avatar": [fileAvatar],
       if (fileBanner != null) "banner": [fileBanner],
@@ -277,13 +310,17 @@ class UserModel extends Equatable {
     List<BadgeUserModel>? badges,
     int? fkMainBadge,
     BadgeModel? mainBadge,
+    int? fkAvatarDecoration,
+    AvatarDecoration? avatarDecoration,
+    bool clearAvatarDecoration = false,
+    bool changeAvatarDecoration = false,
     int? featuredServerId,
     Server? featuredServer,
     bool clearFeaturedServer = false,
     bool changeFeaturedServer = false,
     RoleMember? role,
-    File? fileAvatar,
-    File? fileBanner,
+    UploadFile? fileAvatar,
+    UploadFile? fileBanner,
     bool? deleteAvatar,
     bool? deleteBanner,
     bool? hasFcm,
@@ -329,6 +366,13 @@ class UserModel extends Equatable {
       badges: badges ?? this.badges,
       fkMainBadge: fkMainBadge ?? this.fkMainBadge,
       mainBadge: mainBadge ?? this.mainBadge,
+      fkAvatarDecoration: clearAvatarDecoration
+          ? null
+          : fkAvatarDecoration ?? this.fkAvatarDecoration,
+      avatarDecoration: clearAvatarDecoration
+          ? null
+          : avatarDecoration ?? this.avatarDecoration,
+      changeAvatarDecoration: changeAvatarDecoration,
       featuredServerId: clearFeaturedServer
           ? null
           : featuredServerId ?? this.featuredServerId,
@@ -361,6 +405,20 @@ class UserModel extends Equatable {
 
   String get urlAvatar => Domain.transformUrl(pathImage);
 
+  AvatarDecoration? get resolvedAvatarDecoration {
+    if (avatarDecoration != null && avatarDecoration!.id > 0) {
+      return avatarDecoration;
+    }
+    if (fkAvatarDecoration != null &&
+        fkAvatarDecoration! > 0 &&
+        sl.isRegistered<AvatarDecorationRepository>()) {
+      return sl<AvatarDecorationRepository>().getByIdCached(fkAvatarDecoration);
+    }
+    return null;
+  }
+
+  String? get avatarDecorationUrl => resolvedAvatarDecoration?.imageUrl;
+
   String get getDisplayName => displayName ?? 'Пользователь';
 
   String get getDateRegistration => dateRegistration ?? 'N/A';
@@ -382,6 +440,8 @@ class UserModel extends Equatable {
     personalChatId,
     friendRequest,
     mainBadge,
+    fkAvatarDecoration,
+    avatarDecoration,
     featuredServerId,
     featuredServer,
     role,
