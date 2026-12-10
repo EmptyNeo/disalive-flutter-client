@@ -18,6 +18,7 @@ class ThemeCubit extends Cubit<ThemeState> {
         ThemeState(
           themeData: AppTheme.darkTheme,
           themeMode: AppThemeMode.system,
+          winterEffectsEnabled: true,
         ),
       );
 
@@ -26,25 +27,27 @@ class ThemeCubit extends Cubit<ThemeState> {
 
     result.fold(
       (failure) {
-        // Fallback на системную тему при ошибке
         final brightness =
             WidgetsBinding.instance.platformDispatcher.platformBrightness;
         final isDark = brightness == Brightness.dark;
-        _applyTheme(AppThemeMode.system, isDark);
+        _applyTheme(AppThemeMode.system, isDark, winterEffectsEnabled: true);
       },
       (settings) {
         final brightness =
             WidgetsBinding.instance.platformDispatcher.platformBrightness;
         final isSystemDark = brightness == Brightness.dark;
 
-        // Если выбрана системная тема, используем реальную яркость системы
         final isDark = settings.themeMode == AppThemeMode.system
             ? isSystemDark
             : (settings.themeMode == AppThemeMode.dark ||
                   settings.themeMode == AppThemeMode.amoled ||
                   settings.themeMode == AppThemeMode.viceCity);
 
-        _applyTheme(settings.themeMode, isDark);
+        _applyTheme(
+          settings.themeMode,
+          isDark,
+          winterEffectsEnabled: settings.winterEffectsEnabled,
+        );
       },
     );
   }
@@ -62,24 +65,42 @@ class ThemeCubit extends Cubit<ThemeState> {
                 newMode == AppThemeMode.amoled ||
                 newMode == AppThemeMode.viceCity);
 
-      _applyTheme(newMode, isDark);
+      _applyTheme(
+        newMode,
+        isDark,
+        winterEffectsEnabled: settings.winterEffectsEnabled,
+      );
 
       final result = await _settingsRepository.saveSettings(
         AppSettings(
           themeMode: newMode,
           isVoiceHintShown: settings.isVoiceHintShown,
+          winterEffectsEnabled: settings.winterEffectsEnabled,
         ),
       );
 
       result.fold(
         (failure) => null,
-        (_) => emit(ThemeState(themeData: state.themeData, themeMode: newMode)),
+        (_) => emit(state.copyWith(themeMode: newMode)),
       );
     });
   }
 
-  // 🎯 Вспомогательный метод для применения темы
-  void _applyTheme(AppThemeMode mode, bool isDark) {
+  Future<void> setWinterEffectsEnabled(bool enabled) async {
+    emit(state.copyWith(winterEffectsEnabled: enabled));
+    final settingsResult = await _settingsRepository.getSettings();
+    await settingsResult.fold((_) async {}, (settings) async {
+      await _settingsRepository.saveSettings(
+        settings.copyWith(winterEffectsEnabled: enabled),
+      );
+    });
+  }
+
+  void _applyTheme(
+    AppThemeMode mode,
+    bool isDark, {
+    required bool winterEffectsEnabled,
+  }) {
     AppColors.setThemeMode(
       isDark,
       isAmoled: mode == AppThemeMode.amoled,
@@ -108,6 +129,12 @@ class ThemeCubit extends Cubit<ThemeState> {
         break;
     }
 
-    emit(ThemeState(themeData: theme, themeMode: mode));
+    emit(
+      ThemeState(
+        themeData: theme,
+        themeMode: mode,
+        winterEffectsEnabled: winterEffectsEnabled,
+      ),
+    );
   }
 }

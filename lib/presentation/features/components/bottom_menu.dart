@@ -5,6 +5,7 @@ import 'package:disalive/domain/models/user.dart';
 import 'package:disalive/presentation/features/components/widgets/nav_unread_badge.dart';
 import 'package:disalive/presentation/features/profile/widgets/user_status_sheet.dart';
 import 'package:disalive/presentation/widgets/build_avatar.dart';
+import 'package:disalive/presentation/widgets/winter/winter_frost_decorator.dart';
 import 'package:flutter/cupertino.dart';
 
 class BottomMenu extends StatelessWidget {
@@ -28,10 +29,17 @@ class BottomMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      // Изменил на 32, чтобы совпадало с высотой 64 (идеальная пилюля)
-      // и с радиусом внутреннего Container. Если дизайн требует 24, верните 24.
+    return WinterFrostDecorator(
       borderRadius: BorderRadius.circular(32),
+      showSnowCap: true,
+      showFrost: true,
+      snowCapHeight: 6.5,
+      snowCapInset: 20,
+      frostIntensity: 0.85,
+      child: ClipRRect(
+        // Изменил на 32, чтобы совпадало с высотой 64 (идеальная пилюля)
+        // и с радиусом внутреннего Container. Если дизайн требует 24, верните 24.
+        borderRadius: BorderRadius.circular(32),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: Container(
@@ -106,6 +114,7 @@ class BottomMenu extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 

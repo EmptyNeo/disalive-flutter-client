@@ -7,6 +7,7 @@ import 'package:disalive/presentation/utils/ui/util_text.dart';
 import 'package:disalive/presentation/widgets/build_avatar.dart';
 import 'package:disalive/presentation/widgets/service_verified_badge.dart';
 import 'package:disalive/presentation/widgets/buttons/glass_icon_button.dart';
+import 'package:disalive/presentation/widgets/winter/winter_frost_decorator.dart';
 import 'package:flutter/cupertino.dart';
 
 const double _kFloatingPanelMargin = 8;
@@ -81,40 +82,48 @@ class _ChatHeaderState extends State<ChatHeader> {
               alignment: Alignment.topRight,
               widthFactor: 1,
               heightFactor: 1,
-              child: Container(
-                width: 220,
-                decoration: BoxDecoration(
-                  color: AppColors.lightGrey,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: AppColors.white.withValues(alpha: 0.12),
+              child: WinterFrostDecorator(
+                borderRadius: BorderRadius.circular(16),
+                showSnowCap: true,
+                showFrost: true,
+                snowCapHeight: 6.5,
+                snowCapInset: 10.0,
+                frostIntensity: 0.9,
+                child: Container(
+                  width: 220,
+                  decoration: BoxDecoration(
+                    color: AppColors.lightGrey,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppColors.white.withValues(alpha: 0.12),
+                    ),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x66000000), blurRadius: 18),
+                    ],
                   ),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x66000000), blurRadius: 18),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (widget.onVideoCallTap != null)
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.onVideoCallTap != null)
+                        _menuAction(
+                          CupertinoIcons.videocam_fill,
+                          'Видеозвонок',
+                          widget.hasActiveCall && !widget.isCurrentCall
+                              ? null
+                              : widget.onVideoCallTap,
+                        ),
                       _menuAction(
-                        CupertinoIcons.videocam_fill,
-                        'Видеозвонок',
-                        widget.hasActiveCall && !widget.isCurrentCall
-                            ? null
-                            : widget.onVideoCallTap,
+                        CupertinoIcons.search,
+                        'Поиск',
+                        widget.onSearchTap,
                       ),
-                    _menuAction(
-                      CupertinoIcons.search,
-                      'Поиск',
-                      widget.onSearchTap,
-                    ),
-                    _menuAction(
-                      CupertinoIcons.pin_fill,
-                      'Закреплённые сообщения',
-                      widget.onPinnedTap,
-                    ),
-                  ],
+                      _menuAction(
+                        CupertinoIcons.pin_fill,
+                        'Закреплённые сообщения',
+                        widget.onPinnedTap,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -187,9 +196,16 @@ class _ChatHeaderState extends State<ChatHeader> {
             child: GestureDetector(
               onTap: widget.onTap,
               behavior: HitTestBehavior.opaque,
-              child: ClipRRect(
+              child: WinterFrostDecorator(
                 borderRadius: BorderRadius.circular(32),
-                child: Container(
+                showSnowCap: true,
+                showFrost: true,
+                snowCapHeight: 6.5,
+                snowCapInset: 18,
+                frostIntensity: 0.85,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(32),
+                  child: Container(
                   decoration: BoxDecoration(
                     color: AppColors.lightGrey,
                     borderRadius: BorderRadius.circular(32),
@@ -283,6 +299,7 @@ class _ChatHeaderState extends State<ChatHeader> {
                     ),
                   ),
                 ),
+              ),
               ),
             ),
           ),

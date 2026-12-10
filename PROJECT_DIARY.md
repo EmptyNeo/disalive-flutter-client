@@ -1101,3 +1101,12 @@
   - Загружает и кэширует SVG по URL, разбирает `<style>` (`@keyframes`, `transform-origin`, `scale`, `rotate`, `translateX/Y`, `opacity`, `linear`/`ease-in-out`/`steps(...)`, `delay`, `reverse`, несколько анимаций через запятую, игнорируя `@media (prefers-reduced-motion: reduce)`), разбивает SVG на слои с сохранением `<defs>` и z-order.
   - Анимирует слои через `Ticker` + `Transform` + `Opacity` на 60 FPS (без тикера для статических SVG и с учётом `MediaQuery.maybeDisableAnimationsOf`).
 - Проверка: `dart analyze` без замечаний, все 3 теста `test/avatar_decorations_test.dart` прошли.
+
+
+## 2026-12-10 — зимние эффекты (падающий снег, сугробы и иней)
+
+- В `AppSettings`, `SettingsRepositoryImpl` (`SharedPreferences` ключ `winter_effects_enabled`, по умолчанию `true`), `ThemeState` и `ThemeCubit` (`setWinterEffectsEnabled`) добавлено сохранение и переключение зимних эффектов.
+- Созданы виджеты `SnowfallOverlay` (`lib/presentation/widgets/winter/snowfall_overlay.dart`, плавный падающий снег через `Ticker` + `CustomPainter`, `IgnorePointer`, учёт `disableAnimations`) и `WinterFrostDecorator` (`lib/presentation/widgets/winter/winter_frost_decorator.dart`, волнистый снежный сугроб по верхнему краю и ледяной иней/кристаллы по углам контейнера).
+- `SnowfallOverlay` подключён поверх приложения в `CupertinoApp.builder` (`lib/main.dart`).
+- `WinterFrostDecorator` применён к полю ввода чата (`ChatInputArea`), шапке чата (`ChatHeader`), reply-клавиатуре бота (`BotReplyKeyboardView`), нижнему меню (`BottomMenu`) и карточке переключателя «Зимние эффекты» в `ThemeSettingsScreen`.
+- Проверка: `dart analyze` без замечаний, все 3 теста `test/winter_effects_test.dart` прошли.

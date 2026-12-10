@@ -24,6 +24,7 @@ import 'package:disalive/presentation/features/register/register_screen.dart';
 import 'package:disalive/presentation/features/reset/reset_password_screen.dart';
 import 'package:disalive/presentation/features/stickers/widgets/sticker_pack_view_bottom_sheet.dart';
 import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
+import 'package:disalive/presentation/widgets/winter/snowfall_overlay.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/cupertino.dart';
@@ -210,6 +211,16 @@ class _DisaliveAppState extends State<DisaliveApp> {
                 title: 'Disalive',
                 theme: themeState.themeData,
                 debugShowCheckedModeBanner: false,
+                builder: (context, child) => Stack(
+                  children: [
+                    ?child,
+                    Positioned.fill(
+                      child: SnowfallOverlay(
+                        enabled: themeState.winterEffectsEnabled,
+                      ),
+                    ),
+                  ],
+                ),
                 home: _getPage(authState),
                 routes: {
                   MyRouter.home: (context) => HomeScreen(),

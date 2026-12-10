@@ -1,5 +1,4 @@
 import 'package:dartz/dartz.dart';
-import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/domain/enums/app_theme_mode.dart';
 import 'package:disalive/domain/failures/failures.dart';
 import 'package:disalive/domain/models/app_settings.dart';
@@ -10,6 +9,7 @@ class SettingsRepositoryImpl implements SettingsRepository {
   final SharedPreferences _preferences;
   static const String _keyVoiceHintShown = 'voice_hint_shown';
   static const String _keyThemeMode = 'theme_mode';
+  static const String _keyWinterEffectsEnabled = 'winter_effects_enabled';
 
   SettingsRepositoryImpl(this._preferences);
 
@@ -20,8 +20,14 @@ class SettingsRepositoryImpl implements SettingsRepository {
       final themeMode = AppThemeMode.fromString(
         _preferences.getString(_keyThemeMode) ?? AppThemeMode.dark.value,
       );
+      final winterEffectsEnabled =
+          _preferences.getBool(_keyWinterEffectsEnabled) ?? true;
       return Right(
-        AppSettings(isVoiceHintShown: isShown, themeMode: themeMode),
+        AppSettings(
+          isVoiceHintShown: isShown,
+          themeMode: themeMode,
+          winterEffectsEnabled: winterEffectsEnabled,
+        ),
       );
     } catch (e) {
       return Left(CacheFailure('Failed to load settings: $e'));
@@ -33,6 +39,10 @@ class SettingsRepositoryImpl implements SettingsRepository {
     try {
       await _preferences.setBool(_keyVoiceHintShown, settings.isVoiceHintShown);
       await _preferences.setString(_keyThemeMode, settings.themeMode.value);
+      await _preferences.setBool(
+        _keyWinterEffectsEnabled,
+        settings.winterEffectsEnabled,
+      );
       return const Right(null);
     } catch (e) {
       return Left(CacheFailure('Failed to save settings: $e'));

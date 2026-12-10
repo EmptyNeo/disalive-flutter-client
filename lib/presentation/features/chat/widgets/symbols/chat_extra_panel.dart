@@ -13,6 +13,7 @@ import 'package:disalive/presentation/features/emojis/bloc/preferred_emojis_bloc
 import 'package:disalive/presentation/features/gifs/bloc/gif_bloc.dart';
 import 'package:disalive/presentation/features/stickers/bloc/stickers_pack_bloc.dart';
 import 'package:disalive/presentation/widgets/emoji_text_editing_controller.dart';
+import 'package:disalive/presentation/widgets/winter/winter_frost_decorator.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -220,57 +221,67 @@ class _ChatExtraPanelState extends State<_ChatExtraPanelContent>
       ).animate(_animation),
       child: FadeTransition(
         opacity: _animation,
-        child: Container(
-          height: widget.panel.height,
-          margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-          decoration: BoxDecoration(
-            color: AppColors.lightGrey,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          child: WinterFrostDecorator(
             borderRadius: const BorderRadius.all(Radius.circular(24)),
-            border: Border.all(color: AppColors.divider, width: 0.5),
-            boxShadow: [
-              BoxShadow(
-                color: CupertinoColors.black.withValues(alpha: 0.2),
-                blurRadius: 20,
-                offset: const Offset(0, -5),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: const BorderRadius.all(Radius.circular(24)),
-            child: Column(
-              children: [
-                // Индикатор для свайпа вниз
-                Container(
-                  margin: const EdgeInsets.only(top: 8, bottom: 4),
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.greyple.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(2),
+            showSnowCap: true,
+            showFrost: true,
+            snowCapHeight: 7.5,
+            snowCapInset: 14.0,
+            frostIntensity: 0.9,
+            child: Container(
+              height: widget.panel.height,
+              decoration: BoxDecoration(
+                color: AppColors.lightGrey,
+                borderRadius: const BorderRadius.all(Radius.circular(24)),
+                border: Border.all(color: AppColors.divider, width: 0.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: CupertinoColors.black.withValues(alpha: 0.2),
+                    blurRadius: 20,
+                    offset: const Offset(0, -5),
                   ),
-                ),
-                // Табы
-                if (!widget.panel.emojiOnly) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
-                    child: _buildTabBar(),
-                  ),
-                  const Divider(height: 1, color: Colors.white10),
                 ],
-                // Контент
-                Expanded(
-                  child: IndexedStack(
-                    index: _currentIndex,
-                    children: [
-                      _buildEmojisTab(),
-                      if (!widget.panel.emojiOnly) ...[
-                        StickersTab(onTap: widget.panel.onTapSticker),
-                        GifsTab(onTap: widget.panel.onTapGif),
-                      ],
+              ),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.all(Radius.circular(24)),
+                child: Column(
+                  children: [
+                    // Индикатор для свайпа вниз
+                    Container(
+                      margin: const EdgeInsets.only(top: 8, bottom: 4),
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.greyple.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    // Табы
+                    if (!widget.panel.emojiOnly) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 5),
+                        child: _buildTabBar(),
+                      ),
+                      const Divider(height: 1, color: Colors.white10),
                     ],
-                  ),
+                    // Контент
+                    Expanded(
+                      child: IndexedStack(
+                        index: _currentIndex,
+                        children: [
+                          _buildEmojisTab(),
+                          if (!widget.panel.emojiOnly) ...[
+                            StickersTab(onTap: widget.panel.onTapSticker),
+                            GifsTab(onTap: widget.panel.onTapGif),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

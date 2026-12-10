@@ -6,6 +6,7 @@ import 'package:disalive/domain/models/ui/action_item.dart';
 import 'package:disalive/domain/models/ui/chat_attachment.dart';
 import 'package:disalive/presentation/widgets/action_bottom_sheet.dart';
 import 'package:disalive/presentation/widgets/upload_file_image.dart';
+import 'package:disalive/presentation/widgets/winter/winter_frost_decorator.dart';
 import 'package:flutter/cupertino.dart';
 
 class AttachmentContainer extends StatelessWidget {
@@ -26,33 +27,45 @@ class AttachmentContainer extends StatelessWidget {
   Widget build(BuildContext context) {
     if (attachments.isEmpty) return const SizedBox.shrink();
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      decoration: BoxDecoration(
-        color: AppColors.actionGrey,
-        borderRadius: BorderRadius.only(
-          // 🎯 Логика скруглений по ТЗ
-          topLeft: Radius.circular(hasBanner ? 10 : 20),
-          topRight: Radius.circular(hasBanner ? 10 : 20),
-          bottomLeft: const Radius.circular(20),
-          bottomRight: const Radius.circular(20),
-        ),
-        border: Border.all(color: AppColors.white.withValues(alpha: 0.08)),
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: Row(
-          children: attachments.map((attachment) {
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: _AttachmentItem(
-                attachment: attachment,
-                onRemove: () => onRemove(attachment),
-                onUpdate: (updated) => onUpdate(updated),
-              ),
-            );
-          }).toList(),
+    final containerRadius = BorderRadius.only(
+      // 🎯 Логика скруглений по ТЗ
+      topLeft: Radius.circular(hasBanner ? 10 : 20),
+      topRight: Radius.circular(hasBanner ? 10 : 20),
+      bottomLeft: const Radius.circular(20),
+      bottomRight: const Radius.circular(20),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: WinterFrostDecorator(
+        borderRadius: containerRadius,
+        showSnowCap: !hasBanner,
+        showFrost: true,
+        snowCapHeight: 7.0,
+        snowCapInset: 10.0,
+        frostIntensity: 0.9,
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.actionGrey,
+            borderRadius: containerRadius,
+            border: Border.all(color: AppColors.white.withValues(alpha: 0.08)),
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Row(
+              children: attachments.map((attachment) {
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: _AttachmentItem(
+                    attachment: attachment,
+                    onRemove: () => onRemove(attachment),
+                    onUpdate: (updated) => onUpdate(updated),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
         ),
       ),
     );

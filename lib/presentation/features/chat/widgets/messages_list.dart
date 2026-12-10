@@ -38,6 +38,7 @@ import 'package:disalive/presentation/utils/ui/util_date.dart';
 import 'package:disalive/presentation/widgets/action_bottom_sheet.dart';
 import 'package:disalive/presentation/widgets/error_state_view.dart';
 import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
+import 'package:disalive/presentation/widgets/winter/winter_frost_decorator.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -745,60 +746,71 @@ class MessagesListState extends State<MessagesList> {
       bottom: widget.inputReserve + 5,
       child: GestureDetector(
         onTap: handleScrollToBottom,
-        child: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.lightGrey,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.white.withValues(alpha: 0.08)),
-            boxShadow: [
-              BoxShadow(
-                color: CupertinoColors.black.withValues(alpha: 0.15),
-                blurRadius: 8,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Stack(
-            alignment: Alignment.center,
-            clipBehavior: Clip.none,
-            children: [
-              Icon(
-                CupertinoIcons.chevron_down,
-                color: AppColors.white,
-                size: 24,
-              ),
-              if (showBadge)
-                Positioned(
-                  top: -3,
-                  right: -3,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 2,
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            WinterFrostDecorator(
+              borderRadius: BorderRadius.circular(20),
+              showSnowCap: true,
+              showFrost: true,
+              snowCapHeight: 5.0,
+              snowCapInset: 5.0,
+              frostIntensity: 1.0,
+              child: Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.lightGrey,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.white.withValues(alpha: 0.08),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: CupertinoColors.black.withValues(alpha: 0.15),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
                     ),
-                    decoration: BoxDecoration(
-                      color: AppColors.blurple,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppColors.white.withValues(alpha: 0.08),
-                      ),
-                    ),
-                    constraints: const BoxConstraints(minWidth: 18),
-                    child: Text(
-                      unreadCount > 99 ? '99+' : unreadCount.toString(),
-                      style: AppText.lowTextStyle.copyWith(
-                        color: CupertinoColors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 10,
-                      ),
-                      textAlign: TextAlign.center,
+                  ],
+                ),
+                child: Icon(
+                  CupertinoIcons.chevron_down,
+                  color: AppColors.white,
+                  size: 24,
+                ),
+              ),
+            ),
+            if (showBadge)
+              Positioned(
+                top: -3,
+                right: -3,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.blurple,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppColors.white.withValues(alpha: 0.08),
                     ),
                   ),
+                  constraints: const BoxConstraints(minWidth: 18),
+                  child: Text(
+                    unreadCount > 99 ? '99+' : unreadCount.toString(),
+                    style: AppText.lowTextStyle.copyWith(
+                      color: CupertinoColors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 10,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );

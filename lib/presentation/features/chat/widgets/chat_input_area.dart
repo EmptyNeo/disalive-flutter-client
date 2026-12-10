@@ -41,6 +41,7 @@ import 'package:disalive/presentation/widgets/emoji_text_editing_controller.dart
 import 'package:disalive/presentation/widgets/build_avatar.dart';
 import 'package:disalive/presentation/widgets/emoji_widget.dart';
 import 'package:disalive/presentation/widgets/modals/confirmation_modal.dart';
+import 'package:disalive/presentation/widgets/winter/winter_frost_decorator.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -1157,49 +1158,61 @@ class _ChatInputAreaState extends State<ChatInputArea> {
                 const SizedBox(width: 5),
               ],
               Expanded(
-                child: ClipRRect(
+                child: WinterFrostDecorator(
                   borderRadius: BorderRadius.only(
                     topLeft: Radius.circular(_hasBanner ? 8 : 20),
                     topRight: Radius.circular(_hasBanner ? 8 : 20),
                     bottomLeft: const Radius.circular(20),
                     bottomRight: const Radius.circular(20),
                   ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.lightGrey,
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(_hasBanner ? 8 : 20),
-                        topRight: Radius.circular(_hasBanner ? 8 : 20),
-                        bottomLeft: const Radius.circular(20),
-                        bottomRight: const Radius.circular(20),
-                      ),
-                      border: Border.all(
-                        color: AppColors.white.withValues(alpha: 0.08),
-                      ),
+                  showSnowCap: !_hasBanner && widget.attachments.isEmpty,
+                  showFrost: true,
+                  snowCapHeight: 7.5,
+                  snowCapInset: 14,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.circular(_hasBanner ? 8 : 20),
+                      topRight: Radius.circular(_hasBanner ? 8 : 20),
+                      bottomLeft: const Radius.circular(20),
+                      bottomRight: const Radius.circular(20),
                     ),
-                    child:
-                        (widget.chat.isService || !widget.canSendMessages) &&
-                            !widget.isReconnect
-                        ? Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            child: Text(
-                              widget.chat.isService
-                                  ? 'Это служебный чат. Отправка сообщений недоступна.'
-                                  : widget.isModerationMuted
-                                  ? 'Вам временно запрещено отправлять сообщения и реакции'
-                                  : 'У вас недостаточно прав, чтобы отправлять сообщения на этом канале',
-                              style: AppText.mediumTextStyle.copyWith(
-                                color: AppColors.greyple,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.lightGrey,
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(_hasBanner ? 8 : 20),
+                          topRight: Radius.circular(_hasBanner ? 8 : 20),
+                          bottomLeft: const Radius.circular(20),
+                          bottomRight: const Radius.circular(20),
+                        ),
+                        border: Border.all(
+                          color: AppColors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      child:
+                          (widget.chat.isService || !widget.canSendMessages) &&
+                              !widget.isReconnect
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
                               ),
+                              child: Text(
+                                widget.chat.isService
+                                    ? 'Это служебный чат. Отправка сообщений недоступна.'
+                                    : widget.isModerationMuted
+                                    ? 'Вам временно запрещено отправлять сообщения и реакции'
+                                    : 'У вас недостаточно прав, чтобы отправлять сообщения на этом канале',
+                                style: AppText.mediumTextStyle.copyWith(
+                                  color: AppColors.greyple,
+                                ),
+                              ),
+                            )
+                          : _buildInputField(
+                              isInputAllowed: isInputAllowed,
+                              botState: botState,
                             ),
-                          )
-                        : _buildInputField(
-                            isInputAllowed: isInputAllowed,
-                            botState: botState,
-                          ),
+                    ),
                   ),
                 ),
               ),

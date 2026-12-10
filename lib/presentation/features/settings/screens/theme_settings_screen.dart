@@ -4,6 +4,7 @@ import 'package:disalive/presentation/bloc/theme/theme_cubit.dart';
 import 'package:disalive/presentation/bloc/theme/theme_state.dart';
 import 'package:disalive/presentation/navigation/swipe_to_dismiss_route.dart';
 import 'package:disalive/presentation/widgets/buttons/glass_icon_button.dart';
+import 'package:disalive/presentation/widgets/winter/winter_frost_decorator.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -74,20 +75,29 @@ class ThemeSettingsScreen extends StatelessWidget {
                         color: AppColors.white.withValues(alpha: 0.10),
                       ),
 
-                      // Список тем
+                      // Список тем и зимние эффекты
                       Expanded(
                         child: ListView(
                           padding: const EdgeInsets.symmetric(vertical: 16),
-                          children: AppThemeMode.values.map((mode) {
-                            final isSelected = state.themeMode == mode;
-                            return _ThemeTile(
-                              mode: mode,
-                              isSelected: isSelected,
-                              onTap: () {
-                                context.read<ThemeCubit>().setTheme(mode);
-                              },
-                            );
-                          }).toList(),
+                          children: [
+                            _WinterEffectsToggleTile(
+                              enabled: state.winterEffectsEnabled,
+                              onChanged: (value) => context
+                                  .read<ThemeCubit>()
+                                  .setWinterEffectsEnabled(value),
+                            ),
+                            const SizedBox(height: 6),
+                            ...AppThemeMode.values.map((mode) {
+                              final isSelected = state.themeMode == mode;
+                              return _ThemeTile(
+                                mode: mode,
+                                isSelected: isSelected,
+                                onTap: () {
+                                  context.read<ThemeCubit>().setTheme(mode);
+                                },
+                              );
+                            }),
+                          ],
                         ),
                       ),
                     ],
@@ -98,6 +108,91 @@ class ThemeSettingsScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _WinterEffectsToggleTile extends StatelessWidget {
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  const _WinterEffectsToggleTile({
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: WinterFrostDecorator(
+        borderRadius: BorderRadius.circular(16),
+        showSnowCap: enabled,
+        showFrost: enabled,
+        snowCapHeight: 7,
+        snowCapInset: 14,
+        enabledOverride: enabled,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: AppColors.lightGrey.withValues(alpha: 0.72),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: enabled
+                  ? const Color(0xFF9BD4FF).withValues(alpha: 0.35)
+                  : AppColors.divider,
+              width: enabled ? 1 : 0.5,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF8CC8FF).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  CupertinoIcons.snow,
+                  color: Color(0xFFA8DCFF),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Зимние эффекты',
+                      style: AppText.mediumTextStyle.copyWith(
+                        color: AppColors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Падающий снег и иней на элементах интерфейса',
+                      style: AppText.lowTextStyle.copyWith(
+                        color: AppColors.greyple,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              CupertinoSwitch(
+                key: const ValueKey('winter_effects_switch'),
+                value: enabled,
+                activeTrackColor: AppColors.blurple,
+                onChanged: onChanged,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
