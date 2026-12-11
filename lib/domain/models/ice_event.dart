@@ -338,6 +338,7 @@ class IceEventMe extends Equatable {
     DateTime? frozenUntil,
     bool clearFrozenUntil = false,
     DateTime? shieldUntil,
+    bool clearShieldUntil = false,
     String? frozenBy,
     bool clearFrozenBy = false,
   }) {
@@ -354,7 +355,7 @@ class IceEventMe extends Equatable {
       clicksPerSnowball: clicksPerSnowball ?? this.clicksPerSnowball,
       maxSnowballs: maxSnowballs ?? this.maxSnowballs,
       frozenUntil: clearFrozenUntil ? null : (frozenUntil ?? this.frozenUntil),
-      shieldUntil: shieldUntil ?? this.shieldUntil,
+      shieldUntil: clearShieldUntil ? null : (shieldUntil ?? this.shieldUntil),
       frozenBy: clearFrozenBy ? null : (frozenBy ?? this.frozenBy),
     );
   }
@@ -756,6 +757,13 @@ class IceEventSnowballResult extends Equatable {
     this.frozenUntil,
     this.shieldUntil,
     this.freezeSeconds = 15,
+    this.extended = false,
+    this.addedSeconds = 15,
+    this.mode = 'freeze',
+    this.shieldReduced = false,
+    this.shieldBroken = false,
+    this.reducedSeconds = 3,
+    this.shieldSeconds = 0,
   });
 
   final bool ok;
@@ -767,6 +775,15 @@ class IceEventSnowballResult extends Equatable {
   final DateTime? frozenUntil;
   final DateTime? shieldUntil;
   final int freezeSeconds;
+  final bool extended;
+  final int addedSeconds;
+  final String mode;
+  final bool shieldReduced;
+  final bool shieldBroken;
+  final int reducedSeconds;
+  final int shieldSeconds;
+
+  bool get isShieldHit => mode == 'shield_hit' || shieldReduced;
 
   factory IceEventSnowballResult.fromMap(Map<String, dynamic> map) {
     DateTime? parseUtc(dynamic v) {
@@ -777,6 +794,20 @@ class IceEventSnowballResult extends Equatable {
 
     final rawAttacker = map['attacker'];
     final rawTarget = map['target'];
+    final extended = DataParser.parseBool(map['extended']) ?? false;
+    final shieldReduced = DataParser.parseBool(map['shieldReduced']) ?? false;
+    final shieldBroken = DataParser.parseBool(map['shieldBroken']) ?? false;
+    final freezeSeconds = DataParser.parseInt(map['freezeSeconds']) ?? 15;
+    final addedSeconds =
+        DataParser.parseInt(map['addedSeconds']) ??
+        (extended ? 1 : freezeSeconds);
+    final reducedSeconds = DataParser.parseInt(map['reducedSeconds']) ?? 3;
+    final shieldSeconds = DataParser.parseInt(map['shieldSeconds']) ?? 0;
+    final rawMode = map['mode']?.toString().trim();
+    final mode = (rawMode != null && rawMode.isNotEmpty)
+        ? rawMode
+        : (shieldReduced ? 'shield_hit' : (extended ? 'extend' : 'freeze'));
+
     return IceEventSnowballResult(
       ok: DataParser.parseBool(map['ok']) ?? true,
       eventId: DataParser.parseInt(map['eventId']) ?? 0,
@@ -790,7 +821,14 @@ class IceEventSnowballResult extends Equatable {
       attackerSnowballs: DataParser.parseInt(map['attackerSnowballs']) ?? 0,
       frozenUntil: parseUtc(map['frozenUntil']),
       shieldUntil: parseUtc(map['shieldUntil']),
-      freezeSeconds: DataParser.parseInt(map['freezeSeconds']) ?? 15,
+      freezeSeconds: freezeSeconds,
+      extended: extended,
+      addedSeconds: addedSeconds,
+      mode: mode,
+      shieldReduced: shieldReduced,
+      shieldBroken: shieldBroken,
+      reducedSeconds: reducedSeconds,
+      shieldSeconds: shieldSeconds,
     );
   }
 
@@ -805,6 +843,59 @@ class IceEventSnowballResult extends Equatable {
     frozenUntil,
     shieldUntil,
     freezeSeconds,
+    extended,
+    addedSeconds,
+    mode,
+    shieldReduced,
+    shieldBroken,
+    reducedSeconds,
+    shieldSeconds,
+  ];
+}
+
+class IceEventSelfShieldResult extends Equatable {
+  const IceEventSelfShieldResult({
+    required this.ok,
+    required this.eventId,
+    required this.snowballs,
+    this.shieldUntil,
+    required this.shieldSeconds,
+    this.addedSeconds = 25,
+    this.cost = 3,
+  });
+
+  final bool ok;
+  final int eventId;
+  final int snowballs;
+  final DateTime? shieldUntil;
+  final int shieldSeconds;
+  final int addedSeconds;
+  final int cost;
+
+  factory IceEventSelfShieldResult.fromMap(Map<String, dynamic> map) {
+    final rawUntil = map['shieldUntil']?.toString().trim();
+    return IceEventSelfShieldResult(
+      ok: DataParser.parseBool(map['ok']) ?? true,
+      eventId: DataParser.parseInt(map['eventId']) ?? 0,
+      snowballs: DataParser.parseInt(map['snowballs']) ?? 0,
+      shieldUntil: (rawUntil != null && rawUntil.isNotEmpty)
+          ? DateTime.tryParse(rawUntil)?.toUtc()
+          : null,
+      shieldSeconds: DataParser.parseInt(map['shieldSeconds']) ?? 25,
+      addedSeconds: DataParser.parseInt(map['addedSeconds']) ?? 25,
+      cost: DataParser.parseInt(map['cost']) ?? 3,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    ok,
+    eventId,
+    snowballs,
+    shieldUntil,
+    shieldSeconds,
+    addedSeconds,
+    cost,
   ];
 }
 
@@ -852,6 +943,7 @@ class IceEventLeaderboardItem extends Equatable {
   IceEventLeaderboardItem copyWith({
     DateTime? frozenUntil,
     DateTime? shieldUntil,
+    bool clearShieldUntil = false,
   }) {
     return IceEventLeaderboardItem(
       rank: rank,
@@ -863,7 +955,7 @@ class IceEventLeaderboardItem extends Equatable {
       clicks: clicks,
       isCurrentUser: isCurrentUser,
       frozenUntil: frozenUntil ?? this.frozenUntil,
-      shieldUntil: shieldUntil ?? this.shieldUntil,
+      shieldUntil: clearShieldUntil ? null : (shieldUntil ?? this.shieldUntil),
     );
   }
 

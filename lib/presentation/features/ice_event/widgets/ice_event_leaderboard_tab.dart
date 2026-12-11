@@ -303,7 +303,7 @@ class _LeaderboardRow extends StatelessWidget {
             .difference(nowUtc)
             .inSeconds
             .clamp(1, 999);
-        actionPill = Container(
+        final frozenPill = Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
@@ -323,8 +323,64 @@ class _LeaderboardRow extends StatelessWidget {
             ),
           ),
         );
+        actionPill = mySnowballs > 0
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  frozenPill,
+                  const SizedBox(width: 5),
+                  GestureDetector(
+                    key: ValueKey('ice_event_extend_btn_${item.userId}'),
+                    onTap: isAnyThrowInFlight ? null : onThrowSnowball,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        gradient: LinearGradient(
+                          colors: [
+                            IceEventPalette.iceCyan.withValues(alpha: 0.36),
+                            IceEventPalette.iceDeep.withValues(alpha: 0.55),
+                          ],
+                        ),
+                        border: Border.all(
+                          color: IceEventPalette.iceHighlight.withValues(
+                            alpha: 0.55,
+                          ),
+                        ),
+                      ),
+                      child: isThrowingAtThis
+                          ? const SizedBox(
+                              width: 12,
+                              height: 12,
+                              child: CupertinoActivityIndicator(
+                                radius: 6,
+                                color: Color(0xFFFFFFFF),
+                              ),
+                            )
+                          : const Text(
+                              '+1с',
+                              style: TextStyle(
+                                color: Color(0xFFFFFFFF),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                                decoration: TextDecoration.none,
+                              ),
+                            ),
+                    ),
+                  ),
+                ],
+              )
+            : frozenPill;
       } else if (item.hasShieldAt(nowUtc)) {
-        actionPill = Container(
+        final remSec = item.shieldUntil!
+            .difference(nowUtc)
+            .inSeconds
+            .clamp(1, 999);
+        final shieldPill = Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
@@ -343,17 +399,70 @@ class _LeaderboardRow extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                'Щит',
+                'Щит $remSecс',
                 style: TextStyle(
                   color: IceEventPalette.iceHighlight.withValues(alpha: 0.88),
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                   decoration: TextDecoration.none,
                 ),
               ),
             ],
           ),
         );
+        actionPill = mySnowballs > 0
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  shieldPill,
+                  const SizedBox(width: 5),
+                  GestureDetector(
+                    key: ValueKey('ice_event_shield_hit_btn_${item.userId}'),
+                    onTap: isAnyThrowInFlight ? null : onThrowSnowball,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        gradient: LinearGradient(
+                          colors: [
+                            IceEventPalette.iceCyan.withValues(alpha: 0.36),
+                            IceEventPalette.iceDeep.withValues(alpha: 0.55),
+                          ],
+                        ),
+                        border: Border.all(
+                          color: IceEventPalette.iceHighlight.withValues(
+                            alpha: 0.55,
+                          ),
+                        ),
+                      ),
+                      child: isThrowingAtThis
+                          ? const SizedBox(
+                              width: 12,
+                              height: 12,
+                              child: CupertinoActivityIndicator(
+                                radius: 6,
+                                color: Color(0xFFFFFFFF),
+                              ),
+                            )
+                          : const Text(
+                              '-3с',
+                              style: TextStyle(
+                                color: Color(0xFFFFFFFF),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                                decoration: TextDecoration.none,
+                              ),
+                            ),
+                    ),
+                  ),
+                ],
+              )
+            : shieldPill;
       } else if (mySnowballs > 0) {
         actionPill = GestureDetector(
           key: ValueKey('ice_event_throw_btn_${item.userId}'),

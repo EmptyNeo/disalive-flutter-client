@@ -80,4 +80,18 @@ class IceEventRepositoryImpl implements IceEventRepository {
       ),
     );
   }
+
+  @override
+  Future<Either<Failure, IceEventSelfShieldResult>> activateSelfShield(
+    int eventId,
+  ) {
+    return _httpClient.postFormData<IceEventSelfShieldResult>(
+      endpoint: 'iceEvent/shield.php',
+      apiType: ApiType.v1,
+      data: {'eventId': eventId},
+      fromJson: (json) => IceEventSelfShieldResult.fromMap(
+        Map<String, dynamic>.from(json as Map),
+      ),
+    );
+  }
 }

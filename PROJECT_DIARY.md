@@ -1146,3 +1146,35 @@
   - добавлен матовый оверлей заморозки поверх куба («Вы заморожены!», «{frozenBy} попал в вас снежком!», живой отсчёт «Оттаивание через Nс»), блокировка кликов на время заморозки и анимация прилетающего снежка + залп осколков + `HapticFeedback.heavyImpact()` при WS `FROZEN`;
   - в лидерборде для соперников добавлены пилюли «Во льду Nс», «Щит» и стеклянная кнопка «Бросить» со снежком.
 - Проверка: `dart analyze` без замечаний, все 9 тестов `test/ice_event_test.dart` прошли.
+
+
+## 2026-12-11 — продление заморозки снежками (+1с) в «Ледяном кубе»
+
+- В `IceEventSnowballResult` (`lib/domain/models/ice_event.dart`) добавлены поля `extended` и `addedSeconds`.
+- В `IceEventState` и `IceEventBloc` (`lib/presentation/features/ice_event/bloc/`) добавлены `incomingFreezeExtended` и `incomingFreezeAddedSeconds`:
+  - при `extended == true` после `POST v1/iceEvent/snowball.php` формируется уведомление «+1с к заморозке {displayName}!» (иначе «Снежок попал в {displayName}! Заморозка на 15с!»);
+  - при WS `IceCubeEvent / FROZEN` обновляется `frozenUntil` и передаются `extended` и `addedSeconds`.
+- В `IceEventLeaderboardTab` (`lib/presentation/features/ice_event/widgets/ice_event_leaderboard_tab.dart`) рядом с пилюлей «Во льду Nс» для замороженных соперников (при `me.snowballs > 0` и активном ивенте) добавлена компактная стеклянная кнопка `+1с`.
+- В `IceEventScreen` (`lib/presentation/features/ice_event/ice_event_screen.dart`) при WS `FROZEN` с `extended == true` запускается лёгкая хаптика + прилёт снежка, а на `_FrozenCubeOverlay` отображается «{attacker} добавил +1с к вашей заморозке!».
+- Проверка: `dart analyze` без замечаний, все 10 тестов `test/ice_event_test.dart` прошли.
+
+
+## 2026-12-11 — сбивание щита соперника снежками (-3с) в «Ледяном кубе»
+
+- В `IceEventSnowballResult` (`lib/domain/models/ice_event.dart`) добавлены поля `mode` (`freeze` | `extend` | `shield_hit`), `shieldReduced`, `shieldBroken`, `reducedSeconds`, `shieldSeconds`, а в `IceEventMe.copyWith` и `IceEventLeaderboardItem.copyWith` — `clearShieldUntil` для сброса щита при его полном пробитии.
+- В `IceEventBloc` (`lib/presentation/features/ice_event/bloc/ice_event_bloc.dart`):
+  - в `_onThrowSnowball` поддержан `shield_hit`: обновляется/очищается `shieldUntil` цели и показывается уведомление «-3с от щита {displayName}!» или «Щит {displayName} полностью пробит!»;
+  - добавлена обработка WS-события `IceCubeEvent / SHIELD_HIT` с обновлением `me.shieldUntil` и уведомлением «{attacker} сбил -3с с вашего щита!» / «{attacker} полностью пробил ваш щит!».
+- В `IceEventLeaderboardTab` (`lib/presentation/features/ice_event/widgets/ice_event_leaderboard_tab.dart`) пилюля щита теперь показывает обратный отсчёт «Щит Nс», а при `me.snowballs > 0` рядом выводится компактная кнопка `-3с`.
+- Проверка: `dart analyze` без замечаний, все 11 тестов `test/ice_event_test.dart` прошли.
+
+
+## 2026-12-11 — самозащита «Щит +25с» за 3 снежка в «Ледяном кубе»
+
+- Добавлена модель `IceEventSelfShieldResult` (`lib/domain/models/ice_event.dart`) и метод `activateSelfShield(int eventId)` в `IceEventRepository` / `IceEventRepositoryImpl` (`POST v1/iceEvent/shield.php`).
+- В `IceEventBloc` добавлено событие `ActivateIceEventSelfShield` и поля состояния `isActivatingShield`, `statusNoticeMessage`, `statusNoticeNonce`: при успехе обновляются `me.snowballs`, `me.shieldUntil` и выводится строка «Защита продлена на +25с! (Щит: Nс)», при ошибках `400` / `423` — `CustomToast` с текстом ошибки.
+- В `_SnowballPanel` (`lib/presentation/features/ice_event/ice_event_screen.dart`) добавлены:
+  - живая пилюля обратного отсчёта `Щит Nс` (пока активен щит и нет заморозки);
+  - компактная стеклянная кнопка `Щит +25с`, активная только при `me.snowballs >= 3`, активном ивенте и отсутствии заморозки;
+  - лёгкая хаптика и вывод сообщения в единой строке событий под панелью снежков.
+- Проверка: `dart analyze` без замечаний, все 12 тестов `test/ice_event_test.dart` прошли.

@@ -36,8 +36,13 @@ class IceEventState extends Equatable {
     this.equippedDecoration,
     this.equipSuccessNonce = 0,
     this.throwingAtUserId,
+    this.isActivatingShield = false,
     this.earnedSnowballNonce = 0,
+    this.statusNoticeMessage,
+    this.statusNoticeNonce = 0,
     this.incomingFreezeNonce = 0,
+    this.incomingFreezeExtended = false,
+    this.incomingFreezeAddedSeconds = 15,
     this.infoToastMessage,
     this.infoToastNonce = 0,
     this.errorMessage,
@@ -66,8 +71,13 @@ class IceEventState extends Equatable {
   final AvatarDecoration? equippedDecoration;
   final int equipSuccessNonce;
   final int? throwingAtUserId;
+  final bool isActivatingShield;
   final int earnedSnowballNonce;
+  final String? statusNoticeMessage;
+  final int statusNoticeNonce;
   final int incomingFreezeNonce;
+  final bool incomingFreezeExtended;
+  final int incomingFreezeAddedSeconds;
   final String? infoToastMessage;
   final int infoToastNonce;
   final String? errorMessage;
@@ -106,8 +116,13 @@ class IceEventState extends Equatable {
     int? equipSuccessNonce,
     int? throwingAtUserId,
     bool clearThrowingAtUser = false,
+    bool? isActivatingShield,
     int? earnedSnowballNonce,
+    String? statusNoticeMessage,
+    int? statusNoticeNonce,
     int? incomingFreezeNonce,
+    bool? incomingFreezeExtended,
+    int? incomingFreezeAddedSeconds,
     String? infoToastMessage,
     int? infoToastNonce,
     String? errorMessage,
@@ -141,8 +156,15 @@ class IceEventState extends Equatable {
       throwingAtUserId: clearThrowingAtUser
           ? null
           : (throwingAtUserId ?? this.throwingAtUserId),
+      isActivatingShield: isActivatingShield ?? this.isActivatingShield,
       earnedSnowballNonce: earnedSnowballNonce ?? this.earnedSnowballNonce,
+      statusNoticeMessage: statusNoticeMessage ?? this.statusNoticeMessage,
+      statusNoticeNonce: statusNoticeNonce ?? this.statusNoticeNonce,
       incomingFreezeNonce: incomingFreezeNonce ?? this.incomingFreezeNonce,
+      incomingFreezeExtended:
+          incomingFreezeExtended ?? this.incomingFreezeExtended,
+      incomingFreezeAddedSeconds:
+          incomingFreezeAddedSeconds ?? this.incomingFreezeAddedSeconds,
       infoToastMessage: infoToastMessage ?? this.infoToastMessage,
       infoToastNonce: infoToastNonce ?? this.infoToastNonce,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -172,8 +194,13 @@ class IceEventState extends Equatable {
     equippedDecoration,
     equipSuccessNonce,
     throwingAtUserId,
+    isActivatingShield,
     earnedSnowballNonce,
+    statusNoticeMessage,
+    statusNoticeNonce,
     incomingFreezeNonce,
+    incomingFreezeExtended,
+    incomingFreezeAddedSeconds,
     infoToastMessage,
     infoToastNonce,
     errorMessage,

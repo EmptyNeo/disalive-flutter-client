@@ -20,4 +20,8 @@ abstract class IceEventRepository {
     required int eventId,
     required int targetUserId,
   });
+
+  Future<Either<Failure, IceEventSelfShieldResult>> activateSelfShield(
+    int eventId,
+  );
 }

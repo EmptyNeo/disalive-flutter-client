@@ -51,6 +51,10 @@ class ThrowIceEventSnowball extends IceEventEvent {
   List<Object?> get props => [targetUserId];
 }
 
+class ActivateIceEventSelfShield extends IceEventEvent {
+  const ActivateIceEventSelfShield();
+}
+
 class SetIceEventScreenOpen extends IceEventEvent {
   const SetIceEventScreenOpen(this.isOpen);
 

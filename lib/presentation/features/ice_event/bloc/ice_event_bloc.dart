@@ -22,6 +22,7 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
     on<LoadIceEventLeaderboard>(_onLoadLeaderboard);
     on<EquipIceEventReward>(_onEquipReward);
     on<ThrowIceEventSnowball>(_onThrowSnowball);
+    on<ActivateIceEventSelfShield>(_onActivateSelfShield);
     on<SetIceEventScreenOpen>(_onSetScreenOpen);
     on<AcknowledgeIceEventCompletion>(_onAcknowledgeCompletion);
     on<ClearIceEventFeedback>(_onClearFeedback);
@@ -378,6 +379,14 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
         );
         final updatedItems = state.leaderboardItems.map((item) {
           if (item.userId != snowballResult.targetUserId) return item;
+          if (snowballResult.isShieldHit) {
+            return item.copyWith(
+              shieldUntil: snowballResult.shieldUntil,
+              clearShieldUntil:
+                  snowballResult.shieldBroken ||
+                  snowballResult.shieldUntil == null,
+            );
+          }
           return item.copyWith(
             frozenUntil: snowballResult.frozenUntil,
             shieldUntil: snowballResult.shieldUntil,
@@ -392,14 +401,66 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
                 .firstOrNull ??
             'соперника';
 
+        final String toastMessage;
+        if (snowballResult.isShieldHit) {
+          toastMessage = snowballResult.shieldBroken
+              ? 'Щит $targetName полностью пробит!'
+              : '-${snowballResult.reducedSeconds}с от щита $targetName!';
+        } else if (snowballResult.extended || snowballResult.mode == 'extend') {
+          toastMessage =
+              '+${snowballResult.addedSeconds}с к заморозке $targetName!';
+        } else {
+          toastMessage =
+              'Снежок попал в $targetName! Заморозка на ${snowballResult.freezeSeconds}с!';
+        }
+
         emit(
           state.copyWith(
             clearThrowingAtUser: true,
             event: latest.copyWith(me: updatedMe),
             leaderboardItems: updatedItems,
-            infoToastMessage:
-                'Снежок попал в $targetName! Заморозка на ${snowballResult.freezeSeconds}с',
+            infoToastMessage: toastMessage,
             infoToastNonce: state.infoToastNonce + 1,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _onActivateSelfShield(
+    ActivateIceEventSelfShield event,
+    Emitter<IceEventState> emit,
+  ) async {
+    final current = state.event;
+    if (current == null || !current.isActive || state.isActivatingShield) {
+      return;
+    }
+
+    emit(state.copyWith(isActivatingShield: true, clearError: true));
+    final result = await _repository.activateSelfShield(current.id);
+    result.fold(
+      (failure) {
+        emit(
+          state.copyWith(
+            isActivatingShield: false,
+            errorMessage: failure.message,
+            errorNonce: state.errorNonce + 1,
+          ),
+        );
+      },
+      (shieldResult) {
+        final latest = state.event ?? current;
+        final updatedMe = latest.me?.copyWith(
+          snowballs: shieldResult.snowballs,
+          shieldUntil: shieldResult.shieldUntil,
+        );
+        emit(
+          state.copyWith(
+            isActivatingShield: false,
+            event: latest.copyWith(me: updatedMe),
+            statusNoticeMessage:
+                'Защита продлена на +${shieldResult.addedSeconds}с! (Щит: ${shieldResult.shieldSeconds}с)',
+            statusNoticeNonce: state.statusNoticeNonce + 1,
           ),
         );
       },
@@ -549,7 +610,11 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
             : null;
         final rawFrozenUntil = data['frozenUntil']?.toString();
         final rawShieldUntil = data['shieldUntil']?.toString();
+        final extended = DataParser.parseBool(data['extended']) ?? false;
         final freezeSeconds = DataParser.parseInt(data['freezeSeconds']) ?? 15;
+        final addedSeconds =
+            DataParser.parseInt(data['addedSeconds']) ??
+            (extended ? 1 : freezeSeconds);
         final frozenUntil =
             (rawFrozenUntil != null
                 ? DateTime.tryParse(rawFrozenUntil)?.toUtc()
@@ -577,6 +642,47 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
           state.copyWith(
             event: current.copyWith(me: updatedMe),
             incomingFreezeNonce: state.incomingFreezeNonce + 1,
+            incomingFreezeExtended: extended,
+            incomingFreezeAddedSeconds: addedSeconds,
+          ),
+        );
+        return;
+
+      case 'SHIELD_HIT':
+        final current = state.event;
+        if (current == null) return;
+        final eventId = DataParser.parseInt(data['eventId']);
+        if (eventId != null && eventId != current.id) return;
+
+        final rawAttacker = data['attacker'];
+        final attacker = rawAttacker is Map
+            ? IceEventUser.fromMap(Map<String, dynamic>.from(rawAttacker))
+            : null;
+        final attackerName = attacker?.effectiveName ?? 'Соперник';
+        final rawShieldUntil = data['shieldUntil']?.toString();
+        final shieldBroken = DataParser.parseBool(data['shieldBroken']) ?? false;
+        final reducedSeconds = DataParser.parseInt(data['reducedSeconds']) ?? 3;
+        final shieldUntil =
+            (!shieldBroken &&
+                rawShieldUntil != null &&
+                rawShieldUntil.trim().isNotEmpty)
+            ? DateTime.tryParse(rawShieldUntil)?.toUtc()
+            : null;
+
+        final updatedMe = current.me?.copyWith(
+          shieldUntil: shieldUntil,
+          clearShieldUntil: shieldBroken || shieldUntil == null,
+        );
+
+        final shieldMsg = shieldBroken
+            ? '$attackerName полностью пробил ваш щит!'
+            : '$attackerName сбил -$reducedSecondsс с вашего щита!';
+
+        emit(
+          state.copyWith(
+            event: current.copyWith(me: updatedMe),
+            infoToastMessage: shieldMsg,
+            infoToastNonce: state.infoToastNonce + 1,
           ),
         );
         return;

@@ -127,7 +127,7 @@ class _IceEventScreenState extends State<IceEventScreen>
   // Слабая «кристальная трещина» на 2.5с
   Offset? _weakSpotNormalized;
   bool _showCritBanner = false;
-  bool _showEarnedSnowballNotice = false;
+  String? _eventNoticeText;
 
   late final IceEventBloc _bloc;
 
@@ -372,27 +372,36 @@ class _IceEventScreenState extends State<IceEventScreen>
               prev.earnedSnowballNonce != curr.earnedSnowballNonce,
           listener: (context, state) {
             HapticFeedback.lightImpact();
-            setState(() => _showEarnedSnowballNotice = true);
-            _snowballNoticeTimer?.cancel();
-            _snowballNoticeTimer = Timer(const Duration(seconds: 4), () {
-              if (mounted) {
-                setState(() => _showEarnedSnowballNotice = false);
-              }
-            });
+            _showEventNotice(
+              'Вы получили снежок! Бросьте его в соперника в лидерборде',
+            );
+          },
+        ),
+        BlocListener<IceEventBloc, IceEventState>(
+          listenWhen: (prev, curr) =>
+              prev.statusNoticeNonce != curr.statusNoticeNonce &&
+              curr.statusNoticeMessage != null,
+          listener: (context, state) {
+            HapticFeedback.lightImpact();
+            _showEventNotice(state.statusNoticeMessage!);
           },
         ),
         BlocListener<IceEventBloc, IceEventState>(
           listenWhen: (prev, curr) =>
               prev.incomingFreezeNonce != curr.incomingFreezeNonce,
           listener: (context, state) {
-            HapticFeedback.heavyImpact();
+            if (state.incomingFreezeExtended) {
+              HapticFeedback.lightImpact();
+            } else {
+              HapticFeedback.heavyImpact();
+            }
             _incomingSnowballController.forward(from: 0.0).whenComplete(() {
               if (!mounted) return;
               _shardBursts.add(
                 _ShardBurst(
                   createdAt: DateTime.now(),
                   origin: const Offset(110, 110),
-                  isCritical: true,
+                  isCritical: !state.incomingFreezeExtended,
                   seed: _rng.nextInt(10000),
                 ),
               );
@@ -529,6 +538,16 @@ class _IceEventScreenState extends State<IceEventScreen>
         },
       ),
     );
+  }
+
+  void _showEventNotice(String text) {
+    setState(() => _eventNoticeText = text);
+    _snowballNoticeTimer?.cancel();
+    _snowballNoticeTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) {
+        setState(() => _eventNoticeText = null);
+      }
+    });
   }
 
   ProfileBloc? _tryReadProfileBloc(BuildContext context) {
@@ -820,12 +839,17 @@ class _IceEventScreenState extends State<IceEventScreen>
           if (event.me != null && event.isActive) ...[
             _SnowballPanel(
               me: event.me!,
+              nowUtc: state.currentServerTime,
+              isEventActive: event.isActive,
+              isActivatingShield: state.isActivatingShield,
               onOpenLeaderboard: () {
                 setState(() => _selectedTab = 1);
                 _bloc.add(const LoadIceEventLeaderboard(silent: true));
               },
+              onActivateShield: () =>
+                  _bloc.add(const ActivateIceEventSelfShield()),
             ),
-            if (_showEarnedSnowballNotice) ...[
+            if (_eventNoticeText != null) ...[
               const SizedBox(height: 8),
               Container(
                 width: double.infinity,
@@ -840,10 +864,10 @@ class _IceEventScreenState extends State<IceEventScreen>
                     color: IceEventPalette.iceHighlight.withValues(alpha: 0.5),
                   ),
                 ),
-                child: const Text(
-                  'Вы получили снежок! Бросьте его в соперника в лидерборде',
+                child: Text(
+                  _eventNoticeText!,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: IceEventPalette.iceHighlight,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -968,6 +992,8 @@ class _IceEventScreenState extends State<IceEventScreen>
                         .difference(state.currentServerTime)
                         .inSeconds
                         .clamp(1, 999),
+                    extended: state.incomingFreezeExtended,
+                    addedSeconds: state.incomingFreezeAddedSeconds,
                   ),
                 if (_showCritBanner)
                   Positioned(
@@ -1585,11 +1611,19 @@ class _ShardBurstPainter extends CustomPainter {
 class _SnowballPanel extends StatelessWidget {
   const _SnowballPanel({
     required this.me,
+    required this.nowUtc,
+    required this.isEventActive,
+    required this.isActivatingShield,
     required this.onOpenLeaderboard,
+    required this.onActivateShield,
   });
 
   final IceEventMe me;
+  final DateTime nowUtc;
+  final bool isEventActive;
+  final bool isActivatingShield;
   final VoidCallback onOpenLeaderboard;
+  final VoidCallback onActivateShield;
 
   @override
   Widget build(BuildContext context) {
@@ -1601,86 +1635,211 @@ class _SnowballPanel extends StatelessWidget {
         ? 'Максимум · бросьте в лидерборде!'
         : '${me.snowballProgress} / $perBall до снежка';
 
-    return GestureDetector(
+    final isFrozen = me.isFrozenAt(nowUtc);
+    final hasShield = !isFrozen && me.hasShieldAt(nowUtc);
+    final shieldRemSec = hasShield
+        ? me.shieldUntil!.difference(nowUtc).inSeconds.clamp(1, 9999)
+        : 0;
+    final canActivateShield =
+        isEventActive && !isFrozen && filled >= 3 && !isActivatingShield;
+
+    return IceGlassCard(
       key: const ValueKey('ice_event_snowball_panel'),
-      onTap: filled > 0 ? onOpenLeaderboard : null,
-      child: IceGlassCard(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        borderRadius: 18,
-        showCornerFrost: false,
-        highlightBorder: filled > 0,
-        child: Row(
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: List.generate(maxSlots, (index) {
-                final isFilled = index < filled;
-                return Padding(
-                  padding: EdgeInsets.only(right: index == maxSlots - 1 ? 0 : 7),
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: isFilled
-                        ? Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: const RadialGradient(
-                                center: Alignment(-0.32, -0.35),
-                                colors: [
-                                  Color(0xFFFFFFFF),
-                                  IceEventPalette.iceHighlight,
-                                  IceEventPalette.iceCyan,
-                                ],
-                                stops: [0.0, 0.55, 1.0],
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: IceEventPalette.iceCyan.withValues(
-                                    alpha: 0.55,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      borderRadius: 18,
+      showCornerFrost: false,
+      highlightBorder: filled > 0 || hasShield,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: filled > 0 ? onOpenLeaderboard : null,
+            child: Row(
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(maxSlots, (index) {
+                    final isFilled = index < filled;
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        right: index == maxSlots - 1 ? 0 : 7,
+                      ),
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: isFilled
+                            ? Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: const RadialGradient(
+                                    center: Alignment(-0.32, -0.35),
+                                    colors: [
+                                      Color(0xFFFFFFFF),
+                                      IceEventPalette.iceHighlight,
+                                      IceEventPalette.iceCyan,
+                                    ],
+                                    stops: [0.0, 0.55, 1.0],
                                   ),
-                                  blurRadius: 8,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: IceEventPalette.iceCyan.withValues(
+                                        alpha: 0.55,
+                                      ),
+                                      blurRadius: 8,
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              )
+                            : CustomPaint(
+                                painter: _DashedCirclePainter(
+                                  color: IceEventPalette.iceHighlight
+                                      .withValues(alpha: 0.42),
+                                ),
+                              ),
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    statusText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isFull
+                          ? IceEventPalette.iceCyan
+                          : IceEventPalette.iceHighlight.withValues(alpha: 0.9),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                ),
+                if (filled > 0) ...[
+                  const SizedBox(width: 6),
+                  Icon(
+                    CupertinoIcons.chevron_right,
+                    size: 14,
+                    color: IceEventPalette.iceCyan.withValues(alpha: 0.9),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (hasShield)
+                Container(
+                  key: const ValueKey('ice_event_my_shield_pill'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(11),
+                    color: IceEventPalette.iceCyan.withValues(alpha: 0.22),
+                    border: Border.all(
+                      color: IceEventPalette.iceHighlight.withValues(
+                        alpha: 0.45,
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        CupertinoIcons.shield_fill,
+                        size: 12,
+                        color: IceEventPalette.iceHighlight,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Щит $shieldRemSecс',
+                        style: const TextStyle(
+                          color: IceEventPalette.iceHighlight,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                          decoration: TextDecoration.none,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Text(
+                  'Самозащита (3 снежка)',
+                  style: TextStyle(
+                    color: IceEventPalette.iceHighlight.withValues(alpha: 0.6),
+                    fontSize: 11,
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+              const Spacer(),
+              GestureDetector(
+                key: const ValueKey('ice_event_self_shield_btn'),
+                onTap: canActivateShield ? onActivateShield : null,
+                child: Opacity(
+                  opacity: canActivateShield || isActivatingShield ? 1.0 : 0.42,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      gradient: LinearGradient(
+                        colors: [
+                          IceEventPalette.iceCyan.withValues(alpha: 0.36),
+                          IceEventPalette.iceDeep.withValues(alpha: 0.56),
+                        ],
+                      ),
+                      border: Border.all(
+                        color: IceEventPalette.iceHighlight.withValues(
+                          alpha: 0.55,
+                        ),
+                      ),
+                    ),
+                    child: isActivatingShield
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CupertinoActivityIndicator(
+                              radius: 7,
+                              color: Color(0xFFFFFFFF),
                             ),
                           )
-                        : CustomPaint(
-                            painter: _DashedCirclePainter(
-                              color: IceEventPalette.iceHighlight.withValues(
-                                alpha: 0.42,
+                        : const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                CupertinoIcons.shield_fill,
+                                size: 12,
+                                color: Color(0xFFFFFFFF),
                               ),
-                            ),
+                              SizedBox(width: 5),
+                              Text(
+                                'Щит +25с',
+                                style: TextStyle(
+                                  color: Color(0xFFFFFFFF),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                  decoration: TextDecoration.none,
+                                ),
+                              ),
+                            ],
                           ),
                   ),
-                );
-              }),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                statusText,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: isFull
-                      ? IceEventPalette.iceCyan
-                      : IceEventPalette.iceHighlight.withValues(alpha: 0.9),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  decoration: TextDecoration.none,
                 ),
               ),
-            ),
-            if (filled > 0) ...[
-              const SizedBox(width: 6),
-              Icon(
-                CupertinoIcons.chevron_right,
-                size: 14,
-                color: IceEventPalette.iceCyan.withValues(alpha: 0.9),
-              ),
             ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1719,16 +1878,26 @@ class _FrozenCubeOverlay extends StatelessWidget {
   const _FrozenCubeOverlay({
     required this.frozenBy,
     required this.remainingSeconds,
+    this.extended = false,
+    this.addedSeconds = 15,
   });
 
   final String? frozenBy;
   final int remainingSeconds;
+  final bool extended;
+  final int addedSeconds;
 
   @override
   Widget build(BuildContext context) {
-    final attackerText = (frozenBy != null && frozenBy!.trim().isNotEmpty)
-        ? '${frozenBy!.trim()} попал в вас снежком!'
-        : 'В вас попали снежком!';
+    final name = frozenBy?.trim();
+    final hasName = name != null && name.isNotEmpty;
+    final attackerText = extended
+        ? (hasName
+              ? '$name добавил +$addedSecondsс к вашей заморозке!'
+              : 'К вашей заморозке добавлено +$addedSecondsс!')
+        : (hasName
+              ? '$name попал в вас снежком!'
+              : 'В вас попали снежком!');
 
     return Positioned.fill(
       child: Center(

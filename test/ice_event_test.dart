@@ -24,12 +24,14 @@ class _FakeIceEventRepository implements IceEventRepository {
     ),
   );
   Either<Failure, IceEventSnowballResult>? snowballResult;
+  Either<Failure, IceEventSelfShieldResult>? selfShieldResult;
 
   int getStateCalls = 0;
   int clickCalls = 0;
   int leaderboardCalls = 0;
   int lastLeaderboardPage = 0;
   int snowballCalls = 0;
+  int selfShieldCalls = 0;
 
   @override
   Future<Either<Failure, IceEventStateResponse>> getState() async {
@@ -119,6 +121,27 @@ class _FakeIceEventRepository implements IceEventRepository {
               const Duration(seconds: 60),
             ),
             freezeSeconds: 15,
+          ),
+        );
+  }
+
+  @override
+  Future<Either<Failure, IceEventSelfShieldResult>> activateSelfShield(
+    int eventId,
+  ) async {
+    selfShieldCalls++;
+    return selfShieldResult ??
+        Right(
+          IceEventSelfShieldResult(
+            ok: true,
+            eventId: eventId,
+            snowballs: 0,
+            shieldUntil: DateTime.now().toUtc().add(
+              const Duration(seconds: 25),
+            ),
+            shieldSeconds: 25,
+            addedSeconds: 25,
+            cost: 3,
           ),
         );
   }
@@ -543,6 +566,216 @@ void main() {
       expect(bloc.state.errorNonce, 0);
       expect(bloc.state.event?.me?.frozenBy, 'Alex');
       expect(bloc.state.event?.me?.frozenUntil, isNotNull);
+    });
+
+    test('handles snowball extend (+1s) via HTTP and WS FROZEN', () async {
+      bloc.add(const LoadIceEventState());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final extendedUntil = DateTime.now().toUtc().add(
+        const Duration(seconds: 16),
+      );
+      repo.snowballResult = Right(
+        IceEventSnowballResult(
+          ok: true,
+          eventId: 5,
+          targetUserId: 99,
+          target: const IceEventUser(
+            userId: 99,
+            username: 'frost',
+            displayName: 'Frost',
+          ),
+          attackerSnowballs: 1,
+          frozenUntil: extendedUntil,
+          freezeSeconds: 16,
+          extended: true,
+          addedSeconds: 1,
+        ),
+      );
+
+      bloc.add(const ThrowIceEventSnowball(99));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.infoToastMessage, '+1с к заморозке Frost!');
+
+      // WS FROZEN with extended: true
+      bus.dispatch(
+        WsEvent(
+          table: 'IceCubeEvent',
+          action: ActionType.update,
+          isSelf: false,
+          data: {
+            'nameAction': 'FROZEN',
+            'eventId': 5,
+            'attacker': {'id': 42, 'username': 'alex', 'displayName': 'Alex'},
+            'frozenUntil': extendedUntil.toIso8601String(),
+            'freezeSeconds': 16,
+            'extended': true,
+            'addedSeconds': 1,
+          },
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.incomingFreezeNonce, 1);
+      expect(bloc.state.incomingFreezeExtended, isTrue);
+      expect(bloc.state.incomingFreezeAddedSeconds, 1);
+      expect(bloc.state.event?.me?.frozenBy, 'Alex');
+    });
+
+    test('handles shield_hit (-3s / broken) via HTTP and WS SHIELD_HIT', () async {
+      bloc.add(const LoadIceEventState());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      bloc.add(const LoadIceEventLeaderboard());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      bloc.add(const LoadIceEventLeaderboard(loadMore: true));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final reducedUntil = DateTime.now().toUtc().add(
+        const Duration(seconds: 20),
+      );
+      repo.snowballResult = Right(
+        IceEventSnowballResult(
+          ok: true,
+          eventId: 5,
+          targetUserId: 99,
+          target: const IceEventUser(
+            userId: 99,
+            username: 'frost',
+            displayName: 'Frost',
+          ),
+          attackerSnowballs: 1,
+          shieldUntil: reducedUntil,
+          mode: 'shield_hit',
+          shieldReduced: true,
+          shieldBroken: false,
+          reducedSeconds: 3,
+          shieldSeconds: 20,
+        ),
+      );
+      bloc.add(const ThrowIceEventSnowball(99));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.infoToastMessage, '-3с от щита Frost!');
+      expect(
+        bloc.state.leaderboardItems
+            .firstWhere((i) => i.userId == 99)
+            .shieldUntil,
+        reducedUntil,
+      );
+
+      // Shield broken completely
+      repo.snowballResult = const Right(
+        IceEventSnowballResult(
+          ok: true,
+          eventId: 5,
+          targetUserId: 99,
+          target: IceEventUser(
+            userId: 99,
+            username: 'frost',
+            displayName: 'Frost',
+          ),
+          attackerSnowballs: 0,
+          shieldUntil: null,
+          mode: 'shield_hit',
+          shieldReduced: true,
+          shieldBroken: true,
+          reducedSeconds: 3,
+          shieldSeconds: 0,
+        ),
+      );
+      bloc.add(const ThrowIceEventSnowball(99));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.infoToastMessage, 'Щит Frost полностью пробит!');
+      expect(
+        bloc.state.leaderboardItems
+            .firstWhere((i) => i.userId == 99)
+            .shieldUntil,
+        isNull,
+      );
+
+      // WS SHIELD_HIT (reduced, then broken)
+      bus.dispatch(
+        WsEvent(
+          table: 'IceCubeEvent',
+          action: ActionType.update,
+          isSelf: false,
+          data: {
+            'nameAction': 'SHIELD_HIT',
+            'eventId': 5,
+            'attacker': {'id': 42, 'username': 'alex', 'displayName': 'Alex'},
+            'shieldUntil': reducedUntil.toIso8601String(),
+            'shieldSeconds': 20,
+            'reducedSeconds': 3,
+            'shieldReduced': true,
+            'shieldBroken': false,
+          },
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.event?.me?.shieldUntil, reducedUntil);
+      expect(bloc.state.infoToastMessage, 'Alex сбил -3с с вашего щита!');
+
+      bus.dispatch(
+        WsEvent(
+          table: 'IceCubeEvent',
+          action: ActionType.update,
+          isSelf: false,
+          data: {
+            'nameAction': 'SHIELD_HIT',
+            'eventId': 5,
+            'attacker': {'id': 42, 'username': 'alex', 'displayName': 'Alex'},
+            'shieldUntil': null,
+            'shieldSeconds': 0,
+            'reducedSeconds': 3,
+            'shieldReduced': true,
+            'shieldBroken': true,
+          },
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.event?.me?.shieldUntil, isNull);
+      expect(bloc.state.infoToastMessage, 'Alex полностью пробил ваш щит!');
+    });
+
+    test('activates self shield (+25s) and handles errors', () async {
+      bloc.add(const LoadIceEventState());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final shieldUntil = DateTime.now().toUtc().add(
+        const Duration(seconds: 40),
+      );
+      repo.selfShieldResult = Right(
+        IceEventSelfShieldResult(
+          ok: true,
+          eventId: 5,
+          snowballs: 0,
+          shieldUntil: shieldUntil,
+          shieldSeconds: 40,
+          addedSeconds: 25,
+          cost: 3,
+        ),
+      );
+
+      bloc.add(const ActivateIceEventSelfShield());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(repo.selfShieldCalls, 1);
+      expect(bloc.state.event?.me?.snowballs, 0);
+      expect(bloc.state.event?.me?.shieldUntil, shieldUntil);
+      expect(bloc.state.statusNoticeNonce, 1);
+      expect(
+        bloc.state.statusNoticeMessage,
+        'Защита продлена на +25с! (Щит: 40с)',
+      );
+
+      // 423 error surfaces via errorMessage/errorNonce (CustomToast)
+      repo.selfShieldResult = const Left(
+        FrozenFailure('Нельзя активировать щит, пока вы заморожены'),
+      );
+      bloc.add(const ActivateIceEventSelfShield());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.errorNonce, 1);
+      expect(
+        bloc.state.errorMessage,
+        'Нельзя активировать щит, пока вы заморожены',
+      );
     });
   });
 }
