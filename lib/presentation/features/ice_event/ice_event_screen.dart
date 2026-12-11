@@ -864,7 +864,7 @@ class _IceEventScreenState extends State<IceEventScreen>
             ),
           ),
           const SizedBox(height: 14),
-          // 2 стеклянные карточки наград внизу
+          // 4 стеклянные карточки наград сеткой 2×2
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -881,23 +881,58 @@ class _IceEventScreenState extends State<IceEventScreen>
                       event.rewards.participantDecoration?.imageUrl,
                   badgeUrl: event.rewards.participantBadge?.imageUrl,
                   dateRange: dateRange,
-                  isUnique: false,
+                  tier: _RewardTier.participant,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _RewardInfoCard(
-                  badgeLabel: 'За 1 место',
+                  badgeLabel: '1 место · Золото',
                   title:
                       event.rewards.uniqueBadge?.name ??
                       'Легенда ледяного куба',
                   subtitle:
                       event.rewards.uniqueDecoration?.name ??
-                      'Уникальная шапка',
+                      'Легендарная шапка',
                   decorationUrl: event.rewards.uniqueDecoration?.imageUrl,
                   badgeUrl: event.rewards.uniqueBadge?.imageUrl,
                   dateRange: dateRange,
-                  isUnique: true,
+                  tier: _RewardTier.gold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _RewardInfoCard(
+                  badgeLabel: '2 место · Серебро',
+                  title:
+                      event.rewards.silverBadge?.name ?? 'Серебряный значок',
+                  subtitle:
+                      event.rewards.silverDecoration?.name ??
+                      'Серебряная шапка',
+                  decorationUrl: event.rewards.silverDecoration?.imageUrl,
+                  badgeUrl: event.rewards.silverBadge?.imageUrl,
+                  dateRange: dateRange,
+                  tier: _RewardTier.silver,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _RewardInfoCard(
+                  badgeLabel: '3 место · Бронза',
+                  title:
+                      event.rewards.bronzeBadge?.name ?? 'Бронзовый значок',
+                  subtitle:
+                      event.rewards.bronzeDecoration?.name ??
+                      'Бронзовая шапка',
+                  decorationUrl: event.rewards.bronzeDecoration?.imageUrl,
+                  badgeUrl: event.rewards.bronzeBadge?.imageUrl,
+                  dateRange: dateRange,
+                  tier: _RewardTier.bronze,
                 ),
               ),
             ],
@@ -1177,6 +1212,8 @@ class _IceProgressBarWithMilestones extends StatelessWidget {
   }
 }
 
+enum _RewardTier { participant, gold, silver, bronze }
+
 class _RewardInfoCard extends StatelessWidget {
   const _RewardInfoCard({
     required this.badgeLabel,
@@ -1185,7 +1222,7 @@ class _RewardInfoCard extends StatelessWidget {
     required this.decorationUrl,
     required this.badgeUrl,
     required this.dateRange,
-    required this.isUnique,
+    required this.tier,
   });
 
   final String badgeLabel;
@@ -1194,22 +1231,37 @@ class _RewardInfoCard extends StatelessWidget {
   final String? decorationUrl;
   final String? badgeUrl;
   final String dateRange;
-  final bool isUnique;
+  final _RewardTier tier;
+
+  Color get _accentColor => switch (tier) {
+    _RewardTier.gold => IceEventPalette.goldLight,
+    _RewardTier.silver => IceEventPalette.silverLight,
+    _RewardTier.bronze => IceEventPalette.bronzeLight,
+    _RewardTier.participant => IceEventPalette.iceCyan,
+  };
+
+  Color get _medalColor => switch (tier) {
+    _RewardTier.gold => IceEventPalette.gold,
+    _RewardTier.silver => IceEventPalette.silver,
+    _RewardTier.bronze => IceEventPalette.bronze,
+    _RewardTier.participant => IceEventPalette.iceCyan,
+  };
 
   @override
   Widget build(BuildContext context) {
+    final isPodium = tier != _RewardTier.participant;
     return IceGlassCard(
       padding: const EdgeInsets.all(12),
       borderRadius: 18,
-      highlightBorder: isUnique,
+      highlightBorder: tier == _RewardTier.gold,
       showCornerFrost: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              if (isUnique) ...[
-                const IceCrownIcon(size: 13),
+              if (isPodium) ...[
+                IceCrownIcon(size: 13, color: _medalColor),
                 const SizedBox(width: 4),
               ],
               Flexible(
@@ -1218,9 +1270,7 @@ class _RewardInfoCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: isUnique
-                        ? IceEventPalette.goldLight
-                        : IceEventPalette.iceCyan,
+                    color: _accentColor,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     decoration: TextDecoration.none,
@@ -1257,9 +1307,7 @@ class _RewardInfoCard extends StatelessWidget {
                       )
                     : Icon(
                         CupertinoIcons.rosette,
-                        color: isUnique
-                            ? IceEventPalette.gold
-                            : IceEventPalette.iceCyan,
+                        color: _medalColor,
                         size: 22,
                       ),
               ),

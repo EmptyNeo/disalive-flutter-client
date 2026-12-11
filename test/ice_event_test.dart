@@ -126,6 +126,16 @@ Map<String, dynamic> _sampleStateJson({
         'name': 'Легендарная шапка',
         'pathImage': '/resources/avatar-decorations/santa-hat-unique.svg',
       },
+      'silverDecoration': {
+        'id': 21,
+        'name': 'Серебряная шапка',
+        'pathImage': '/resources/avatar-decorations/santa-hat-silver.svg',
+      },
+      'bronzeDecoration': {
+        'id': 22,
+        'name': 'Бронзовая шапка',
+        'pathImage': '/resources/avatar-decorations/santa-hat-bronze.svg',
+      },
       'participantBadge': {
         'id': 3,
         'name': 'Покоритель льда',
@@ -135,6 +145,38 @@ Map<String, dynamic> _sampleStateJson({
         'id': 4,
         'name': 'Легенда ледяного куба',
         'iconPath': '/resources/badges/ice_event_champion.svg',
+      },
+      'silverBadge': {
+        'id': 5,
+        'name': 'Серебряный призёр',
+        'iconPath': '/resources/badges/ice_event_silver.svg',
+      },
+      'bronzeBadge': {
+        'id': 6,
+        'name': 'Бронзовый призёр',
+        'iconPath': '/resources/badges/ice_event_bronze.svg',
+      },
+    },
+    'secondUserId': 10,
+    'thirdUserId': 30,
+    'podium': {
+      'first': {
+        'userId': 1,
+        'username': 'champ',
+        'displayName': 'Champion',
+        'clicks': 5000,
+      },
+      'second': {
+        'userId': 10,
+        'username': 'neo',
+        'displayName': 'Neo',
+        'clicks': 3000,
+      },
+      'third': {
+        'userId': 30,
+        'username': 'bronze',
+        'displayName': 'Bronze',
+        'clicks': 2000,
       },
     },
     'me': {
@@ -166,6 +208,26 @@ void main() {
         resp.event!.rewards.participantDecoration?.imageUrl,
         'https://disalive.ru/resources/avatar-decorations/santa-hat.svg',
       );
+      expect(
+        resp.event!.rewards.silverDecoration?.imageUrl,
+        'https://disalive.ru/resources/avatar-decorations/santa-hat-silver.svg',
+      );
+      expect(
+        resp.event!.rewards.bronzeDecoration?.imageUrl,
+        'https://disalive.ru/resources/avatar-decorations/santa-hat-bronze.svg',
+      );
+      expect(
+        resp.event!.rewards.silverBadge?.imageUrl,
+        'https://disalive.ru/resources/badges/ice_event_silver.svg',
+      );
+      expect(
+        resp.event!.rewards.bronzeBadge?.imageUrl,
+        'https://disalive.ru/resources/badges/ice_event_bronze.svg',
+      );
+      expect(resp.event!.podium?.first?.userId, 1);
+      expect(resp.event!.podium?.second?.userId, 10);
+      expect(resp.event!.podium?.third?.userId, 30);
+      expect(resp.event!.currentUserPodiumPlace, 2);
       expect(resp.event!.me?.nextTarget?.targetRank, 1);
       expect(resp.event!.me?.nextTarget?.clicksNeeded, 15);
     });
@@ -279,7 +341,7 @@ void main() {
       expect(flying, hasLength(1));
       expect(flying.first.isSelf, isFalse);
 
-      // COMPLETE triggers completion cutscene
+      // COMPLETE triggers completion cutscene and updates podium
       bus.dispatch(
         WsEvent(
           table: 'IceCubeEvent',
@@ -291,11 +353,33 @@ void main() {
             'totalClicks': 1000000,
             'targetClicks': 1000000,
             'completed': true,
+            'podium': {
+              'first': {
+                'userId': 1,
+                'username': 'champ',
+                'displayName': 'Champion',
+                'clicks': 5000,
+              },
+              'second': {
+                'userId': 10,
+                'username': 'neo',
+                'displayName': 'Neo',
+                'clicks': 3000,
+              },
+              'third': {
+                'userId': 30,
+                'username': 'bronze',
+                'displayName': 'Bronze',
+                'clicks': 2000,
+              },
+            },
           },
         ),
       );
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(bloc.state.shouldPlayCompletionCutscene, isTrue);
+      expect(bloc.state.event?.podium?.third?.userId, 30);
+      expect(bloc.state.event?.currentUserPodiumPlace, 2);
 
       // HIDE clears event and hides widget immediately
       bus.dispatch(

@@ -177,7 +177,8 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
           status: clickResult.completed
               ? IceEventStatus.completed
               : latest.status,
-          winner: clickResult.winner ?? latest.winner,
+          winner: clickResult.winner ?? clickResult.podium?.first ?? latest.winner,
+          podium: clickResult.podium ?? latest.podium,
           lastHitter: clickResult.completed
               ? (selfUser ?? latest.lastHitter)
               : latest.lastHitter,
@@ -391,10 +392,14 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
             DataParser.parseInt(data['targetClicks']) ??
             current?.targetClicks ??
             1000000;
+        final rawPodium = data['podium'];
+        final podium = rawPodium is Map
+            ? IceEventPodium.fromMap(Map<String, dynamic>.from(rawPodium))
+            : current?.podium;
         final rawWinner = data['winner'];
         final winner = rawWinner is Map
             ? IceEventUser.fromMap(Map<String, dynamic>.from(rawWinner))
-            : current?.winner;
+            : (podium?.first ?? current?.winner);
         final rawUser = data['user'];
         final hitter = rawUser is Map
             ? IceEventUser.fromMap(Map<String, dynamic>.from(rawUser))
@@ -409,6 +414,7 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
                 totalClicks: math.max(current.totalClicks, totalClicks),
                 targetClicks: targetClicks,
                 winner: winner,
+                podium: podium,
                 lastHitter: hitter,
               ),
               shouldPlayCompletionCutscene:

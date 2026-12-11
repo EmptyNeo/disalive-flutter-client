@@ -1124,3 +1124,12 @@
   - `IceEventScreen` (`lib/presentation/features/ice_event/ice_event_screen.dart`) с сегментным переключателем «Куб» / «Лидерборд», таймером обратного отсчёта, счётчиком с вехами (`tabularFigures`), серией ритма («Морозный напор ×N»), критическими попаданиями, вылетом аватаров `+1` по дуге Безье (до 14 одновременных анимаций), 2 карточками наград и мгновенным закрытием при WS `HIDE`;
   - `IceEventLeaderboardTab` (закреплённая позиция пользователя + мотиватор + пагинация + дебаунс автообновления 5с) и `IceEventVictoryView` (катсцена разлома ~0.9с тряски → вспышка → осколки + конфетти → экран победы с экипировкой награды и обновлением `ProfileBloc`).
 - Проверка: `dart analyze` по всему модулю `ice_event` без замечаний, все 7 тестов `test/ice_event_test.dart` прошли.
+
+
+## 2026-12-11 — подиум (1–3 места) и серебряные/бронзовые награды «Ледяного куба»
+
+- Обновлены модели в `lib/domain/models/ice_event.dart`: в `IceEventRewards` добавлены `silverDecoration`, `bronzeDecoration`, `silverBadge`, `bronzeBadge`; добавлен `IceEventPodium` (`first`, `second`, `third`), поля `podium`, `secondUserId`, `thirdUserId` и геттер `currentUserPodiumPlace` в `IceEventInfo`, а также `podium` в `IceEventClickResult`.
+- В `IceEventBloc` (`lib/presentation/features/ice_event/bloc/ice_event_bloc.dart`) добавлена обработка `podium` из `state.php`, ответа `click.php` при `completed: true` и WS-события `IceCubeEvent / COMPLETE`.
+- На экране ивента (`lib/presentation/features/ice_event/ice_event_screen.dart`) блок наград расширен до сетки 2×2: «Всем участникам», «1 место · Золото», «2 место · Серебро», «3 место · Бронза» с датами проведения с новой строки.
+- На экране победы (`lib/presentation/features/ice_event/widgets/ice_event_victory_view.dart`) поддержаны все 4 сценария: 1 место (золотые призы + «Надеть легендарную шапку сейчас»), 2 место (серебряные призы + «Надеть серебряную шапку сейчас»), 3 место (бронзовые призы + «Надеть бронзовую шапку сейчас») и остальные участники (обычные призы + «Надеть новогоднюю шапку сейчас»), а также отображение подиума топ-3.
+- Проверка: `dart analyze` без замечаний, все 7 тестов `test/ice_event_test.dart` прошли.

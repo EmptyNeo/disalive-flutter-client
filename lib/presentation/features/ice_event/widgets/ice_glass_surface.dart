@@ -13,6 +13,10 @@ class IceEventPalette {
   static const Color bgBottom = Color(0xFF071625);
   static const Color gold = Color(0xFFFBBF24);
   static const Color goldLight = Color(0xFFFDE68A);
+  static const Color silver = Color(0xFFCBD5E1);
+  static const Color silverLight = Color(0xFFF1F5F9);
+  static const Color bronze = Color(0xFFD97706);
+  static const Color bronzeLight = Color(0xFFFDBA74);
 }
 
 /// Форматирование чисел, таймера, дат и стадий разрушения куба.

@@ -150,14 +150,22 @@ class IceEventRewards extends Equatable {
   const IceEventRewards({
     this.participantDecoration,
     this.uniqueDecoration,
+    this.silverDecoration,
+    this.bronzeDecoration,
     this.participantBadge,
     this.uniqueBadge,
+    this.silverBadge,
+    this.bronzeBadge,
   });
 
   final IceEventRewardDecoration? participantDecoration;
   final IceEventRewardDecoration? uniqueDecoration;
+  final IceEventRewardDecoration? silverDecoration;
+  final IceEventRewardDecoration? bronzeDecoration;
   final IceEventRewardBadge? participantBadge;
   final IceEventRewardBadge? uniqueBadge;
+  final IceEventRewardBadge? silverBadge;
+  final IceEventRewardBadge? bronzeBadge;
 
   factory IceEventRewards.fromMap(Map<String, dynamic> map) {
     Map<String, dynamic>? asMap(dynamic v) =>
@@ -165,8 +173,12 @@ class IceEventRewards extends Equatable {
 
     final pDec = asMap(map['participantDecoration']);
     final uDec = asMap(map['uniqueDecoration']);
+    final sDec = asMap(map['silverDecoration']);
+    final bDec = asMap(map['bronzeDecoration']);
     final pBadge = asMap(map['participantBadge']);
     final uBadge = asMap(map['uniqueBadge']);
+    final sBadge = asMap(map['silverBadge']);
+    final bBadge = asMap(map['bronzeBadge']);
 
     return IceEventRewards(
       participantDecoration: pDec != null
@@ -175,10 +187,18 @@ class IceEventRewards extends Equatable {
       uniqueDecoration: uDec != null
           ? IceEventRewardDecoration.fromMap(uDec)
           : null,
+      silverDecoration: sDec != null
+          ? IceEventRewardDecoration.fromMap(sDec)
+          : null,
+      bronzeDecoration: bDec != null
+          ? IceEventRewardDecoration.fromMap(bDec)
+          : null,
       participantBadge: pBadge != null
           ? IceEventRewardBadge.fromMap(pBadge)
           : null,
       uniqueBadge: uBadge != null ? IceEventRewardBadge.fromMap(uBadge) : null,
+      silverBadge: sBadge != null ? IceEventRewardBadge.fromMap(sBadge) : null,
+      bronzeBadge: bBadge != null ? IceEventRewardBadge.fromMap(bBadge) : null,
     );
   }
 
@@ -186,9 +206,41 @@ class IceEventRewards extends Equatable {
   List<Object?> get props => [
     participantDecoration,
     uniqueDecoration,
+    silverDecoration,
+    bronzeDecoration,
     participantBadge,
     uniqueBadge,
+    silverBadge,
+    bronzeBadge,
   ];
+}
+
+class IceEventPodium extends Equatable {
+  const IceEventPodium({
+    this.first,
+    this.second,
+    this.third,
+  });
+
+  final IceEventUser? first;
+  final IceEventUser? second;
+  final IceEventUser? third;
+
+  bool get isEmpty => first == null && second == null && third == null;
+
+  factory IceEventPodium.fromMap(Map<String, dynamic> map) {
+    IceEventUser? parseSlot(dynamic raw) =>
+        raw is Map ? IceEventUser.fromMap(Map<String, dynamic>.from(raw)) : null;
+
+    return IceEventPodium(
+      first: parseSlot(map['first']),
+      second: parseSlot(map['second']),
+      third: parseSlot(map['third']),
+    );
+  }
+
+  @override
+  List<Object?> get props => [first, second, third];
 }
 
 class IceEventNextTarget extends Equatable {
@@ -314,9 +366,12 @@ class IceEventInfo extends Equatable {
     this.rewardsDistributed = false,
     this.isVisible = true,
     this.winnerUserId,
+    this.secondUserId,
+    this.thirdUserId,
     this.totalParticipants = 0,
     this.activeNow = 0,
     this.winner,
+    this.podium,
     this.lastHitter,
     this.rewards = const IceEventRewards(),
     this.me,
@@ -336,9 +391,12 @@ class IceEventInfo extends Equatable {
   final bool rewardsDistributed;
   final bool isVisible;
   final int? winnerUserId;
+  final int? secondUserId;
+  final int? thirdUserId;
   final int totalParticipants;
   final int activeNow;
   final IceEventUser? winner;
+  final IceEventPodium? podium;
   final IceEventUser? lastHitter;
   final IceEventRewards rewards;
   final IceEventMe? me;
@@ -358,12 +416,20 @@ class IceEventInfo extends Equatable {
       ? progressPercent.clamp(0.0, 100.0)
       : ((totalClicks / targetClicks) * 100.0).clamp(0.0, 100.0);
 
-  bool get isCurrentUserWinner {
+  /// Призовое место текущего пользователя на подиуме (`1`, `2`, `3`) или `null`.
+  int? get currentUserPodiumPlace {
     final myId = me?.userId;
-    if (myId == null || myId <= 0) return false;
-    final winId = winner?.userId ?? winnerUserId;
-    return winId != null && winId == myId;
+    if (myId == null || myId <= 0) return null;
+    final firstId = podium?.first?.userId ?? winner?.userId ?? winnerUserId;
+    if (firstId != null && firstId == myId) return 1;
+    final secondId = podium?.second?.userId ?? secondUserId;
+    if (secondId != null && secondId == myId) return 2;
+    final thirdId = podium?.third?.userId ?? thirdUserId;
+    if (thirdId != null && thirdId == myId) return 3;
+    return null;
   }
+
+  bool get isCurrentUserWinner => currentUserPodiumPlace == 1;
 
   IceEventInfo copyWith({
     IceEventStatus? status,
@@ -374,6 +440,7 @@ class IceEventInfo extends Equatable {
     int? totalParticipants,
     int? activeNow,
     IceEventUser? winner,
+    IceEventPodium? podium,
     IceEventUser? lastHitter,
     IceEventMe? me,
   }) {
@@ -384,6 +451,8 @@ class IceEventInfo extends Equatable {
         (nextTarget > 0
             ? ((nextTotal / nextTarget) * 100.0).clamp(0.0, 100.0)
             : this.progressPercent);
+    final nextPodium = podium ?? this.podium;
+    final nextWinner = winner ?? nextPodium?.first ?? this.winner;
     return IceEventInfo(
       id: id,
       title: title,
@@ -398,10 +467,13 @@ class IceEventInfo extends Equatable {
       completedAt: completedAt,
       rewardsDistributed: rewardsDistributed,
       isVisible: isVisible,
-      winnerUserId: winner?.userId ?? winnerUserId,
+      winnerUserId: nextWinner?.userId ?? winnerUserId,
+      secondUserId: nextPodium?.second?.userId ?? secondUserId,
+      thirdUserId: nextPodium?.third?.userId ?? thirdUserId,
       totalParticipants: totalParticipants ?? this.totalParticipants,
       activeNow: activeNow ?? this.activeNow,
-      winner: winner ?? this.winner,
+      winner: nextWinner,
+      podium: nextPodium,
       lastHitter: lastHitter ?? this.lastHitter,
       rewards: rewards,
       me: me ?? this.me,
@@ -425,9 +497,17 @@ class IceEventInfo extends Equatable {
               (targetClicks > 0 ? (totalClicks / targetClicks) * 100.0 : 0.0);
 
     final rawWinner = map['winner'];
+    final rawPodium = map['podium'];
     final rawLastHitter = map['lastHitter'];
     final rawRewards = map['rewards'];
     final rawMe = map['me'];
+
+    final parsedPodium = rawPodium is Map
+        ? IceEventPodium.fromMap(Map<String, dynamic>.from(rawPodium))
+        : null;
+    final parsedWinner = rawWinner is Map
+        ? IceEventUser.fromMap(Map<String, dynamic>.from(rawWinner))
+        : parsedPodium?.first;
 
     return IceEventInfo(
       id: DataParser.parseInt(map['id']) ?? 0,
@@ -445,11 +525,12 @@ class IceEventInfo extends Equatable {
           DataParser.parseBool(map['rewardsDistributed']) ?? false,
       isVisible: DataParser.parseBool(map['isVisible']) ?? true,
       winnerUserId: DataParser.parseInt(map['winnerUserId']),
+      secondUserId: DataParser.parseInt(map['secondUserId']),
+      thirdUserId: DataParser.parseInt(map['thirdUserId']),
       totalParticipants: DataParser.parseInt(map['totalParticipants']) ?? 0,
       activeNow: DataParser.parseInt(map['activeNow']) ?? 0,
-      winner: rawWinner is Map
-          ? IceEventUser.fromMap(Map<String, dynamic>.from(rawWinner))
-          : null,
+      winner: parsedWinner,
+      podium: parsedPodium,
       lastHitter: rawLastHitter is Map
           ? IceEventUser.fromMap(Map<String, dynamic>.from(rawLastHitter))
           : null,
@@ -478,9 +559,12 @@ class IceEventInfo extends Equatable {
     rewardsDistributed,
     isVisible,
     winnerUserId,
+    secondUserId,
+    thirdUserId,
     totalParticipants,
     activeNow,
     winner,
+    podium,
     lastHitter,
     rewards,
     me,
@@ -529,6 +613,7 @@ class IceEventClickResult extends Equatable {
     required this.cooldownMs,
     required this.completed,
     this.winner,
+    this.podium,
     this.user,
   });
 
@@ -540,11 +625,16 @@ class IceEventClickResult extends Equatable {
   final int cooldownMs;
   final bool completed;
   final IceEventUser? winner;
+  final IceEventPodium? podium;
   final IceEventUser? user;
 
   factory IceEventClickResult.fromMap(Map<String, dynamic> map) {
     final rawWinner = map['winner'];
+    final rawPodium = map['podium'];
     final rawUser = map['user'];
+    final parsedPodium = rawPodium is Map
+        ? IceEventPodium.fromMap(Map<String, dynamic>.from(rawPodium))
+        : null;
     return IceEventClickResult(
       ok: DataParser.parseBool(map['ok']) ?? true,
       eventId: DataParser.parseInt(map['eventId']) ?? 0,
@@ -555,7 +645,8 @@ class IceEventClickResult extends Equatable {
       completed: DataParser.parseBool(map['completed']) ?? false,
       winner: rawWinner is Map
           ? IceEventUser.fromMap(Map<String, dynamic>.from(rawWinner))
-          : null,
+          : parsedPodium?.first,
+      podium: parsedPodium,
       user: rawUser is Map
           ? IceEventUser.fromMap(Map<String, dynamic>.from(rawUser))
           : null,
@@ -572,6 +663,7 @@ class IceEventClickResult extends Equatable {
     cooldownMs,
     completed,
     winner,
+    podium,
     user,
   ];
 }

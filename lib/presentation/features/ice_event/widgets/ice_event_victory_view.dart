@@ -139,14 +139,60 @@ class _IceEventVictoryViewState extends State<IceEventVictoryView>
     }
 
     final event = widget.event;
-    final isWinner = event.isCurrentUserWinner;
-    final decoration = isWinner
-        ? (event.rewards.uniqueDecoration ?? event.rewards.participantDecoration)
-        : event.rewards.participantDecoration;
-    final badge = isWinner
-        ? (event.rewards.uniqueBadge ?? event.rewards.participantBadge)
-        : event.rewards.participantBadge;
+    final place = event.currentUserPodiumPlace; // 1, 2, 3 или null
+    final decoration = switch (place) {
+      1 =>
+        event.rewards.uniqueDecoration ?? event.rewards.participantDecoration,
+      2 =>
+        event.rewards.silverDecoration ?? event.rewards.participantDecoration,
+      3 =>
+        event.rewards.bronzeDecoration ?? event.rewards.participantDecoration,
+      _ => event.rewards.participantDecoration,
+    };
+    final badge = switch (place) {
+      1 => event.rewards.uniqueBadge ?? event.rewards.participantBadge,
+      2 => event.rewards.silverBadge ?? event.rewards.participantBadge,
+      3 => event.rewards.bronzeBadge ?? event.rewards.participantBadge,
+      _ => event.rewards.participantBadge,
+    };
+    final pillTitle = switch (place) {
+      1 => 'Вы заняли 1 место!',
+      2 => 'Вы заняли 2 место!',
+      3 => 'Вы заняли 3 место!',
+      _ => 'Ледяной куб разбит!',
+    };
+    final headingTitle = switch (place) {
+      1 => 'Легендарные награды чемпиона',
+      2 => 'Серебряные награды призёра',
+      3 => 'Бронзовые награды призёра',
+      _ => 'Награды участника события',
+    };
+    final equipLabel = switch (place) {
+      1 => 'Надеть легендарную шапку сейчас',
+      2 => 'Надеть серебряную шапку сейчас',
+      3 => 'Надеть бронзовую шапку сейчас',
+      _ => 'Надеть новогоднюю шапку сейчас',
+    };
+    final pillAccent = switch (place) {
+      1 => IceEventPalette.gold,
+      2 => IceEventPalette.silver,
+      3 => IceEventPalette.bronze,
+      _ => IceEventPalette.iceCyan,
+    };
+    final pillTextColor = switch (place) {
+      1 => IceEventPalette.goldLight,
+      2 => IceEventPalette.silverLight,
+      3 => IceEventPalette.bronzeLight,
+      _ => IceEventPalette.iceHighlight,
+    };
+    final equipBtnColor = switch (place) {
+      1 => const Color(0xFFD97706),
+      2 => const Color(0xFF475569),
+      3 => const Color(0xFFB45309),
+      _ => const Color(0xFF0284C7),
+    };
     final canEquip = (event.me?.clicks ?? 0) > 0;
+    final podium = event.podium;
 
     return Stack(
       children: [
@@ -168,70 +214,44 @@ class _IceEventVictoryViewState extends State<IceEventVictoryView>
           child: Column(
             children: [
               IceGlassCard(
-                highlightBorder: isWinner,
+                highlightBorder: place != null,
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   children: [
-                    if (isWinner)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          color: IceEventPalette.gold.withValues(alpha: 0.2),
-                          border: Border.all(
-                            color: IceEventPalette.gold.withValues(alpha: 0.65),
-                          ),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IceCrownIcon(size: 16),
-                            SizedBox(width: 6),
-                            Text(
-                              'Вы заняли 1 место!',
-                              style: TextStyle(
-                                color: IceEventPalette.goldLight,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                decoration: TextDecoration.none,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          color: IceEventPalette.iceCyan.withValues(alpha: 0.2),
-                          border: Border.all(
-                            color: IceEventPalette.iceCyan.withValues(
-                              alpha: 0.5,
-                            ),
-                          ),
-                        ),
-                        child: const Text(
-                          'Ледяной куб разбит!',
-                          style: TextStyle(
-                            color: IceEventPalette.iceHighlight,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            decoration: TextDecoration.none,
-                          ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        color: pillAccent.withValues(alpha: 0.2),
+                        border: Border.all(
+                          color: pillAccent.withValues(alpha: 0.65),
                         ),
                       ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (place != null) ...[
+                            IceCrownIcon(size: 16, color: pillAccent),
+                            const SizedBox(width: 6),
+                          ],
+                          Text(
+                            pillTitle,
+                            style: TextStyle(
+                              color: pillTextColor,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              decoration: TextDecoration.none,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     Text(
-                      isWinner
-                          ? 'Легендарные награды чемпиона'
-                          : 'Награды участника события',
+                      headingTitle,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Color(0xFFFFFFFF),
@@ -277,9 +297,9 @@ class _IceEventVictoryViewState extends State<IceEventVictoryView>
                                             radius: 10,
                                           ),
                                     )
-                                  : const Icon(
+                                  : Icon(
                                       CupertinoIcons.rosette,
-                                      color: IceEventPalette.gold,
+                                      color: pillAccent,
                                       size: 36,
                                     ),
                             ),
@@ -301,7 +321,10 @@ class _IceEventVictoryViewState extends State<IceEventVictoryView>
                         ),
                       ),
                     ],
-                    if (event.winner != null) ...[
+                    if (podium != null && !podium.isEmpty) ...[
+                      const SizedBox(height: 12),
+                      _PodiumSummary(podium: podium),
+                    ] else if (event.winner != null) ...[
                       const SizedBox(height: 6),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -332,9 +355,7 @@ class _IceEventVictoryViewState extends State<IceEventVictoryView>
                           key: const ValueKey('ice_event_equip_btn'),
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           borderRadius: BorderRadius.circular(16),
-                          color: isWinner
-                              ? const Color(0xFFD97706)
-                              : const Color(0xFF0284C7),
+                          color: equipBtnColor,
                           onPressed: widget.isEquipping
                               ? null
                               : widget.onEquipTap,
@@ -343,9 +364,7 @@ class _IceEventVictoryViewState extends State<IceEventVictoryView>
                                   color: Color(0xFFFFFFFF),
                                 )
                               : Text(
-                                  isWinner
-                                      ? 'Надеть легендарную шапку сейчас'
-                                      : 'Надеть новогоднюю шапку сейчас',
+                                  equipLabel,
                                   style: const TextStyle(
                                     color: Color(0xFFFFFFFF),
                                     fontSize: 14,
@@ -361,6 +380,53 @@ class _IceEventVictoryViewState extends State<IceEventVictoryView>
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _PodiumSummary extends StatelessWidget {
+  const _PodiumSummary({required this.podium});
+
+  final IceEventPodium podium;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <(int, IceEventUser, Color, Color)>[
+      if (podium.first != null)
+        (1, podium.first!, IceEventPalette.gold, IceEventPalette.goldLight),
+      if (podium.second != null)
+        (2, podium.second!, IceEventPalette.silver, IceEventPalette.silverLight),
+      if (podium.third != null)
+        (3, podium.third!, IceEventPalette.bronze, IceEventPalette.bronzeLight),
+    ];
+
+    return Column(
+      children: [
+        for (final (rank, user, medalColor, textColor) in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IceCrownIcon(size: 13, color: medalColor),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    '#$rank ${user.effectiveName} (${IceEventFormatting.formatNumber(user.clicks)})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
