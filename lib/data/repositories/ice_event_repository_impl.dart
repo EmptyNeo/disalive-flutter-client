@@ -65,4 +65,19 @@ class IceEventRepositoryImpl implements IceEventRepository {
       },
     );
   }
+
+  @override
+  Future<Either<Failure, IceEventSnowballResult>> throwSnowball({
+    required int eventId,
+    required int targetUserId,
+  }) {
+    return _httpClient.postFormData<IceEventSnowballResult>(
+      endpoint: 'iceEvent/snowball.php',
+      apiType: ApiType.v1,
+      data: {'eventId': eventId, 'targetUserId': targetUserId},
+      fromJson: (json) => IceEventSnowballResult.fromMap(
+        Map<String, dynamic>.from(json as Map),
+      ),
+    );
+  }
 }

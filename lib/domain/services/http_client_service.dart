@@ -349,6 +349,28 @@ class HttpClientService {
           return Left(ConflictFailure(error));
         }
 
+        if (response.statusCode == 423) {
+          final errors = jsonResponse['errors'] is Map
+              ? jsonResponse['errors'] as Map
+              : (responseData is Map ? responseData : null);
+          final rawUntil = errors?['frozenUntil']?.toString();
+          final rawBy = errors?['frozenBy']?.toString();
+          final rawRem = errors?['remainingMs'];
+          final remainingMs = rawRem is num
+              ? rawRem.toInt()
+              : int.tryParse(rawRem?.toString() ?? '');
+          return Left(
+            FrozenFailure(
+              error,
+              frozenUntil: rawUntil != null
+                  ? DateTime.tryParse(rawUntil)?.toUtc()
+                  : null,
+              frozenBy: rawBy,
+              remainingMs: remainingMs,
+            ),
+          );
+        }
+
         if (response.statusCode == 500) {
           return Left(ServerFailure(error));
         }

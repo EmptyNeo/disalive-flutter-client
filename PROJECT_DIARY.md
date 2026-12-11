@@ -1133,3 +1133,16 @@
 - На экране ивента (`lib/presentation/features/ice_event/ice_event_screen.dart`) блок наград расширен до сетки 2×2: «Всем участникам», «1 место · Золото», «2 место · Серебро», «3 место · Бронза» с датами проведения с новой строки.
 - На экране победы (`lib/presentation/features/ice_event/widgets/ice_event_victory_view.dart`) поддержаны все 4 сценария: 1 место (золотые призы + «Надеть легендарную шапку сейчас»), 2 место (серебряные призы + «Надеть серебряную шапку сейчас»), 3 место (бронзовые призы + «Надеть бронзовую шапку сейчас») и остальные участники (обычные призы + «Надеть новогоднюю шапку сейчас»), а также отображение подиума топ-3.
 - Проверка: `dart analyze` без замечаний, все 7 тестов `test/ice_event_test.dart` прошли.
+
+
+## 2026-12-11 — снежки и заморозка соперников в «Ледяном кубе»
+
+- В `lib/domain/failures/failures.dart` и `HttpClientService._handleResponse` добавлена обработка HTTP 423 (`FrozenFailure` с `frozenUntil`, `frozenBy`, `remainingMs`).
+- Обновлены модели в `lib/domain/models/ice_event.dart`: поля `snowballs`, `snowballProgress`, `clicksPerSnowball`, `maxSnowballs`, `frozenUntil`, `shieldUntil`, `frozenBy` в `IceEventMe`; `frozenUntil`, `shieldUntil` в `IceEventLeaderboardItem`; `snowballs`/`snowballProgress`/`earnedSnowball` в `IceEventClickResult`; новая модель `IceEventSnowballResult`.
+- В `IceEventRepository` / `IceEventRepositoryImpl` добавлен `throwSnowball` (`POST v1/iceEvent/snowball.php`).
+- В `IceEventBloc` добавлены: обработка `423 FrozenFailure` без красного тоста, обновление счётчика снежков и сигнала `earnedSnowballNonce` из `click.php`, событие `ThrowIceEventSnowball` (обновление `me.snowballs` и статусов цели в списке, тосты об успехе/400/409), и обработка WS-события `IceCubeEvent / FROZEN` (`incomingFreezeNonce`).
+- В UI (`lib/presentation/features/ice_event/ice_event_screen.dart` и `widgets/ice_event_leaderboard_tab.dart`):
+  - добавлена панель снежков (3 круглых ледяных слота + пустые пунктирные слоты, прогресс `N / 25 до снежка` или «Максимум · бросьте в лидерборде!») и уведомление в строке событий при получении снежка + лёгкая хаптика;
+  - добавлен матовый оверлей заморозки поверх куба («Вы заморожены!», «{frozenBy} попал в вас снежком!», живой отсчёт «Оттаивание через Nс»), блокировка кликов на время заморозки и анимация прилетающего снежка + залп осколков + `HapticFeedback.heavyImpact()` при WS `FROZEN`;
+  - в лидерборде для соперников добавлены пилюли «Во льду Nс», «Щит» и стеклянная кнопка «Бросить» со снежком.
+- Проверка: `dart analyze` без замечаний, все 9 тестов `test/ice_event_test.dart` прошли.

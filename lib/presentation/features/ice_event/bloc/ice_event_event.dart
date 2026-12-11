@@ -42,6 +42,15 @@ class EquipIceEventReward extends IceEventEvent {
   const EquipIceEventReward();
 }
 
+class ThrowIceEventSnowball extends IceEventEvent {
+  const ThrowIceEventSnowball(this.targetUserId);
+
+  final int targetUserId;
+
+  @override
+  List<Object?> get props => [targetUserId];
+}
+
 class SetIceEventScreenOpen extends IceEventEvent {
   const SetIceEventScreenOpen(this.isOpen);
 

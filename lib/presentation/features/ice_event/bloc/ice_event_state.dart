@@ -35,6 +35,11 @@ class IceEventState extends Equatable {
     this.isEquipping = false,
     this.equippedDecoration,
     this.equipSuccessNonce = 0,
+    this.throwingAtUserId,
+    this.earnedSnowballNonce = 0,
+    this.incomingFreezeNonce = 0,
+    this.infoToastMessage,
+    this.infoToastNonce = 0,
     this.errorMessage,
     this.errorNonce = 0,
   });
@@ -60,6 +65,11 @@ class IceEventState extends Equatable {
   final bool isEquipping;
   final AvatarDecoration? equippedDecoration;
   final int equipSuccessNonce;
+  final int? throwingAtUserId;
+  final int earnedSnowballNonce;
+  final int incomingFreezeNonce;
+  final String? infoToastMessage;
+  final int infoToastNonce;
   final String? errorMessage;
   final int errorNonce;
 
@@ -94,6 +104,12 @@ class IceEventState extends Equatable {
     bool? isEquipping,
     AvatarDecoration? equippedDecoration,
     int? equipSuccessNonce,
+    int? throwingAtUserId,
+    bool clearThrowingAtUser = false,
+    int? earnedSnowballNonce,
+    int? incomingFreezeNonce,
+    String? infoToastMessage,
+    int? infoToastNonce,
     String? errorMessage,
     bool clearError = false,
     int? errorNonce,
@@ -122,6 +138,13 @@ class IceEventState extends Equatable {
       isEquipping: isEquipping ?? this.isEquipping,
       equippedDecoration: equippedDecoration ?? this.equippedDecoration,
       equipSuccessNonce: equipSuccessNonce ?? this.equipSuccessNonce,
+      throwingAtUserId: clearThrowingAtUser
+          ? null
+          : (throwingAtUserId ?? this.throwingAtUserId),
+      earnedSnowballNonce: earnedSnowballNonce ?? this.earnedSnowballNonce,
+      incomingFreezeNonce: incomingFreezeNonce ?? this.incomingFreezeNonce,
+      infoToastMessage: infoToastMessage ?? this.infoToastMessage,
+      infoToastNonce: infoToastNonce ?? this.infoToastNonce,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       errorNonce: errorNonce ?? this.errorNonce,
     );
@@ -148,6 +171,11 @@ class IceEventState extends Equatable {
     isEquipping,
     equippedDecoration,
     equipSuccessNonce,
+    throwingAtUserId,
+    earnedSnowballNonce,
+    incomingFreezeNonce,
+    infoToastMessage,
+    infoToastNonce,
     errorMessage,
     errorNonce,
   ];

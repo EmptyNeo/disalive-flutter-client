@@ -287,6 +287,13 @@ class IceEventMe extends Equatable {
     required this.displayName,
     this.pathImage,
     this.nextTarget,
+    this.snowballs = 0,
+    this.snowballProgress = 0,
+    this.clicksPerSnowball = 25,
+    this.maxSnowballs = 3,
+    this.frozenUntil,
+    this.shieldUntil,
+    this.frozenBy,
   });
 
   final int userId;
@@ -296,6 +303,13 @@ class IceEventMe extends Equatable {
   final String displayName;
   final String? pathImage;
   final IceEventNextTarget? nextTarget;
+  final int snowballs;
+  final int snowballProgress;
+  final int clicksPerSnowball;
+  final int maxSnowballs;
+  final DateTime? frozenUntil;
+  final DateTime? shieldUntil;
+  final String? frozenBy;
 
   String get effectiveName =>
       displayName.trim().isNotEmpty ? displayName.trim() : username;
@@ -307,10 +321,25 @@ class IceEventMe extends Equatable {
     return resolved.isEmpty ? null : resolved;
   }
 
+  bool isFrozenAt(DateTime nowUtc) =>
+      frozenUntil != null && frozenUntil!.isAfter(nowUtc);
+
+  bool hasShieldAt(DateTime nowUtc) =>
+      shieldUntil != null && shieldUntil!.isAfter(nowUtc);
+
   IceEventMe copyWith({
     int? clicks,
     int? rank,
     IceEventNextTarget? nextTarget,
+    int? snowballs,
+    int? snowballProgress,
+    int? clicksPerSnowball,
+    int? maxSnowballs,
+    DateTime? frozenUntil,
+    bool clearFrozenUntil = false,
+    DateTime? shieldUntil,
+    String? frozenBy,
+    bool clearFrozenBy = false,
   }) {
     return IceEventMe(
       userId: userId,
@@ -320,7 +349,21 @@ class IceEventMe extends Equatable {
       displayName: displayName,
       pathImage: pathImage,
       nextTarget: nextTarget ?? this.nextTarget,
+      snowballs: snowballs ?? this.snowballs,
+      snowballProgress: snowballProgress ?? this.snowballProgress,
+      clicksPerSnowball: clicksPerSnowball ?? this.clicksPerSnowball,
+      maxSnowballs: maxSnowballs ?? this.maxSnowballs,
+      frozenUntil: clearFrozenUntil ? null : (frozenUntil ?? this.frozenUntil),
+      shieldUntil: shieldUntil ?? this.shieldUntil,
+      frozenBy: clearFrozenBy ? null : (frozenBy ?? this.frozenBy),
     );
+  }
+
+  static DateTime? _parseUtc(dynamic v) {
+    if (v == null) return null;
+    final raw = v.toString().trim();
+    if (raw.isEmpty) return null;
+    return DateTime.tryParse(raw)?.toUtc();
   }
 
   factory IceEventMe.fromMap(Map<String, dynamic> map) {
@@ -335,6 +378,13 @@ class IceEventMe extends Equatable {
       nextTarget: rawNext is Map
           ? IceEventNextTarget.fromMap(Map<String, dynamic>.from(rawNext))
           : null,
+      snowballs: DataParser.parseInt(map['snowballs']) ?? 0,
+      snowballProgress: DataParser.parseInt(map['snowballProgress']) ?? 0,
+      clicksPerSnowball: DataParser.parseInt(map['clicksPerSnowball']) ?? 25,
+      maxSnowballs: DataParser.parseInt(map['maxSnowballs']) ?? 3,
+      frozenUntil: _parseUtc(map['frozenUntil']),
+      shieldUntil: _parseUtc(map['shieldUntil']),
+      frozenBy: map['frozenBy']?.toString(),
     );
   }
 
@@ -347,6 +397,13 @@ class IceEventMe extends Equatable {
     displayName,
     pathImage,
     nextTarget,
+    snowballs,
+    snowballProgress,
+    clicksPerSnowball,
+    maxSnowballs,
+    frozenUntil,
+    shieldUntil,
+    frozenBy,
   ];
 }
 
@@ -615,6 +672,11 @@ class IceEventClickResult extends Equatable {
     this.winner,
     this.podium,
     this.user,
+    this.snowballs,
+    this.snowballProgress,
+    this.clicksPerSnowball,
+    this.maxSnowballs,
+    this.earnedSnowball = false,
   });
 
   final bool ok;
@@ -627,6 +689,11 @@ class IceEventClickResult extends Equatable {
   final IceEventUser? winner;
   final IceEventPodium? podium;
   final IceEventUser? user;
+  final int? snowballs;
+  final int? snowballProgress;
+  final int? clicksPerSnowball;
+  final int? maxSnowballs;
+  final bool earnedSnowball;
 
   factory IceEventClickResult.fromMap(Map<String, dynamic> map) {
     final rawWinner = map['winner'];
@@ -650,6 +717,11 @@ class IceEventClickResult extends Equatable {
       user: rawUser is Map
           ? IceEventUser.fromMap(Map<String, dynamic>.from(rawUser))
           : null,
+      snowballs: DataParser.parseInt(map['snowballs']),
+      snowballProgress: DataParser.parseInt(map['snowballProgress']),
+      clicksPerSnowball: DataParser.parseInt(map['clicksPerSnowball']),
+      maxSnowballs: DataParser.parseInt(map['maxSnowballs']),
+      earnedSnowball: DataParser.parseBool(map['earnedSnowball']) ?? false,
     );
   }
 
@@ -665,6 +737,74 @@ class IceEventClickResult extends Equatable {
     winner,
     podium,
     user,
+    snowballs,
+    snowballProgress,
+    clicksPerSnowball,
+    maxSnowballs,
+    earnedSnowball,
+  ];
+}
+
+class IceEventSnowballResult extends Equatable {
+  const IceEventSnowballResult({
+    required this.ok,
+    required this.eventId,
+    required this.targetUserId,
+    this.attacker,
+    this.target,
+    required this.attackerSnowballs,
+    this.frozenUntil,
+    this.shieldUntil,
+    this.freezeSeconds = 15,
+  });
+
+  final bool ok;
+  final int eventId;
+  final int targetUserId;
+  final IceEventUser? attacker;
+  final IceEventUser? target;
+  final int attackerSnowballs;
+  final DateTime? frozenUntil;
+  final DateTime? shieldUntil;
+  final int freezeSeconds;
+
+  factory IceEventSnowballResult.fromMap(Map<String, dynamic> map) {
+    DateTime? parseUtc(dynamic v) {
+      if (v == null) return null;
+      final s = v.toString().trim();
+      return s.isEmpty ? null : DateTime.tryParse(s)?.toUtc();
+    }
+
+    final rawAttacker = map['attacker'];
+    final rawTarget = map['target'];
+    return IceEventSnowballResult(
+      ok: DataParser.parseBool(map['ok']) ?? true,
+      eventId: DataParser.parseInt(map['eventId']) ?? 0,
+      targetUserId: DataParser.parseInt(map['targetUserId']) ?? 0,
+      attacker: rawAttacker is Map
+          ? IceEventUser.fromMap(Map<String, dynamic>.from(rawAttacker))
+          : null,
+      target: rawTarget is Map
+          ? IceEventUser.fromMap(Map<String, dynamic>.from(rawTarget))
+          : null,
+      attackerSnowballs: DataParser.parseInt(map['attackerSnowballs']) ?? 0,
+      frozenUntil: parseUtc(map['frozenUntil']),
+      shieldUntil: parseUtc(map['shieldUntil']),
+      freezeSeconds: DataParser.parseInt(map['freezeSeconds']) ?? 15,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    ok,
+    eventId,
+    targetUserId,
+    attacker,
+    target,
+    attackerSnowballs,
+    frozenUntil,
+    shieldUntil,
+    freezeSeconds,
   ];
 }
 
@@ -678,6 +818,8 @@ class IceEventLeaderboardItem extends Equatable {
     this.avatarDecoration,
     required this.clicks,
     required this.isCurrentUser,
+    this.frozenUntil,
+    this.shieldUntil,
   });
 
   final int rank;
@@ -688,6 +830,8 @@ class IceEventLeaderboardItem extends Equatable {
   final AvatarDecoration? avatarDecoration;
   final int clicks;
   final bool isCurrentUser;
+  final DateTime? frozenUntil;
+  final DateTime? shieldUntil;
 
   String get effectiveName =>
       displayName.trim().isNotEmpty ? displayName.trim() : username;
@@ -699,7 +843,37 @@ class IceEventLeaderboardItem extends Equatable {
     return resolved.isEmpty ? null : resolved;
   }
 
+  bool isFrozenAt(DateTime nowUtc) =>
+      frozenUntil != null && frozenUntil!.isAfter(nowUtc);
+
+  bool hasShieldAt(DateTime nowUtc) =>
+      shieldUntil != null && shieldUntil!.isAfter(nowUtc);
+
+  IceEventLeaderboardItem copyWith({
+    DateTime? frozenUntil,
+    DateTime? shieldUntil,
+  }) {
+    return IceEventLeaderboardItem(
+      rank: rank,
+      userId: userId,
+      username: username,
+      displayName: displayName,
+      pathImage: pathImage,
+      avatarDecoration: avatarDecoration,
+      clicks: clicks,
+      isCurrentUser: isCurrentUser,
+      frozenUntil: frozenUntil ?? this.frozenUntil,
+      shieldUntil: shieldUntil ?? this.shieldUntil,
+    );
+  }
+
   factory IceEventLeaderboardItem.fromMap(Map<String, dynamic> map) {
+    DateTime? parseUtc(dynamic v) {
+      if (v == null) return null;
+      final s = v.toString().trim();
+      return s.isEmpty ? null : DateTime.tryParse(s)?.toUtc();
+    }
+
     final rawDec = map['avatarDecoration'];
     AvatarDecoration? decoration;
     if (rawDec is Map) {
@@ -714,6 +888,8 @@ class IceEventLeaderboardItem extends Equatable {
       avatarDecoration: decoration,
       clicks: DataParser.parseInt(map['clicks']) ?? 0,
       isCurrentUser: DataParser.parseBool(map['isCurrentUser']) ?? false,
+      frozenUntil: parseUtc(map['frozenUntil']),
+      shieldUntil: parseUtc(map['shieldUntil']),
     );
   }
 
@@ -727,6 +903,8 @@ class IceEventLeaderboardItem extends Equatable {
     avatarDecoration,
     clicks,
     isCurrentUser,
+    frozenUntil,
+    shieldUntil,
   ];
 }
 

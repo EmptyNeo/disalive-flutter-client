@@ -11,11 +11,13 @@ class IceEventLeaderboardTab extends StatefulWidget {
     required this.state,
     required this.onLoadMore,
     required this.onRefresh,
+    required this.onThrowSnowball,
   });
 
   final IceEventState state;
   final VoidCallback onLoadMore;
   final VoidCallback onRefresh;
+  final ValueChanged<int> onThrowSnowball;
 
   @override
   State<IceEventLeaderboardTab> createState() => _IceEventLeaderboardTabState();
@@ -110,7 +112,18 @@ class _IceEventLeaderboardTabState extends State<IceEventLeaderboardTab> {
                         );
                       }
                       final item = items[index];
-                      return _LeaderboardRow(item: item);
+                      return _LeaderboardRow(
+                        item: item,
+                        isEventActive: widget.state.event?.isActive ?? false,
+                        nowUtc: widget.state.currentServerTime,
+                        mySnowballs: me?.snowballs ?? 0,
+                        isThrowingAtThis:
+                            widget.state.throwingAtUserId == item.userId,
+                        isAnyThrowInFlight:
+                            widget.state.throwingAtUserId != null,
+                        onThrowSnowball: () =>
+                            widget.onThrowSnowball(item.userId),
+                      );
                     },
                   ),
           ),
@@ -260,14 +273,148 @@ class _CurrentUserRankCard extends StatelessWidget {
 }
 
 class _LeaderboardRow extends StatelessWidget {
-  const _LeaderboardRow({required this.item});
+  const _LeaderboardRow({
+    required this.item,
+    required this.isEventActive,
+    required this.nowUtc,
+    required this.mySnowballs,
+    required this.isThrowingAtThis,
+    required this.isAnyThrowInFlight,
+    required this.onThrowSnowball,
+  });
 
   final IceEventLeaderboardItem item;
+  final bool isEventActive;
+  final DateTime nowUtc;
+  final int mySnowballs;
+  final bool isThrowingAtThis;
+  final bool isAnyThrowInFlight;
+  final VoidCallback onThrowSnowball;
 
   @override
   Widget build(BuildContext context) {
     final isFirst = item.rank == 1;
     final isTop3 = item.rank >= 1 && item.rank <= 3;
+
+    Widget? actionPill;
+    if (isEventActive && !item.isCurrentUser) {
+      if (item.isFrozenAt(nowUtc)) {
+        final remSec = item.frozenUntil!
+            .difference(nowUtc)
+            .inSeconds
+            .clamp(1, 999);
+        actionPill = Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            color: IceEventPalette.iceCyan.withValues(alpha: 0.24),
+            border: Border.all(
+              color: IceEventPalette.iceHighlight.withValues(alpha: 0.5),
+            ),
+          ),
+          child: Text(
+            'Во льду $remSecс',
+            style: const TextStyle(
+              color: IceEventPalette.iceHighlight,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              fontFeatures: [FontFeature.tabularFigures()],
+              decoration: TextDecoration.none,
+            ),
+          ),
+        );
+      } else if (item.hasShieldAt(nowUtc)) {
+        actionPill = Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            color: IceEventPalette.iceHighlight.withValues(alpha: 0.12),
+            border: Border.all(
+              color: IceEventPalette.iceHighlight.withValues(alpha: 0.3),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                CupertinoIcons.shield_fill,
+                size: 11,
+                color: IceEventPalette.iceHighlight.withValues(alpha: 0.85),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                'Щит',
+                style: TextStyle(
+                  color: IceEventPalette.iceHighlight.withValues(alpha: 0.88),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+            ],
+          ),
+        );
+      } else if (mySnowballs > 0) {
+        actionPill = GestureDetector(
+          key: ValueKey('ice_event_throw_btn_${item.userId}'),
+          onTap: isAnyThrowInFlight ? null : onThrowSnowball,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              gradient: LinearGradient(
+                colors: [
+                  IceEventPalette.iceCyan.withValues(alpha: 0.36),
+                  IceEventPalette.iceDeep.withValues(alpha: 0.55),
+                ],
+              ),
+              border: Border.all(
+                color: IceEventPalette.iceHighlight.withValues(alpha: 0.55),
+              ),
+            ),
+            child: isThrowingAtThis
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CupertinoActivityIndicator(
+                      radius: 7,
+                      color: Color(0xFFFFFFFF),
+                    ),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            center: Alignment(-0.3, -0.3),
+                            colors: [
+                              Color(0xFFFFFFFF),
+                              IceEventPalette.iceHighlight,
+                              IceEventPalette.iceCyan,
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      const Text(
+                        'Бросить',
+                        style: TextStyle(
+                          color: Color(0xFFFFFFFF),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          decoration: TextDecoration.none,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        );
+      }
+    }
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -359,6 +506,10 @@ class _LeaderboardRow extends StatelessWidget {
               ],
             ),
           ),
+          if (actionPill != null) ...[
+            const SizedBox(width: 6),
+            actionPill,
+          ],
           const SizedBox(width: 8),
           Text(
             IceEventFormatting.formatNumber(item.clicks),

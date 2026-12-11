@@ -23,11 +23,13 @@ class _FakeIceEventRepository implements IceEventRepository {
       pathImage: '/resources/avatar-decorations/santa-hat.svg',
     ),
   );
+  Either<Failure, IceEventSnowballResult>? snowballResult;
 
   int getStateCalls = 0;
   int clickCalls = 0;
   int leaderboardCalls = 0;
   int lastLeaderboardPage = 0;
+  int snowballCalls = 0;
 
   @override
   Future<Either<Failure, IceEventStateResponse>> getState() async {
@@ -90,6 +92,35 @@ class _FakeIceEventRepository implements IceEventRepository {
   @override
   Future<Either<Failure, AvatarDecoration?>> equipReward(int eventId) async {
     return equipResult;
+  }
+
+  @override
+  Future<Either<Failure, IceEventSnowballResult>> throwSnowball({
+    required int eventId,
+    required int targetUserId,
+  }) async {
+    snowballCalls++;
+    return snowballResult ??
+        Right(
+          IceEventSnowballResult(
+            ok: true,
+            eventId: eventId,
+            targetUserId: targetUserId,
+            target: IceEventUser(
+              userId: targetUserId,
+              username: 'alex',
+              displayName: 'Alex',
+            ),
+            attackerSnowballs: 1,
+            frozenUntil: DateTime.now().toUtc().add(
+              const Duration(seconds: 15),
+            ),
+            shieldUntil: DateTime.now().toUtc().add(
+              const Duration(seconds: 60),
+            ),
+            freezeSeconds: 15,
+          ),
+        );
   }
 }
 
@@ -185,6 +216,10 @@ Map<String, dynamic> _sampleStateJson({
       'rank': 2,
       'username': 'neo',
       'displayName': 'Neo',
+      'snowballs': 2,
+      'snowballProgress': 14,
+      'clicksPerSnowball': 25,
+      'maxSnowballs': 3,
       'nextTarget': {
         'targetRank': 1,
         'clicksNeeded': 15,
@@ -415,6 +450,99 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(bloc.state.equipSuccessNonce, 1);
       expect(bloc.state.equippedDecoration?.id, 77);
+    });
+
+    test('handles earnedSnowball, 423 FrozenFailure, throwSnowball and WS FROZEN', () async {
+      bloc.add(const LoadIceEventState());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.event?.me?.snowballs, 2);
+      expect(bloc.state.event?.me?.snowballProgress, 14);
+
+      // Click with earnedSnowball == true
+      repo.clickResult = const Right(
+        IceEventClickResult(
+          ok: true,
+          eventId: 5,
+          totalClicks: 142001,
+          targetClicks: 1000000,
+          userClicks: 51,
+          cooldownMs: 10,
+          completed: false,
+          snowballs: 3,
+          snowballProgress: 0,
+          clicksPerSnowball: 25,
+          maxSnowballs: 3,
+          earnedSnowball: true,
+        ),
+      );
+      bloc.add(const IceEventClicked());
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+      expect(bloc.state.event?.me?.snowballs, 3);
+      expect(bloc.state.earnedSnowballNonce, 1);
+
+      // Load leaderboard and throw snowball at user 99
+      bloc.add(const LoadIceEventLeaderboard());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      bloc.add(const LoadIceEventLeaderboard(loadMore: true));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      bloc.add(const ThrowIceEventSnowball(99));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(repo.snowballCalls, 1);
+      expect(bloc.state.event?.me?.snowballs, 1);
+      expect(bloc.state.infoToastNonce, 1);
+      final targetItem = bloc.state.leaderboardItems.firstWhere(
+        (i) => i.userId == 99,
+      );
+      expect(targetItem.frozenUntil, isNotNull);
+      expect(targetItem.shieldUntil, isNotNull);
+
+      // WS FROZEN sets frozenUntil/frozenBy and increments incomingFreezeNonce
+      final freezeUntil = DateTime.now().toUtc().add(
+        const Duration(seconds: 15),
+      );
+      bus.dispatch(
+        WsEvent(
+          table: 'IceCubeEvent',
+          action: ActionType.update,
+          isSelf: false,
+          data: {
+            'nameAction': 'FROZEN',
+            'eventId': 5,
+            'attacker': {'id': 42, 'username': 'alex', 'displayName': 'Alex'},
+            'frozenUntil': freezeUntil.toIso8601String(),
+            'freezeSeconds': 15,
+          },
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.incomingFreezeNonce, 1);
+      expect(bloc.state.event?.me?.frozenBy, 'Alex');
+      expect(bloc.state.event?.me?.frozenUntil, isNotNull);
+    });
+
+    test('423 FrozenFailure enables freeze overlay silently without error toast', () async {
+      bloc.add(const LoadIceEventState());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final freezeUntil = DateTime.now().toUtc().add(
+        const Duration(seconds: 12),
+      );
+      repo.clickResult = Left(
+        FrozenFailure(
+          'Frozen',
+          frozenUntil: freezeUntil,
+          frozenBy: 'Alex',
+          remainingMs: 12000,
+        ),
+      );
+      bloc.add(const IceEventClicked());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(bloc.state.errorMessage, isNull);
+      expect(bloc.state.errorNonce, 0);
+      expect(bloc.state.event?.me?.frozenBy, 'Alex');
+      expect(bloc.state.event?.me?.frozenUntil, isNotNull);
     });
   });
 }

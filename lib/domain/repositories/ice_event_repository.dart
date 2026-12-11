@@ -15,4 +15,9 @@ abstract class IceEventRepository {
   });
 
   Future<Either<Failure, AvatarDecoration?>> equipReward(int eventId);
+
+  Future<Either<Failure, IceEventSnowballResult>> throwSnowball({
+    required int eventId,
+    required int targetUserId,
+  });
 }

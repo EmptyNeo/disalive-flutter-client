@@ -21,6 +21,7 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
     on<IceEventClicked>(_onClicked);
     on<LoadIceEventLeaderboard>(_onLoadLeaderboard);
     on<EquipIceEventReward>(_onEquipReward);
+    on<ThrowIceEventSnowball>(_onThrowSnowball);
     on<SetIceEventScreenOpen>(_onSetScreenOpen);
     on<AcknowledgeIceEventCompletion>(_onAcknowledgeCompletion);
     on<ClearIceEventFeedback>(_onClearFeedback);
@@ -98,6 +99,7 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
   ) async {
     final current = state.event;
     if (current == null || !current.isActive) return;
+    if (current.me?.isFrozenAt(state.currentServerTime) ?? false) return;
 
     final now = DateTime.now();
     if (state.isClickInFlight) return;
@@ -132,6 +134,33 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
           );
           return;
         }
+        if (failure is FrozenFailure) {
+          // 423: пользователь заморожен — включаем оверлей без красного тоста
+          final latest = state.event ?? current;
+          final fallbackUntil = state.currentServerTime.add(
+            Duration(milliseconds: failure.remainingMs ?? 15000),
+          );
+          final frozenUntil = failure.frozenUntil ?? fallbackUntil;
+          final updatedMe =
+              (latest.me ??
+                      const IceEventMe(
+                        userId: 0,
+                        clicks: 0,
+                        username: '',
+                        displayName: '',
+                      ))
+                  .copyWith(
+                    frozenUntil: frozenUntil,
+                    frozenBy: failure.frozenBy,
+                  );
+          emit(
+            state.copyWith(
+              isClickInFlight: false,
+              event: latest.copyWith(me: updatedMe),
+            ),
+          );
+          return;
+        }
         if (failure is ConflictFailure) {
           // 409: ивент уже завершён/истёк — перечитываем state.php
           emit(state.copyWith(isClickInFlight: false));
@@ -151,7 +180,13 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
         final nextCooldownMs = clickResult.cooldownMs > 0
             ? clickResult.cooldownMs
             : latest.cooldownMs;
-        final updatedMe = latest.me?.copyWith(clicks: clickResult.userClicks);
+        final updatedMe = latest.me?.copyWith(
+          clicks: clickResult.userClicks,
+          snowballs: clickResult.snowballs,
+          snowballProgress: clickResult.snowballProgress,
+          clicksPerSnowball: clickResult.clicksPerSnowball,
+          maxSnowballs: clickResult.maxSnowballs,
+        );
         final becameCompleted = clickResult.completed && !latest.isCompleted;
 
         final selfUser =
@@ -196,6 +231,9 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
             ),
             shouldPlayCompletionCutscene:
                 becameCompleted || state.shouldPlayCompletionCutscene,
+            earnedSnowballNonce: clickResult.earnedSnowball
+                ? state.earnedSnowballNonce + 1
+                : state.earnedSnowballNonce,
           ),
         );
 
@@ -297,6 +335,71 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
             isEquipping: false,
             equippedDecoration: decoration,
             equipSuccessNonce: state.equipSuccessNonce + 1,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _onThrowSnowball(
+    ThrowIceEventSnowball event,
+    Emitter<IceEventState> emit,
+  ) async {
+    final current = state.event;
+    if (current == null || !current.isActive) return;
+    if (state.throwingAtUserId != null) return;
+
+    emit(
+      state.copyWith(
+        throwingAtUserId: event.targetUserId,
+        clearError: true,
+      ),
+    );
+
+    final result = await _repository.throwSnowball(
+      eventId: current.id,
+      targetUserId: event.targetUserId,
+    );
+
+    result.fold(
+      (failure) {
+        emit(
+          state.copyWith(
+            clearThrowingAtUser: true,
+            errorMessage: failure.message,
+            errorNonce: state.errorNonce + 1,
+          ),
+        );
+      },
+      (snowballResult) {
+        final latest = state.event ?? current;
+        final updatedMe = latest.me?.copyWith(
+          snowballs: snowballResult.attackerSnowballs,
+        );
+        final updatedItems = state.leaderboardItems.map((item) {
+          if (item.userId != snowballResult.targetUserId) return item;
+          return item.copyWith(
+            frozenUntil: snowballResult.frozenUntil,
+            shieldUntil: snowballResult.shieldUntil,
+          );
+        }).toList();
+
+        final targetName =
+            snowballResult.target?.effectiveName ??
+            state.leaderboardItems
+                .where((i) => i.userId == snowballResult.targetUserId)
+                .map((i) => i.effectiveName)
+                .firstOrNull ??
+            'соперника';
+
+        emit(
+          state.copyWith(
+            clearThrowingAtUser: true,
+            event: latest.copyWith(me: updatedMe),
+            leaderboardItems: updatedItems,
+            infoToastMessage:
+                'Снежок попал в $targetName! Заморозка на ${snowballResult.freezeSeconds}с',
+            infoToastNonce: state.infoToastNonce + 1,
           ),
         );
       },
@@ -432,6 +535,50 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
 
       case 'STOP':
         add(const LoadIceEventState(silent: true));
+        return;
+
+      case 'FROZEN':
+        final current = state.event;
+        if (current == null) return;
+        final eventId = DataParser.parseInt(data['eventId']);
+        if (eventId != null && eventId != current.id) return;
+
+        final rawAttacker = data['attacker'];
+        final attacker = rawAttacker is Map
+            ? IceEventUser.fromMap(Map<String, dynamic>.from(rawAttacker))
+            : null;
+        final rawFrozenUntil = data['frozenUntil']?.toString();
+        final rawShieldUntil = data['shieldUntil']?.toString();
+        final freezeSeconds = DataParser.parseInt(data['freezeSeconds']) ?? 15;
+        final frozenUntil =
+            (rawFrozenUntil != null
+                ? DateTime.tryParse(rawFrozenUntil)?.toUtc()
+                : null) ??
+            state.currentServerTime.add(Duration(seconds: freezeSeconds));
+        final shieldUntil = rawShieldUntil != null
+            ? DateTime.tryParse(rawShieldUntil)?.toUtc()
+            : null;
+
+        final updatedMe =
+            (current.me ??
+                    const IceEventMe(
+                      userId: 0,
+                      clicks: 0,
+                      username: '',
+                      displayName: '',
+                    ))
+                .copyWith(
+                  frozenUntil: frozenUntil,
+                  shieldUntil: shieldUntil,
+                  frozenBy: attacker?.effectiveName ?? 'Соперник',
+                );
+
+        emit(
+          state.copyWith(
+            event: current.copyWith(me: updatedMe),
+            incomingFreezeNonce: state.incomingFreezeNonce + 1,
+          ),
+        );
         return;
 
       case 'HIDE':

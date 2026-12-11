@@ -63,3 +63,16 @@ class RateLimitFailure extends Failure {
 class ConflictFailure extends Failure {
   const ConflictFailure(super.message);
 }
+
+class FrozenFailure extends Failure {
+  const FrozenFailure(
+    super.message, {
+    this.frozenUntil,
+    this.frozenBy,
+    this.remainingMs,
+  });
+
+  final DateTime? frozenUntil;
+  final String? frozenBy;
+  final int? remainingMs;
+}
