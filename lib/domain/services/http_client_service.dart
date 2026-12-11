@@ -325,6 +325,30 @@ class HttpClientService {
           }
         }
 
+        if (response.statusCode == 429) {
+          final errors = jsonResponse['errors'] is Map
+              ? jsonResponse['errors'] as Map
+              : null;
+          final rawRetry =
+              errors?['retryAfterMs'] ??
+              (responseData is Map ? responseData['retryAfterMs'] : null) ??
+              jsonResponse['retryAfterMs'];
+          final retryAfterMs = rawRetry is num
+              ? rawRetry.toInt()
+              : int.tryParse(rawRetry?.toString() ?? '');
+          return Left(
+            RateLimitFailure(
+              error,
+              retryAfterMs: retryAfterMs,
+              errors: errors,
+            ),
+          );
+        }
+
+        if (response.statusCode == 409) {
+          return Left(ConflictFailure(error));
+        }
+
         if (response.statusCode == 500) {
           return Left(ServerFailure(error));
         }

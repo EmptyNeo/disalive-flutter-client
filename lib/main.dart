@@ -23,6 +23,8 @@ import 'package:disalive/presentation/features/profile/user_profile_screen.dart'
 import 'package:disalive/presentation/features/register/register_screen.dart';
 import 'package:disalive/presentation/features/reset/reset_password_screen.dart';
 import 'package:disalive/presentation/features/stickers/widgets/sticker_pack_view_bottom_sheet.dart';
+import 'package:disalive/presentation/features/updates/app_update_progress_overlay.dart';
+import 'package:disalive/presentation/features/updates/app_update_sheet.dart';
 import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 import 'package:disalive/presentation/widgets/winter/snowfall_overlay.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -218,6 +220,13 @@ class _DisaliveAppState extends State<DisaliveApp> {
                       child: SnowfallOverlay(
                         enabled: themeState.winterEffectsEnabled,
                       ),
+                    ),
+                    AppUpdateProgressOverlay(
+                      onTapOpenSheet: (update) {
+                        final navContext = navigatorKey.currentContext;
+                        if (navContext == null) return;
+                        unawaited(showAppUpdateSheet(navContext, update));
+                      },
                     ),
                   ],
                 ),

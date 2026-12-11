@@ -2,6 +2,7 @@ import 'package:disalive/presentation/widgets/upload_file_image.dart';
 import 'package:disalive/domain/models/upload_file.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:disalive/app/theme/app_theme.dart';
+import 'package:disalive/data/network/domain.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:shimmer/shimmer.dart';
 
@@ -36,7 +37,7 @@ class ProfileBanner extends StatelessWidget {
             )
           : (hasValidUrl
                 ? CachedNetworkImage(
-                    imageUrl: backgroundImageUrl!,
+                    imageUrl: Domain.transformUrl(backgroundImageUrl!),
                     fit: BoxFit.cover,
                     placeholder: (context, url) => _buildShimmer(),
                     errorWidget: (context, url, error) => _buildFallback(),

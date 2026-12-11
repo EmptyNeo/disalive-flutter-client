@@ -1,0 +1,336 @@
+import 'package:dartz/dartz.dart';
+import 'package:disalive/domain/enums/action_type.dart';
+import 'package:disalive/domain/failures/failures.dart';
+import 'package:disalive/domain/models/avatar_decoration.dart';
+import 'package:disalive/domain/models/ice_event.dart';
+import 'package:disalive/domain/models/ws/ws_event.dart';
+import 'package:disalive/domain/repositories/ice_event_repository.dart';
+import 'package:disalive/domain/services/ws_event_bus.dart';
+import 'package:disalive/presentation/features/ice_event/bloc/ice_event_bloc.dart';
+import 'package:disalive/presentation/features/ice_event/widgets/ice_glass_surface.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _FakeIceEventRepository implements IceEventRepository {
+  Either<Failure, IceEventStateResponse> stateResult = Right(
+    IceEventStateResponse.fromMap(_sampleStateJson()),
+  );
+  Either<Failure, IceEventClickResult>? clickResult;
+  Either<Failure, IceEventLeaderboardPage>? leaderboardResult;
+  Either<Failure, AvatarDecoration?> equipResult = const Right(
+    AvatarDecoration(
+      id: 77,
+      name: 'Новогодняя шапка',
+      pathImage: '/resources/avatar-decorations/santa-hat.svg',
+    ),
+  );
+
+  int getStateCalls = 0;
+  int clickCalls = 0;
+  int leaderboardCalls = 0;
+  int lastLeaderboardPage = 0;
+
+  @override
+  Future<Either<Failure, IceEventStateResponse>> getState() async {
+    getStateCalls++;
+    return stateResult;
+  }
+
+  @override
+  Future<Either<Failure, IceEventClickResult>> click(int eventId) async {
+    clickCalls++;
+    return clickResult ??
+        Right(
+          IceEventClickResult(
+            ok: true,
+            eventId: eventId,
+            totalClicks: 142001,
+            targetClicks: 1000000,
+            userClicks: 51,
+            cooldownMs: 500,
+            completed: false,
+            user: const IceEventUser(
+              userId: 10,
+              username: 'neo',
+              displayName: 'Neo',
+              clicks: 51,
+            ),
+          ),
+        );
+  }
+
+  @override
+  Future<Either<Failure, IceEventLeaderboardPage>> getLeaderboard({
+    required int eventId,
+    int page = 1,
+    int limit = 25,
+  }) async {
+    leaderboardCalls++;
+    lastLeaderboardPage = page;
+    return leaderboardResult ??
+        Right(
+          IceEventLeaderboardPage(
+            items: [
+              IceEventLeaderboardItem(
+                rank: page == 1 ? 1 : 26,
+                userId: page == 1 ? 10 : 99,
+                username: page == 1 ? 'neo' : 'frost',
+                displayName: page == 1 ? 'Neo' : 'Frost',
+                clicks: page == 1 ? 500 : 120,
+                isCurrentUser: page == 1,
+              ),
+            ],
+            page: page,
+            limit: limit,
+            totalParticipants: 30,
+            hasMore: page == 1,
+          ),
+        );
+  }
+
+  @override
+  Future<Either<Failure, AvatarDecoration?>> equipReward(int eventId) async {
+    return equipResult;
+  }
+}
+
+Map<String, dynamic> _sampleStateJson({
+  String status = 'active',
+  int totalClicks = 142000,
+  int targetClicks = 1000000,
+}) => {
+  'available': true,
+  'isAdmin': false,
+  'serverTime': '2026-12-11T10:00:00Z',
+  'event': {
+    'id': 5,
+    'title': 'Ледяной куб',
+    'status': status,
+    'targetClicks': targetClicks,
+    'totalClicks': totalClicks,
+    'progressPercent': (totalClicks / targetClicks) * 100.0,
+    'cooldownMs': 500,
+    'durationDays': 14,
+    'startedAt': '2026-12-10T00:00:00Z',
+    'endsAt': '2026-12-24T00:00:00Z',
+    'isVisible': true,
+    'totalParticipants': 42,
+    'activeNow': 3,
+    'rewards': {
+      'participantDecoration': {
+        'id': 1,
+        'name': 'Новогодняя шапка',
+        'pathImage': '/resources/avatar-decorations/santa-hat.svg',
+      },
+      'uniqueDecoration': {
+        'id': 2,
+        'name': 'Легендарная шапка',
+        'pathImage': '/resources/avatar-decorations/santa-hat-unique.svg',
+      },
+      'participantBadge': {
+        'id': 3,
+        'name': 'Покоритель льда',
+        'iconPath': '/resources/badges/ice_event_participant.svg',
+      },
+      'uniqueBadge': {
+        'id': 4,
+        'name': 'Легенда ледяного куба',
+        'iconPath': '/resources/badges/ice_event_champion.svg',
+      },
+    },
+    'me': {
+      'userId': 10,
+      'clicks': 50,
+      'rank': 2,
+      'username': 'neo',
+      'displayName': 'Neo',
+      'nextTarget': {
+        'targetRank': 1,
+        'clicksNeeded': 15,
+        'targetName': 'Leader',
+      },
+    },
+  },
+};
+
+void main() {
+  group('IceEvent models & formatting', () {
+    test('parses IceEventStateResponse and computes progress/remaining', () {
+      final resp = IceEventStateResponse.fromMap(_sampleStateJson());
+      expect(resp.available, isTrue);
+      expect(resp.event, isNotNull);
+      expect(resp.event!.id, 5);
+      expect(resp.event!.status, IceEventStatus.active);
+      expect(resp.event!.remainingClicks, 858000);
+      expect(resp.event!.computedPercent, closeTo(14.2, 0.01));
+      expect(
+        resp.event!.rewards.participantDecoration?.imageUrl,
+        'https://disalive.ru/resources/avatar-decorations/santa-hat.svg',
+      );
+      expect(resp.event!.me?.nextTarget?.targetRank, 1);
+      expect(resp.event!.me?.nextTarget?.clicksNeeded, 15);
+    });
+
+    test('formats numbers and destruction stages', () {
+      expect(IceEventFormatting.formatNumber(1000000), '1 000 000');
+      expect(IceEventFormatting.stageTitle(10, false), 'Вечная мерзлота');
+      expect(IceEventFormatting.stageTitle(25, false), 'Первые трещины');
+      expect(IceEventFormatting.stageTitle(52, false), 'Лёд трещит!');
+      expect(IceEventFormatting.stageTitle(80, false), 'Почти пробили!');
+      expect(IceEventFormatting.stageTitle(96, false), 'Финальный удар!');
+      expect(IceEventFormatting.stageTitle(100, true), 'Лёд разбит!');
+    });
+  });
+
+  group('IceEventBloc', () {
+    late _FakeIceEventRepository repo;
+    late WsEventBus bus;
+    late IceEventBloc bloc;
+
+    setUp(() {
+      repo = _FakeIceEventRepository();
+      bus = WsEventBus();
+      bloc = IceEventBloc(repo, bus);
+    });
+
+    tearDown(() async {
+      await bloc.close();
+      bus.dispose();
+    });
+
+    test('loads state and handles click with flying animation', () async {
+      final flying = <IceEventFlyingClick>[];
+      final sub = bloc.flyingClicksStream.listen(flying.add);
+      addTearDown(sub.cancel);
+
+      bloc.add(const LoadIceEventState());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.isVisibleWidget, isTrue);
+      expect(bloc.state.event!.totalClicks, 142000);
+
+      bloc.add(const IceEventClicked(isCritical: true));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(repo.clickCalls, 1);
+      expect(bloc.state.event!.totalClicks, 142001);
+      expect(bloc.state.event!.me!.clicks, 51);
+      expect(flying, hasLength(1));
+      expect(flying.first.isSelf, isTrue);
+      expect(flying.first.isCritical, isTrue);
+    });
+
+    test('429 RateLimitFailure silently extends cooldown without error toast', () async {
+      bloc.add(const LoadIceEventState());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      repo.clickResult = const Left(
+        RateLimitFailure('Too fast', retryAfterMs: 350),
+      );
+      bloc.add(const IceEventClicked());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(bloc.state.errorMessage, isNull);
+      expect(bloc.state.errorNonce, 0);
+      expect(bloc.state.cooldownDurationMs, 350);
+      expect(bloc.state.cooldownUntil, isNotNull);
+    });
+
+    test('409 ConflictFailure triggers silent state reload', () async {
+      bloc.add(const LoadIceEventState());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(repo.getStateCalls, 1);
+
+      repo.clickResult = const Left(ConflictFailure('Already completed'));
+      bloc.add(const IceEventClicked());
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      expect(repo.getStateCalls, 2);
+      expect(bloc.state.errorMessage, isNull);
+    });
+
+    test('handles WS CLICK, COMPLETE and HIDE events', () async {
+      final flying = <IceEventFlyingClick>[];
+      final sub = bloc.flyingClicksStream.listen(flying.add);
+      addTearDown(sub.cancel);
+
+      bloc.add(const LoadIceEventState());
+      bloc.add(const SetIceEventScreenOpen(true));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      // Remote click (isSelf == false) updates totalClicks & emits flying click
+      bus.dispatch(
+        WsEvent(
+          table: 'IceCubeEvent',
+          action: ActionType.update,
+          isSelf: false,
+          data: {
+            'nameAction': 'CLICK',
+            'eventId': 5,
+            'totalClicks': 142010,
+            'targetClicks': 1000000,
+            'user': {
+              'id': 99,
+              'username': 'frost',
+              'displayName': 'Frost',
+            },
+          },
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.event!.totalClicks, 142010);
+      expect(flying, hasLength(1));
+      expect(flying.first.isSelf, isFalse);
+
+      // COMPLETE triggers completion cutscene
+      bus.dispatch(
+        WsEvent(
+          table: 'IceCubeEvent',
+          action: ActionType.update,
+          isSelf: false,
+          data: {
+            'nameAction': 'COMPLETE',
+            'eventId': 5,
+            'totalClicks': 1000000,
+            'targetClicks': 1000000,
+            'completed': true,
+          },
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.shouldPlayCompletionCutscene, isTrue);
+
+      // HIDE clears event and hides widget immediately
+      bus.dispatch(
+        WsEvent(
+          table: 'IceCubeEvent',
+          action: ActionType.update,
+          isSelf: false,
+          data: {'nameAction': 'HIDE'},
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.hiddenByAdmin, isTrue);
+      expect(bloc.state.isVisibleWidget, isFalse);
+      expect(bloc.state.event, isNull);
+    });
+
+    test('paginates leaderboard and equips reward', () async {
+      bloc.add(const LoadIceEventState());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      bloc.add(const LoadIceEventLeaderboard());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.leaderboardItems, hasLength(1));
+      expect(bloc.state.leaderboardHasMore, isTrue);
+
+      bloc.add(const LoadIceEventLeaderboard(loadMore: true));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.leaderboardItems, hasLength(2));
+      expect(bloc.state.leaderboardPage, 2);
+      expect(bloc.state.leaderboardHasMore, isFalse);
+
+      bloc.add(const EquipIceEventReward());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.equipSuccessNonce, 1);
+      expect(bloc.state.equippedDecoration?.id, 77);
+    });
+  });
+}

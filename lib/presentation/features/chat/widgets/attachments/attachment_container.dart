@@ -1,6 +1,7 @@
 // lib/presentation/features/chat/widgets/attachments/attachment_container.dart
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:disalive/app/theme/app_theme.dart';
+import 'package:disalive/data/network/domain.dart';
 import 'package:disalive/domain/enums/file_type.dart';
 import 'package:disalive/domain/models/ui/action_item.dart';
 import 'package:disalive/domain/models/ui/chat_attachment.dart';
@@ -185,7 +186,7 @@ class _AttachmentItem extends StatelessWidget {
                     )
                   : hasUrl
                   ? CachedNetworkImage(
-                      imageUrl: attachment.url!,
+                      imageUrl: Domain.transformUrl(attachment.url!),
                       width: 120,
                       height: 120,
                       fit: BoxFit.cover,

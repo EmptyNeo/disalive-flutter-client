@@ -29,92 +29,93 @@ class BottomMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const double menuHeight = 54;
+    final pillRadius = BorderRadius.circular(menuHeight / 2);
+
     return WinterFrostDecorator(
-      borderRadius: BorderRadius.circular(32),
+      borderRadius: pillRadius,
       showSnowCap: true,
       showFrost: true,
       snowCapHeight: 6.5,
-      snowCapInset: 20,
+      snowCapInset: 18,
       frostIntensity: 0.85,
       child: ClipRRect(
-        // Изменил на 32, чтобы совпадало с высотой 64 (идеальная пилюля)
-        // и с радиусом внутреннего Container. Если дизайн требует 24, верните 24.
-        borderRadius: BorderRadius.circular(32),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          height: 64,
-          decoration: BoxDecoration(
-            color: AppColors.darkGrey.withValues(alpha: 0.65),
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(
-              color: AppColors.white.withValues(alpha: 0.15),
-              width: 0.5,
+        borderRadius: pillRadius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            height: menuHeight,
+            decoration: BoxDecoration(
+              color: AppColors.darkGrey.withValues(alpha: 0.65),
+              borderRadius: pillRadius,
+              border: Border.all(
+                color: AppColors.white.withValues(alpha: 0.15),
+                width: 0.5,
+              ),
             ),
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final itemWidth = constraints.maxWidth / 3;
-              double containerWidth = currentIndex == 0 ? 54 : 74;
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(32),
-                child: Stack(
-                  children: [
-                    // Анимированный плавающий фон активного элемента
-                    AnimatedPositioned(
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeOutCubic,
-                      left: currentIndex * itemWidth,
-                      top: 6,
-                      bottom: 6,
-                      child: Container(
-                        width: itemWidth,
-                        alignment: Alignment.center,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final itemWidth = constraints.maxWidth / 3;
+                final double containerWidth = currentIndex == 0 ? 54 : 74;
+                return ClipRRect(
+                  borderRadius: pillRadius,
+                  child: Stack(
+                    children: [
+                      // Анимированный плавающий фон активного элемента
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutCubic,
+                        left: currentIndex * itemWidth,
+                        top: 5,
+                        bottom: 5,
                         child: Container(
-                          width: containerWidth,
-                          decoration: BoxDecoration(
-                            color: AppColors.darkGrey,
-                            borderRadius: BorderRadius.circular(32),
+                          width: itemWidth,
+                          alignment: Alignment.center,
+                          child: Container(
+                            width: containerWidth,
+                            decoration: BoxDecoration(
+                              color: AppColors.darkGrey,
+                              borderRadius: pillRadius,
+                            ),
                           ),
                         ),
                       ),
-                    ),
 
-                    // Сами элементы меню поверх фона
-                    Row(
-                      children: [
-                        _buildNavItem(
-                          width: itemWidth,
-                          index: 0,
-                          icon: currentIndex == 0
-                              ? CupertinoIcons.chat_bubble_2_fill
-                              : CupertinoIcons.chat_bubble_2,
-                          label: 'Чаты',
-                          unreadCount: personalUnreadCount,
-                        ),
-                        _buildNavItem(
-                          width: itemWidth,
-                          index: 1,
-                          icon: CupertinoIcons.settings_solid,
-                          label: 'Настройки',
-                        ),
-                        _buildProfileNavItem(
-                          context: context,
-                          width: itemWidth,
-                          index: 2,
-                          user: user,
-                          label: 'Профиль',
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            },
+                      // Сами элементы меню поверх фона
+                      Row(
+                        children: [
+                          _buildNavItem(
+                            width: itemWidth,
+                            index: 0,
+                            icon: currentIndex == 0
+                                ? CupertinoIcons.chat_bubble_2_fill
+                                : CupertinoIcons.chat_bubble_2,
+                            label: 'Чаты',
+                            unreadCount: personalUnreadCount,
+                          ),
+                          _buildNavItem(
+                            width: itemWidth,
+                            index: 1,
+                            icon: CupertinoIcons.settings_solid,
+                            label: 'Настройки',
+                          ),
+                          _buildProfileNavItem(
+                            context: context,
+                            width: itemWidth,
+                            index: 2,
+                            user: user,
+                            label: 'Профиль',
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),
-    ),
     );
   }
 
@@ -143,7 +144,7 @@ class BottomMenu extends StatelessWidget {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                Icon(icon, color: color, size: 24),
+                Icon(icon, color: color, size: 21),
                 if (unreadCount > 0)
                   Positioned(
                     right: -4,
@@ -152,7 +153,7 @@ class BottomMenu extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               label,
               style: TextStyle(
@@ -187,17 +188,17 @@ class BottomMenu extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(2),
+              padding: const EdgeInsets.all(1),
               child: BuildAvatar(
                 url: user.urlAvatar,
                 decorationUrl: user.avatarDecorationUrl,
-                wh: 24,
-                size: 16,
+                wh: 21,
+                size: 14,
                 status: user.status,
                 statusSize: 4,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 1),
             Text(
               label,
               style: TextStyle(

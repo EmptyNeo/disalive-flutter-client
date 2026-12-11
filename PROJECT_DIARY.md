@@ -1110,3 +1110,17 @@
 - `SnowfallOverlay` подключён поверх приложения в `CupertinoApp.builder` (`lib/main.dart`).
 - `WinterFrostDecorator` применён к полю ввода чата (`ChatInputArea`), шапке чата (`ChatHeader`), reply-клавиатуре бота (`BotReplyKeyboardView`), нижнему меню (`BottomMenu`) и карточке переключателя «Зимние эффекты» в `ThemeSettingsScreen`.
 - Проверка: `dart analyze` без замечаний, все 3 теста `test/winter_effects_test.dart` прошли.
+
+
+## 2026-12-11 — новогодний глобальный ивент «Ледяной куб»
+
+- Добавлены `RateLimitFailure` (HTTP 429 с `retryAfterMs`) и `ConflictFailure` (HTTP 409) в `lib/domain/failures/failures.dart` и `HttpClientService._handleResponse`.
+- В `ChatServerRepositoryImpl._processMessage` добавлен проброс `table: "IceCubeEvent"` в `WsEventBus` (события `CLICK`, `COMPLETE`, `START`, `STOP`, `HIDE`).
+- Созданы модели (`lib/domain/models/ice_event.dart`), репозиторий `IceEventRepository` / `IceEventRepositoryImpl` (`GET v1/iceEvent/state.php`, `POST v1/iceEvent/click.php`, `GET v1/iceEvent/leaderboard.php`, `POST v1/iceEvent/equip.php`) и `IceEventBloc` (`lib/presentation/features/ice_event/bloc/ice_event_bloc.dart`) с регистрацией в DI (`lib/app/di/di.dart`).
+- Реализован UI в стиле Apple iOS / visionOS Liquid Glassmorphism + иней по углам:
+  - `IceGlassCard`, `IceCrownIcon` (векторная корона без Unicode-эмодзи), `IceEventFormatting` (`lib/presentation/features/ice_event/widgets/ice_glass_surface.dart`);
+  - `IceCubePainter` (`lib/presentation/features/ice_event/widgets/ice_cube_painter.dart`) с изометрическими гранями, силуэтом новогодней шапки, прогрессивными трещинами, кольцом кулдауна и вспыхивающей «кристальной трещиной»;
+  - `IceEventFloatingWidget` (`lib/presentation/features/ice_event/widgets/ice_event_floating_widget.dart`) в правом нижнем углу `HomeScreen` с учётом `SafeArea`, нижнего меню и FAB;
+  - `IceEventScreen` (`lib/presentation/features/ice_event/ice_event_screen.dart`) с сегментным переключателем «Куб» / «Лидерборд», таймером обратного отсчёта, счётчиком с вехами (`tabularFigures`), серией ритма («Морозный напор ×N»), критическими попаданиями, вылетом аватаров `+1` по дуге Безье (до 14 одновременных анимаций), 2 карточками наград и мгновенным закрытием при WS `HIDE`;
+  - `IceEventLeaderboardTab` (закреплённая позиция пользователя + мотиватор + пагинация + дебаунс автообновления 5с) и `IceEventVictoryView` (катсцена разлома ~0.9с тряски → вспышка → осколки + конфетти → экран победы с экипировкой награды и обновлением `ProfileBloc`).
+- Проверка: `dart analyze` по всему модулю `ice_event` без замечаний, все 7 тестов `test/ice_event_test.dart` прошли.

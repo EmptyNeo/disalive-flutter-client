@@ -199,6 +199,17 @@ class ChatServerRepositoryImpl extends ChatServerRepository {
       );
       return;
     }
+    if (table == 'IceCubeEvent') {
+      _eventBus.dispatch(
+        WsEvent(
+          table: 'IceCubeEvent',
+          action: ActionType.update,
+          data: data,
+          isSelf: isSelf,
+        ),
+      );
+      return;
+    }
     final action = ActionType.fromString(actionStr);
 
     if (table == null || action == null) return;

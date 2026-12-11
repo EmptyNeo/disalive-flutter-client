@@ -12,6 +12,7 @@ import 'package:disalive/data/repositories/chat_server_repository_impl.dart';
 import 'package:disalive/data/repositories/email_repository_impl.dart';
 import 'package:disalive/data/repositories/friends_repository_impl.dart';
 import 'package:disalive/data/repositories/gifs_repository_impl.dart';
+import 'package:disalive/data/repositories/ice_event_repository_impl.dart';
 import 'package:disalive/data/repositories/invite_repository_impl.dart';
 import 'package:disalive/data/repositories/members_repository_impl.dart';
 import 'package:disalive/data/repositories/media_filter_repository_impl.dart';
@@ -55,6 +56,7 @@ import 'package:disalive/domain/repositories/chat_server_repository.dart';
 import 'package:disalive/domain/repositories/email_repository.dart';
 import 'package:disalive/domain/repositories/friends_repository.dart';
 import 'package:disalive/domain/repositories/gifs_repository.dart';
+import 'package:disalive/domain/repositories/ice_event_repository.dart';
 import 'package:disalive/domain/repositories/invite_repository.dart';
 import 'package:disalive/domain/repositories/members_repository.dart';
 import 'package:disalive/domain/repositories/media_filter_repository.dart';
@@ -99,6 +101,7 @@ import 'package:disalive/presentation/features/bots/bloc/bot_chat_bloc.dart';
 import 'package:disalive/presentation/features/bots/bloc/bot_discovery_bloc.dart';
 import 'package:disalive/presentation/features/bots/bloc/bot_install_bloc.dart';
 import 'package:disalive/presentation/features/gifs/bloc/gif_bloc.dart';
+import 'package:disalive/presentation/features/ice_event/bloc/ice_event_bloc.dart';
 import 'package:disalive/presentation/features/invites/bloc/invites_bloc.dart';
 import 'package:disalive/presentation/features/members/bloc/members_bloc.dart';
 import 'package:disalive/presentation/features/media_stats/bloc/media_stats_bloc.dart';
@@ -202,6 +205,9 @@ Future<void> setupDependencies() async {
   sl.registerLazySingleton<BotRepository>(
     () => BotRepositoryImpl(sl<HttpClientService>()),
   );
+  sl.registerLazySingleton<IceEventRepository>(
+    () => IceEventRepositoryImpl(sl<HttpClientService>()),
+  );
   sl.registerLazySingleton<PollRepository>(() => PollRepositoryImpl(sl()));
   sl.registerLazySingleton<PollBloc>(() => PollBloc(sl(), sl(), sl(), sl()));
   sl.registerLazySingleton<MessagePinRepository>(
@@ -297,5 +303,8 @@ Future<void> setupDependencies() async {
   );
   sl.registerFactory<ReactionDetailsBloc>(
     () => ReactionDetailsBloc(sl<ReactionsRepository>()),
+  );
+  sl.registerFactory<IceEventBloc>(
+    () => IceEventBloc(sl<IceEventRepository>(), sl<WsEventBus>()),
   );
 }

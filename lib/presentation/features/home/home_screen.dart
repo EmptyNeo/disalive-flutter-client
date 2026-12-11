@@ -43,6 +43,9 @@ import 'package:disalive/presentation/bloc/auth/auth_bloc.dart';
 import 'package:disalive/presentation/bloc/session/session_bloc.dart';
 import 'package:disalive/presentation/features/chat/bloc/chat_bloc.dart';
 import 'package:disalive/presentation/features/calls/bloc/call_bloc.dart';
+import 'package:disalive/presentation/features/ice_event/bloc/ice_event_bloc.dart';
+import 'package:disalive/presentation/features/ice_event/ice_event_screen.dart';
+import 'package:disalive/presentation/features/ice_event/widgets/ice_event_floating_widget.dart';
 import 'package:disalive/presentation/features/calls/call_screen.dart';
 import 'package:disalive/presentation/features/calls/incoming_call_dialog.dart';
 import 'package:disalive/presentation/features/calls/call_pip_overlay.dart';
@@ -376,6 +379,11 @@ class _HomeScreenState extends State<HomeScreen> {
               PreferredEmojisBloc(sl<PreferredEmojisRepository>())
                 ..add(const LoadPreferredEmojis()),
         ),
+        BlocProvider<IceEventBloc>(
+          lazy: false,
+          create: (_) =>
+              sl<IceEventBloc>()..add(const LoadIceEventState(silent: true)),
+        ),
       ],
       child: Builder(
         builder: (scopeContext) {
@@ -544,7 +552,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   left: false,
                                   right: false,
                                   child: Padding(
-                                    padding: const EdgeInsets.only(bottom: 96),
+                                    padding: const EdgeInsets.only(bottom: 80),
                                     child: Container(
                                       width: 48,
                                       height: 48,
@@ -599,6 +607,39 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             ],
+
+                            // Плавающий виджет новогоднего ивента «Ледяной куб»
+                            Positioned(
+                              bottom: 0,
+                              right: 14,
+                              child: BlocBuilder<IceEventBloc, IceEventState>(
+                                builder: (iceContext, iceState) {
+                                  if (!iceState.isVisibleWidget) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return SafeArea(
+                                    top: false,
+                                    left: false,
+                                    right: false,
+                                    child: Padding(
+                                      padding: EdgeInsets.only(
+                                        bottom: _currentIndex == 0 ? 138 : 80,
+                                      ),
+                                      child: IceEventFloatingWidget(
+                                        event: iceState.event!,
+                                        onTap: () => IceEventScreen.open(
+                                          iceContext,
+                                          iceEventBloc: iceContext
+                                              .read<IceEventBloc>(),
+                                          profileBloc: iceContext
+                                              .read<ProfileBloc>(),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
 
                             // Стеклянное плавающее нижнее меню
                             Positioned(

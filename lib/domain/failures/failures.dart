@@ -52,3 +52,14 @@ class ValidationFailure extends Failure {
 
   const ValidationFailure(this.errors) : super('Ошибка валидации данных');
 }
+
+class RateLimitFailure extends Failure {
+  final int? retryAfterMs;
+  final Map<dynamic, dynamic>? errors;
+
+  const RateLimitFailure(super.message, {this.retryAfterMs, this.errors});
+}
+
+class ConflictFailure extends Failure {
+  const ConflictFailure(super.message);
+}
