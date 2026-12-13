@@ -13,6 +13,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:disalive/presentation/utils/ui/birth_date_input.dart';
+import 'package:disalive/presentation/utils/ui/username_input_formatter.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -179,7 +180,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               context: context,
               email: state.email,
               emailType: EmailType.confirmRegister,
-              username: state.username,
+              username: LeadingAtUsernameFormatter.normalize(state.username),
               displayName: state.displayName,
               password: state.password,
               dateOfBirth: BirthDateInput.normalize(state.dateOfBirth),
@@ -539,6 +540,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             controller: _usernameController,
             focusNode: _usernameFocus,
             autocorrect: false,
+            inputFormatters: const [LeadingAtUsernameFormatter()],
             onChanged: (v) =>
                 context.read<RegisterBloc>().add(RegisterUsernameChanged(v)),
             onEditingComplete: () {

@@ -114,6 +114,9 @@ class _IceEventLeaderboardTabState extends State<IceEventLeaderboardTab> {
                       final item = items[index];
                       return _LeaderboardRow(
                         item: item,
+                        balance:
+                            widget.state.event?.balance ??
+                            const IceCubeBalance(),
                         isEventActive: widget.state.event?.isActive ?? false,
                         nowUtc: widget.state.currentServerTime,
                         mySnowballs: me?.snowballs ?? 0,
@@ -275,6 +278,7 @@ class _CurrentUserRankCard extends StatelessWidget {
 class _LeaderboardRow extends StatelessWidget {
   const _LeaderboardRow({
     required this.item,
+    required this.balance,
     required this.isEventActive,
     required this.nowUtc,
     required this.mySnowballs,
@@ -284,6 +288,7 @@ class _LeaderboardRow extends StatelessWidget {
   });
 
   final IceEventLeaderboardItem item;
+  final IceCubeBalance balance;
   final bool isEventActive;
   final DateTime nowUtc;
   final int mySnowballs;
@@ -360,9 +365,9 @@ class _LeaderboardRow extends StatelessWidget {
                                 color: Color(0xFFFFFFFF),
                               ),
                             )
-                          : const Text(
-                              '+1с',
-                              style: TextStyle(
+                          : Text(
+                              '+${balance.extendFreezeSeconds}с',
+                              style: const TextStyle(
                                 color: Color(0xFFFFFFFF),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -448,9 +453,9 @@ class _LeaderboardRow extends StatelessWidget {
                                 color: Color(0xFFFFFFFF),
                               ),
                             )
-                          : const Text(
-                              '-3с',
-                              style: TextStyle(
+                          : Text(
+                              '-${balance.shieldReduceSeconds}с',
+                              style: const TextStyle(
                                 color: Color(0xFFFFFFFF),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,

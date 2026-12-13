@@ -24,4 +24,8 @@ abstract class IceEventRepository {
   Future<Either<Failure, IceEventSelfShieldResult>> activateSelfShield(
     int eventId,
   );
+
+  Future<Either<Failure, IceEventAutoClickResult>> activateAutoClick(
+    int eventId,
+  );
 }

@@ -5,12 +5,14 @@ class IceEventFlyingClick {
     required this.id,
     required this.isSelf,
     required this.isCritical,
+    this.isAutoClick = false,
     this.user,
   });
 
   final int id;
   final bool isSelf;
   final bool isCritical;
+  final bool isAutoClick;
   final IceEventUser? user;
 }
 
@@ -22,7 +24,7 @@ class IceEventState extends Equatable {
     this.event,
     this.serverTimeOffset = Duration.zero,
     this.cooldownUntil,
-    this.cooldownDurationMs = 500,
+    this.cooldownDurationMs = IceEventInfo.defaultCooldownMs,
     this.isClickInFlight = false,
     this.isScreenOpen = false,
     this.shouldPlayCompletionCutscene = false,
@@ -37,6 +39,7 @@ class IceEventState extends Equatable {
     this.equipSuccessNonce = 0,
     this.throwingAtUserId,
     this.isActivatingShield = false,
+    this.isActivatingAutoClick = false,
     this.earnedSnowballNonce = 0,
     this.statusNoticeMessage,
     this.statusNoticeNonce = 0,
@@ -72,6 +75,7 @@ class IceEventState extends Equatable {
   final int equipSuccessNonce;
   final int? throwingAtUserId;
   final bool isActivatingShield;
+  final bool isActivatingAutoClick;
   final int earnedSnowballNonce;
   final String? statusNoticeMessage;
   final int statusNoticeNonce;
@@ -117,6 +121,7 @@ class IceEventState extends Equatable {
     int? throwingAtUserId,
     bool clearThrowingAtUser = false,
     bool? isActivatingShield,
+    bool? isActivatingAutoClick,
     int? earnedSnowballNonce,
     String? statusNoticeMessage,
     int? statusNoticeNonce,
@@ -157,6 +162,8 @@ class IceEventState extends Equatable {
           ? null
           : (throwingAtUserId ?? this.throwingAtUserId),
       isActivatingShield: isActivatingShield ?? this.isActivatingShield,
+      isActivatingAutoClick:
+          isActivatingAutoClick ?? this.isActivatingAutoClick,
       earnedSnowballNonce: earnedSnowballNonce ?? this.earnedSnowballNonce,
       statusNoticeMessage: statusNoticeMessage ?? this.statusNoticeMessage,
       statusNoticeNonce: statusNoticeNonce ?? this.statusNoticeNonce,
@@ -195,6 +202,7 @@ class IceEventState extends Equatable {
     equipSuccessNonce,
     throwingAtUserId,
     isActivatingShield,
+    isActivatingAutoClick,
     earnedSnowballNonce,
     statusNoticeMessage,
     statusNoticeNonce,

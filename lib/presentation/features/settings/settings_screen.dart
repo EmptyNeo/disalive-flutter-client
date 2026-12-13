@@ -5,6 +5,7 @@ import 'package:disalive/presentation/bloc/theme/theme_cubit.dart'; // 🎯 До
 import 'package:disalive/presentation/bloc/theme/theme_state.dart'; // 🎯 Добавлено
 import 'package:disalive/presentation/features/profile/bloc/profile_bloc.dart';
 import 'package:disalive/presentation/features/profile/edit_profile_screen.dart';
+import 'package:disalive/presentation/features/settings/screens/boosty_settings_screen.dart';
 import 'package:disalive/presentation/features/settings/screens/notification_settings_screen.dart';
 import 'package:disalive/presentation/features/settings/screens/privacy_settings_screen.dart';
 import 'package:disalive/presentation/features/settings/screens/sessions_settings_screen.dart';
@@ -15,6 +16,7 @@ import 'package:disalive/presentation/widgets/modals/confirmation_modal.dart';
 import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -163,6 +165,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
 
                               const SliverToBoxAdapter(
+                                child: SizedBox(height: 14),
+                              ),
+
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    18,
+                                    0,
+                                    18,
+                                    6,
+                                  ),
+                                  child: Text(
+                                    'ПОДДЕРЖКА',
+                                    style: AppText.lowTextStyle.copyWith(
+                                      color: AppColors.greyple,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.6,
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              _buildNavigationTile(
+                                icon: CupertinoIcons.heart_fill,
+                                customIcon: SvgPicture.asset(
+                                  'assets/icons/boosty.svg',
+                                  width: 20,
+                                  height: 20,
+                                ),
+                                iconBackgroundColor: BoostySettingsScreen
+                                    .boostyColor
+                                    .withValues(alpha: 0.15),
+                                title: 'Boosty',
+                                subtitle:
+                                    'Поддержка проекта, проверка подписки и награды',
+                                onTap: () {
+                                  BoostySettingsScreen.open(context);
+                                },
+                              ),
+
+                              const SliverToBoxAdapter(
                                 child: SizedBox(height: 8),
                               ),
 
@@ -284,6 +328,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildNavigationTile({
     required IconData icon,
+    Widget? customIcon,
+    Color? iconBackgroundColor,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
@@ -315,10 +361,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.blurple.withValues(alpha: 0.15),
+                  color:
+                      iconBackgroundColor ??
+                      AppColors.blurple.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: AppColors.blurple, size: 20),
+                child:
+                    customIcon ?? Icon(icon, color: AppColors.blurple, size: 20),
               ),
               const SizedBox(width: 14),
               Expanded(

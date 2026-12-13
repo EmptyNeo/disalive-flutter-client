@@ -7,6 +7,7 @@ import 'package:disalive/domain/repositories/email_repository.dart';
 import 'package:disalive/domain/repositories/user_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:disalive/presentation/utils/ui/birth_date_input.dart';
+import 'package:disalive/presentation/utils/ui/username_input_formatter.dart';
 
 part 'register_event.dart';
 
@@ -117,11 +118,12 @@ class RegisterBloc extends Bloc<RegisterEvent, RegisterState> {
     RegisterUsernameChanged event,
     Emitter<RegisterState> emit,
   ) {
-    emit(state.copyWith(username: event.username, usernameError: null));
+    final sanitized = event.username.replaceFirst(RegExp(r'^@+'), '');
+    emit(state.copyWith(username: sanitized, usernameError: null));
 
     _debounceTimer?.cancel();
 
-    if (event.username.trim().isNotEmpty) {
+    if (sanitized.trim().isNotEmpty) {
       _debounceTimer = Timer(const Duration(seconds: 2), () {
         add(RegisterUsernameCheck());
       });
@@ -135,7 +137,7 @@ class RegisterBloc extends Bloc<RegisterEvent, RegisterState> {
     // 🎯 5. Отменяем таймер, так как проверка инициирована вручную (например, при переходе к паролю)
     _debounceTimer?.cancel();
 
-    final cleanUsername = state.username.trim();
+    final cleanUsername = LeadingAtUsernameFormatter.normalize(state.username);
     if (cleanUsername.isEmpty) {
       emit(state.copyWith(usernameError: 'Введите имя пользователя'));
       return;
@@ -214,7 +216,14 @@ class RegisterBloc extends Bloc<RegisterEvent, RegisterState> {
       return;
     }
 
-    emit(state.copyWith(isSubmitLoading: true, generalError: null));
+    final cleanUsername = LeadingAtUsernameFormatter.normalize(state.username);
+    emit(
+      state.copyWith(
+        username: cleanUsername,
+        isSubmitLoading: true,
+        generalError: null,
+      ),
+    );
 
     final result = await _emailRepository.sendVerificationEmail(
       email: state.email,

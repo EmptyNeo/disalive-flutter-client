@@ -7,6 +7,7 @@ import 'package:disalive/domain/models/ws/ws_event.dart';
 import 'package:disalive/domain/repositories/ice_event_repository.dart';
 import 'package:disalive/domain/services/ws_event_bus.dart';
 import 'package:disalive/presentation/features/ice_event/bloc/ice_event_bloc.dart';
+import 'package:disalive/presentation/features/ice_event/services/ice_cube_sound_service.dart';
 import 'package:disalive/presentation/features/ice_event/widgets/ice_glass_surface.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -25,6 +26,7 @@ class _FakeIceEventRepository implements IceEventRepository {
   );
   Either<Failure, IceEventSnowballResult>? snowballResult;
   Either<Failure, IceEventSelfShieldResult>? selfShieldResult;
+  Either<Failure, IceEventAutoClickResult>? autoClickResult;
 
   int getStateCalls = 0;
   int clickCalls = 0;
@@ -32,6 +34,7 @@ class _FakeIceEventRepository implements IceEventRepository {
   int lastLeaderboardPage = 0;
   int snowballCalls = 0;
   int selfShieldCalls = 0;
+  int autoClickCalls = 0;
 
   @override
   Future<Either<Failure, IceEventStateResponse>> getState() async {
@@ -142,6 +145,30 @@ class _FakeIceEventRepository implements IceEventRepository {
             shieldSeconds: 25,
             addedSeconds: 25,
             cost: 3,
+          ),
+        );
+  }
+
+  @override
+  Future<Either<Failure, IceEventAutoClickResult>> activateAutoClick(
+    int eventId,
+  ) async {
+    autoClickCalls++;
+    return autoClickResult ??
+        Right(
+          IceEventAutoClickResult(
+            ok: true,
+            eventId: eventId,
+            autoClickUntil: DateTime.now().toUtc().add(
+              const Duration(seconds: 300),
+            ),
+            autoClickCooldownUntil: DateTime.now().toUtc().add(
+              const Duration(seconds: 600),
+            ),
+            autoClickSeconds: 300,
+            cooldownSeconds: 600,
+            addedSeconds: 300,
+            cost: 0,
           ),
         );
   }
@@ -298,6 +325,51 @@ void main() {
       expect(IceEventFormatting.stageTitle(80, false), 'Почти пробили!');
       expect(IceEventFormatting.stageTitle(96, false), 'Финальный удар!');
       expect(IceEventFormatting.stageTitle(100, true), 'Лёд разбит!');
+    });
+
+    test('parses IceCubeBalance defaults and custom server values', () {
+      final defaultResp = IceEventStateResponse.fromMap(_sampleStateJson());
+      expect(defaultResp.event!.balance.clicksPerSnowball, 25);
+      expect(defaultResp.event!.balance.maxSnowballs, 3);
+      expect(defaultResp.event!.balance.selfShieldSeconds, 25);
+      expect(defaultResp.event!.balance.autoClickCost, 0);
+      expect(defaultResp.event!.balance.autoClickSeconds, 300);
+      expect(defaultResp.event!.balance.autoClickCooldownSeconds, 600);
+      expect(defaultResp.event!.balance.autoClickDurationLabel, '5м');
+      expect(defaultResp.event!.balance.fatigueLimitSeconds, 600);
+      expect(defaultResp.event!.balance.fatigueRestSeconds, 300);
+      expect(defaultResp.event!.balance.fatigueBreakSeconds, 30);
+      expect(defaultResp.event!.balance.fatigueLimitLabel, '10м');
+      expect(defaultResp.event!.balance.fatigueRestLabel, '5м');
+
+      final customJson = _sampleStateJson();
+      (customJson['event'] as Map<String, dynamic>)['balance'] = {
+        'clicksPerSnowball': 15,
+        'maxSnowballs': 5,
+        'freezeSeconds': 20,
+        'extendFreezeSeconds': 2,
+        'shieldAfterFreezeSeconds': 60,
+        'shieldReduceSeconds': 5,
+        'selfShieldCost': 2,
+        'selfShieldSeconds': 40,
+        'autoClickCost': 0,
+        'autoClickSeconds': 90,
+        'autoClickCooldownSeconds': 420,
+      };
+      final customResp = IceEventStateResponse.fromMap(customJson);
+      final b = customResp.event!.balance;
+      expect(b.clicksPerSnowball, 15);
+      expect(b.maxSnowballs, 5);
+      expect(b.freezeSeconds, 20);
+      expect(b.extendFreezeSeconds, 2);
+      expect(b.shieldAfterFreezeSeconds, 60);
+      expect(b.shieldReduceSeconds, 5);
+      expect(b.selfShieldCost, 2);
+      expect(b.selfShieldSeconds, 40);
+      expect(b.autoClickCost, 0);
+      expect(b.autoClickSeconds, 90);
+      expect(b.autoClickCooldownSeconds, 420);
+      expect(b.autoClickDurationLabel, '90с');
     });
   });
 
@@ -776,6 +848,283 @@ void main() {
         bloc.state.errorMessage,
         'Нельзя активировать щит, пока вы заморожены',
       );
+    });
+
+    test('activates auto-clicker, sends periodic clicks, and stops on HIDE', () async {
+      // Short cooldown so timer ticks quickly in test
+      final fastState = _sampleStateJson();
+      (fastState['event'] as Map<String, dynamic>)['cooldownMs'] = 30;
+      repo.stateResult = Right(IceEventStateResponse.fromMap(fastState));
+
+      bloc.add(const LoadIceEventState());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      repo.clickResult = const Right(
+        IceEventClickResult(
+          ok: true,
+          eventId: 5,
+          totalClicks: 142001,
+          targetClicks: 1000000,
+          userClicks: 51,
+          cooldownMs: 30,
+          completed: false,
+        ),
+      );
+
+      bloc.add(const ActivateIceEventAutoClick());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(repo.autoClickCalls, 1);
+      // Снежки больше не списываются (было 2 — осталось 2)
+      expect(bloc.state.event?.me?.snowballs, 2);
+      expect(bloc.state.event?.me?.autoClickUntil, isNotNull);
+      expect(bloc.state.event?.me?.autoClickCooldownUntil, isNotNull);
+      expect(
+        bloc.state.statusNoticeMessage,
+        'Автокликер активен! (Осталось: 5:00)',
+      );
+
+      // Wait for at least 1 automatic click tick (max(120, 30 + 35) = 120ms)
+      await Future<void>.delayed(const Duration(milliseconds: 165));
+      expect(repo.clickCalls, greaterThanOrEqualTo(1));
+
+      // HIDE stops the auto-clicker immediately
+      bus.dispatch(
+        WsEvent(
+          table: 'IceCubeEvent',
+          action: ActionType.update,
+          isSelf: false,
+          data: {'nameAction': 'HIDE'},
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final clicksAfterHide = repo.clickCalls;
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(repo.clickCalls, clicksAfterHide);
+    });
+
+    test('syncs autoClickCooldownUntil on 429 cooldown error', () async {
+      bloc.add(const LoadIceEventState());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final cooldownUntil = DateTime.now().toUtc().add(
+        const Duration(seconds: 240),
+      );
+      repo.autoClickResult = Left(
+        RateLimitFailure(
+          'Автокликер на перезарядке',
+          errors: {
+            'autoClickCooldownUntil': cooldownUntil.toIso8601String(),
+            'cooldownRemainingSeconds': 240,
+          },
+        ),
+      );
+
+      bloc.add(const ActivateIceEventAutoClick());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(bloc.state.errorMessage, 'Автокликер на перезарядке');
+      expect(bloc.state.event?.me?.autoClickCooldownUntil, cooldownUntil);
+    });
+
+    test('warns once at 85% fatigue streak and handles 423 FATIGUED silently', () async {
+      final fastState = _sampleStateJson();
+      (fastState['event'] as Map<String, dynamic>)['cooldownMs'] = 10;
+      repo.stateResult = Right(IceEventStateResponse.fromMap(fastState));
+
+      bloc.add(const LoadIceEventState());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      // 85% of 600 = 510 -> warning emitted once
+      repo.clickResult = const Right(
+        IceEventClickResult(
+          ok: true,
+          eventId: 5,
+          totalClicks: 142001,
+          targetClicks: 1000000,
+          userClicks: 51,
+          cooldownMs: 10,
+          completed: false,
+          fatigueStreakSeconds: 515,
+        ),
+      );
+      bloc.add(const IceEventClicked());
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+      expect(bloc.state.statusNoticeNonce, 1);
+      expect(
+        bloc.state.statusNoticeMessage,
+        'Рука устаёт! Сделайте паузу 30с, иначе передышка на 5м.',
+      );
+
+      // Next click still above threshold -> warning does NOT repeat
+      repo.clickResult = const Right(
+        IceEventClickResult(
+          ok: true,
+          eventId: 5,
+          totalClicks: 142002,
+          targetClicks: 1000000,
+          userClicks: 52,
+          cooldownMs: 10,
+          completed: false,
+          fatigueStreakSeconds: 530,
+        ),
+      );
+      bloc.add(const IceEventClicked());
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+      expect(bloc.state.statusNoticeNonce, 1);
+
+      // HTTP 423 with reason == FATIGUED sets fatiguedUntil silently without error toast
+      final restUntil = DateTime.now().toUtc().add(const Duration(minutes: 5));
+      repo.clickResult = Left(
+        FrozenFailure(
+          'Передышка',
+          reason: 'FATIGUED',
+          fatiguedUntil: restUntil,
+          remainingMs: 300000,
+        ),
+      );
+      bloc.add(const IceEventClicked());
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+      expect(bloc.state.errorMessage, isNull);
+      expect(bloc.state.errorNonce, 0);
+      expect(bloc.state.event?.me?.fatiguedUntil, restUntil);
+
+      // Further clicks are blocked locally while fatigued
+      final clicksBefore = repo.clickCalls;
+      bloc.add(const IceEventClicked());
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+      expect(repo.clickCalls, clicksBefore);
+    });
+
+    test(
+      'dynamic cooldownMs defaults to 300ms, updates from click.php and WS UPDATE, and reschedules auto-clicker',
+      () async {
+        // Default fallback when cooldownMs omitted
+        final fallbackEvent = IceEventInfo.fromMap({
+          'id': 5,
+          'title': 'Куб',
+          'status': 'active',
+          'targetClicks': 1000,
+          'totalClicks': 10,
+        });
+        expect(fallbackEvent.cooldownMs, 300);
+        expect(fallbackEvent.cooldownSecondsLabel, '0.3');
+        expect(IceEventInfo.formatCooldownSeconds(500), '0.5');
+        expect(IceEventInfo.formatCooldownSeconds(1000), '1');
+        expect(IceEventInfo.formatCooldownSeconds(250), '0.25');
+        expect(IceEventBloc.computeAutoClickStepMs(300), 335);
+        expect(IceEventBloc.computeAutoClickStepMs(50), 120);
+        expect(IceEventBloc.computeAutoClickStepMs(150), 185);
+
+        final fallbackClick = IceEventClickResult.fromMap({
+          'ok': true,
+          'eventId': 5,
+          'totalClicks': 11,
+          'targetClicks': 1000,
+          'userClicks': 1,
+        });
+        expect(fallbackClick.cooldownMs, 300);
+
+        // Start with active auto-clicker at 300ms cooldown
+        final autoUntil = DateTime.now().toUtc().add(
+          const Duration(minutes: 5),
+        );
+        final stateJson = _sampleStateJson();
+        final eventMap = stateJson['event'] as Map<String, dynamic>;
+        eventMap['cooldownMs'] = 300;
+        (eventMap['me'] as Map<String, dynamic>)['autoClickUntil'] =
+            autoUntil.toIso8601String();
+        repo.stateResult = Right(IceEventStateResponse.fromMap(stateJson));
+
+        bloc.add(const LoadIceEventState());
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+
+        expect(bloc.state.event?.cooldownMs, 300);
+        expect(bloc.state.cooldownDurationMs, 300);
+        expect(bloc.currentAutoClickStepMs, 335);
+
+        // Server returns updated cooldownMs in click.php response -> updates state & auto-clicker step
+        repo.clickResult = const Right(
+          IceEventClickResult(
+            ok: true,
+            eventId: 5,
+            totalClicks: 142001,
+            targetClicks: 1000000,
+            userClicks: 51,
+            cooldownMs: 200,
+            completed: false,
+          ),
+        );
+        bloc.add(const IceEventClicked());
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+
+        expect(bloc.state.event?.cooldownMs, 200);
+        expect(bloc.state.cooldownDurationMs, 200);
+        expect(bloc.currentAutoClickStepMs, 235);
+
+        // WS UPDATE with cooldownMs instantly updates state & auto-clicker step
+        bus.dispatch(
+          WsEvent(
+            table: 'IceCubeEvent',
+            action: ActionType.update,
+            isSelf: false,
+            data: const {
+              'nameAction': 'UPDATE',
+              'eventId': 5,
+              'cooldownMs': 150,
+            },
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+
+        expect(bloc.state.event?.cooldownMs, 150);
+        expect(bloc.state.cooldownDurationMs, 150);
+        expect(bloc.currentAutoClickStepMs, 185);
+
+        // WS UPDATE with nested event.cooldownMs below 85ms clamps auto-clicker step to 120ms
+        bus.dispatch(
+          WsEvent(
+            table: 'IceCubeEvent',
+            action: ActionType.update,
+            isSelf: false,
+            data: const {
+              'nameAction': 'UPDATE',
+              'eventId': 5,
+              'event': {'id': 5, 'cooldownMs': 60},
+            },
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+
+        expect(bloc.state.event?.cooldownMs, 60);
+        expect(bloc.state.cooldownDurationMs, 60);
+        expect(bloc.currentAutoClickStepMs, 120);
+      },
+    );
+  });
+
+  group('IceCubeSoundService WAV synthesis', () {
+    test('generates valid non-silent RIFF PCM16 WAV buffers for all effects', () {
+      final buffers = [
+        IceCubeSoundService.buildHitWav(1),
+        IceCubeSoundService.buildHitWav(12),
+        IceCubeSoundService.buildCritWav(),
+        IceCubeSoundService.buildMilestoneWav(),
+        IceCubeSoundService.buildShatterWav(),
+        IceCubeSoundService.buildSnowballThrowWav(),
+        IceCubeSoundService.buildFreezeWav(),
+      ];
+
+      for (final wav in buffers) {
+        expect(wav.length, greaterThan(44));
+        // 'RIFF' header
+        expect(String.fromCharCodes(wav.sublist(0, 4)), 'RIFF');
+        // 'WAVE' format
+        expect(String.fromCharCodes(wav.sublist(8, 12)), 'WAVE');
+        // 'data' chunk
+        expect(String.fromCharCodes(wav.sublist(36, 40)), 'data');
+        // Non-silent audio payload
+        final hasSignal = wav.sublist(44).any((b) => b != 0);
+        expect(hasSignal, isTrue);
+      }
     });
   });
 }

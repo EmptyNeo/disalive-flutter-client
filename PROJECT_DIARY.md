@@ -1178,3 +1178,74 @@
   - компактная стеклянная кнопка `Щит +25с`, активная только при `me.snowballs >= 3`, активном ивенте и отсутствии заморозки;
   - лёгкая хаптика и вывод сообщения в единой строке событий под панелью снежков.
 - Проверка: `dart analyze` без замечаний, все 12 тестов `test/ice_event_test.dart` прошли.
+
+
+## 2026-12-11 — автокликер (3 минуты за 3 снежка) и процедурные звуки «Ледяного куба»
+
+- **Автокликер:**
+  - В `IceEventMe` (`lib/domain/models/ice_event.dart`) добавлено поле `autoClickUntil` и хелпер `hasAutoClickAt`; добавлена модель `IceEventAutoClickResult`.
+  - В `IceEventRepository` / `IceEventRepositoryImpl` добавлен `activateAutoClick(int eventId)` (`POST v1/iceEvent/autoClick.php`).
+  - В `IceEventBloc` добавлено событие `ActivateIceEventAutoClick` и периодический таймер с шагом `cooldownMs + 40` мс (автоматически возобновляется после загрузки `state.php` / `leaderboard.php`, если `autoClickUntil` в будущем; пропускает тики при заморозке или активном кулдауне; останавливается при истечении, `completed`, `HIDE` или закрытии BLoC).
+  - В `_SnowballPanel` (`lib/presentation/features/ice_event/ice_event_screen.dart`) добавлены зелёная стеклянная пилюля обратного отсчёта `Авто M:SS` и кнопка `Авто 3м` (активна при `me.snowballs >= 3` и активном ивенте).
+- **Процедурный звук (`IceCubeSoundService`):**
+  - Создан `lib/presentation/features/ice_event/services/ice_cube_sound_service.dart`: синтез PCM 16-bit mono 22050 Hz WAV-буферов в памяти с биквад-фильтрами (bandpass/highpass), треугольными и синусоидальными волнами, воспроизведение через пул `AudioPlayer` (`audioplayers` `BytesSource`) и сохранение `muted` в `SharedPreferences`.
+  - Реализованы `playHit(combo)`, `playCrit()`, `playMilestone()`, `playShatter()`, `playSnowballThrow()`, `playFreeze()` 1-в-1 по параметрам веб-версии `IceCubeAudio.js`.
+  - В шапку `IceEventScreen` добавлена круглая стеклянная кнопка вкл/выкл звука (`CupertinoIcons.volume_up` / `volume_off`), звуки подключены ко всем действиям, автокликам, вехам, снежкам, щиту и разлому.
+- Проверка: `dart analyze` без замечаний, все 14 тестов `test/ice_event_test.dart` прошли.
+
+
+## 2026-12-11 — серверный баланс (`IceCubeBalance`) в «Ледяном кубе»
+
+- Добавлена модель `IceCubeBalance` (`lib/domain/models/ice_event.dart`) с дефолтами и хелпером `autoClickDurationLabel` (`Nм` / `Nс`), подключена в `IceEventInfo.balance`.
+- Из `IceEventBloc`, `IceEventScreen` (`_SnowballPanel`) и `IceEventLeaderboardTab` убраны захардкоженные числа:
+  - количество слотов снежков и порог прогресса берутся из `balance.maxSnowballs` и `balance.clicksPerSnowball`;
+  - кнопка щита (`Щит +${balance.selfShieldSeconds}с`) активна при `me.snowballs >= balance.selfShieldCost`;
+  - кнопка автокликера (`Авто ${balance.autoClickDurationLabel}`) активна при `me.snowballs >= balance.autoClickCost`;
+  - кнопки в лидерборде отображают `+${balance.extendFreezeSeconds}с` и `-${balance.shieldReduceSeconds}с`;
+  - уведомления и фоллбэки в `IceEventBloc` используют значения из ответа API с фоллбэком на `balance`.
+- Проверка: `dart analyze` без замечаний, все 15 тестов `test/ice_event_test.dart` прошли.
+
+
+## 2026-12-11 — обновление автокликера «Ледяного куба» (бесплатный, 5м работы + 5м перезарядки)
+
+- В `ConflictFailure` (`lib/domain/failures/failures.dart`) и `HttpClientService._handleResponse` добавлена передача `errors` для HTTP 409.
+- Обновлены модели в `lib/domain/models/ice_event.dart`:
+  - `IceCubeBalance`: дефолты `autoClickCost = 0`, `autoClickSeconds = 300`, новое поле `autoClickCooldownSeconds = 600`;
+  - `IceEventMe`: поле `autoClickCooldownUntil` и хелпер `isAutoClickOnCooldownAt`;
+  - `IceEventAutoClickResult`: поле `autoClickCooldownUntil`, `cooldownSeconds`, опциональные `snowballs` (снежки больше не списываются).
+- В `IceEventBloc` (`_onActivateAutoClick`): при успехе сохраняются `autoClickUntil` и `autoClickCooldownUntil` без списания снежков; при `409` / `429` локальные таймеры синхронизируются с `errors.autoClickUntil`, `errors.autoClickCooldownUntil` / `cooldownRemainingSeconds` и показывается ошибка.
+- В `_SnowballPanel` (`lib/presentation/features/ice_event/ice_event_screen.dart`): убрана зависимость от снежков; при активном автокликере показывается зелёный бейдж `Авто M:SS` (кнопка запуска скрыта), на перезарядке — неактивная кнопка `Авто M:SS`, в готовности — активная кнопка `Авто 5м` (из `balance.autoClickSeconds`).
+- Проверка: `dart analyze` без замечаний, все 16 тестов `test/ice_event_test.dart` прошли.
+
+
+## 2026-12-11 — антибот-механика «Усталость» («Передышка») в «Ледяном кубе»
+
+- В `FrozenFailure` (`lib/domain/failures/failures.dart`) и `HttpClientService._handleResponse` добавлена поддержка `reason == 'FATIGUED'` и `fatiguedUntil` для HTTP 423 (`isFatigued`).
+- Обновлены модели в `lib/domain/models/ice_event.dart`:
+  - `IceCubeBalance`: поля `fatigueLimitSeconds` (600), `fatigueRestSeconds` (300), `fatigueBreakSeconds` (30) и хелперы `fatigueLimitLabel` / `fatigueRestLabel`;
+  - `IceEventMe`: `fatiguedUntil`, `fatigueStreakSeconds`, `isFatiguedAt`;
+  - `IceEventClickResult`: `fatigueStreakSeconds`, `fatiguedUntil`.
+- В `IceEventBloc`:
+  - синхронизация `fatiguedUntil` из `state.php`, ответа `click.php` и HTTP 423 `FATIGUED` (без красного тоста);
+  - блокировка ручных кликов и пауза отправки запросов автокликера на время `fatiguedUntil > now`;
+  - однократное предупреждение на пороге `>= 85%` (`floor(fatigueLimitSeconds * 0.85)`) со сбросом флага при падении ниже порога или после усталости.
+- В `IceEventScreen` (`lib/presentation/features/ice_event/ice_event_screen.dart`): добавлен тёплый янтарный стеклянный оверлей `_FatiguedCubeOverlay` («Передышка!», «Вы кликали без остановки 10м. Дайте руке отдохнуть.», живой таймер `Отдых: M:SS`) с приоритетом ледяного оверлея при одновременной заморозке снежком.
+- Проверка: `dart analyze` без замечаний, все 17 тестов `test/ice_event_test.dart` прошли.
+
+
+## 2026-12-12 — Экран поддержки Boosty и проверка подписки
+
+- В `HttpClientService` (`postFormData` / `_handleResponse`) добавлен опциональный флаг `includeResponseMessage` для проброса верхнеуровневого поля `message` в `fromJson` без влияния на остальные эндпоинты.
+- Добавлена модель `BoostyVerificationResult` и метод `UserRepository.verifyBoosty()` (`POST v1/users/verifyBoosty.php`, авторизованный `postFormData`).
+- В `SettingsScreen` добавлена секция «ПОДДЕРЖКА» с пунктом «Boosty» (оранжевая иконка `#F15F2C`), открывающим `BoostySettingsScreen`.
+- Реализован экран `BoostySettingsScreen`: карточка со статусом подписки (активна при наличии значка `id == 4` или после подтверждения), кнопки «Проверить подписку» (с лоадером, отображением статуса/email и перезагрузкой профиля и доступных украшений при `subscribed == true`) и «Поддержать на Boosty» (`https://boosty.to/disalive`), секция «Награды подписчиков» с живым превью украшения `/resources/avatar-decorations/boosty-supporter.svg` («Крылья пламени Boosty») поверх аватара пользователя и превью значка подписчика, а также блок «Как работает проверка».
+- Добавлены тесты в `test/boosty_settings_test.dart` (4/4 прошли), `dart analyze` по изменённым файлам без ошибок.
+
+
+## 2026-12-13 — Динамический `cooldownMs` в ивенте «Ледяной куб»
+
+- Новый дефолт `IceEventInfo.defaultCooldownMs = 300` мс (вместо 500 мс) в `IceEventInfo`, `IceEventClickResult`, `IceEventState` и `IceEventBloc`.
+- Добавлено форматирование `IceEventInfo.formatCooldownSeconds` / `cooldownSecondsLabel` (например, `300` → `0.3`, `1000` → `1`) и динамическая подсказка под кубом в `IceEventScreen` («1 клик раз в X сек»).
+- В `IceEventBloc` добавлена обработка WS-события `IceCubeEvent` / `UPDATE` (обновляет `event.cooldownMs`, `cooldownDurationMs`, подрезает активный `cooldownUntil` при уменьшении кулдауна и перезапускает автокликер) и синхронизация автокликера при изменении `cooldownMs` из ответа `click.php`.
+- Шаг встроенного автокликера вычисляется как `max(120, cooldownMs + 35)` мс; при смене `cooldownMs` активный таймер автокликера немедленно перезапускается с новым интервалом.
+- Добавлены тесты в `test/ice_event_test.dart` (18/18 прошли), `dart analyze` без замечаний.

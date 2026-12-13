@@ -59,6 +59,7 @@ class HttpClientService {
     required T Function(dynamic json) fromJson,
     ApiType apiType = ApiType.v1,
     bool requireAuth = true,
+    bool includeResponseMessage = false,
     String? errorMessage,
     VoidCallback? onUnauthorized,
   }) async {
@@ -94,6 +95,7 @@ class HttpClientService {
         fromJson: fromJson,
         endpoint: endpoint,
         requireAuth: requireAuth,
+        includeResponseMessage: includeResponseMessage,
         onUnauthorized: onUnauthorized,
         errorMessage: errorMessage,
       );
@@ -269,6 +271,7 @@ class HttpClientService {
     required T Function(dynamic json) fromJson,
     required String endpoint,
     required bool requireAuth,
+    bool includeResponseMessage = false,
     VoidCallback? onUnauthorized,
     String? errorMessage,
   }) {
@@ -346,14 +349,19 @@ class HttpClientService {
         }
 
         if (response.statusCode == 409) {
-          return Left(ConflictFailure(error));
+          final errors = jsonResponse['errors'] is Map
+              ? jsonResponse['errors'] as Map
+              : (responseData is Map ? responseData : null);
+          return Left(ConflictFailure(error, errors: errors));
         }
 
         if (response.statusCode == 423) {
           final errors = jsonResponse['errors'] is Map
               ? jsonResponse['errors'] as Map
               : (responseData is Map ? responseData : null);
+          final rawReason = errors?['reason']?.toString();
           final rawUntil = errors?['frozenUntil']?.toString();
+          final rawFatiguedUntil = errors?['fatiguedUntil']?.toString();
           final rawBy = errors?['frozenBy']?.toString();
           final rawRem = errors?['remainingMs'];
           final remainingMs = rawRem is num
@@ -362,8 +370,12 @@ class HttpClientService {
           return Left(
             FrozenFailure(
               error,
+              reason: rawReason,
               frozenUntil: rawUntil != null
                   ? DateTime.tryParse(rawUntil)?.toUtc()
+                  : null,
+              fatiguedUntil: rawFatiguedUntil != null
+                  ? DateTime.tryParse(rawFatiguedUntil)?.toUtc()
                   : null,
               frozenBy: rawBy,
               remainingMs: remainingMs,
@@ -381,11 +393,18 @@ class HttpClientService {
       }
 
       final data = jsonResponse['data'];
+      final topLevelMessage = jsonResponse['message'];
 
       if (data == null) {
         // Для некоторых запросов может не быть data, но success true
         try {
-          return Right(fromJson({'success': success}));
+          return Right(
+            fromJson({
+              'success': success,
+              if (includeResponseMessage && topLevelMessage != null)
+                'message': topLevelMessage,
+            }),
+          );
         } catch (e) {
           return Left(
             ParsingFailure('Failed to parse empty response: ${e.toString()}'),
@@ -394,6 +413,17 @@ class HttpClientService {
       }
 
       try {
+        if (includeResponseMessage &&
+            data is Map &&
+            topLevelMessage != null &&
+            !data.containsKey('message')) {
+          return Right(
+            fromJson({
+              ...Map<String, dynamic>.from(data),
+              'message': topLevelMessage,
+            }),
+          );
+        }
         return Right(fromJson(data));
       } catch (e) {
         return Left(ParsingFailure('Failed to parse data: ${e.toString()}'));

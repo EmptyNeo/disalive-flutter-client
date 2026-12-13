@@ -17,12 +17,16 @@ class LoadIceEventState extends IceEventEvent {
 }
 
 class IceEventClicked extends IceEventEvent {
-  const IceEventClicked({this.isCritical = false});
+  const IceEventClicked({
+    this.isCritical = false,
+    this.isAutoClick = false,
+  });
 
   final bool isCritical;
+  final bool isAutoClick;
 
   @override
-  List<Object?> get props => [isCritical];
+  List<Object?> get props => [isCritical, isAutoClick];
 }
 
 class LoadIceEventLeaderboard extends IceEventEvent {
@@ -53,6 +57,10 @@ class ThrowIceEventSnowball extends IceEventEvent {
 
 class ActivateIceEventSelfShield extends IceEventEvent {
   const ActivateIceEventSelfShield();
+}
+
+class ActivateIceEventAutoClick extends IceEventEvent {
+  const ActivateIceEventAutoClick();
 }
 
 class SetIceEventScreenOpen extends IceEventEvent {

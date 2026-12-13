@@ -10,6 +10,7 @@ import 'package:disalive/domain/repositories/ice_event_repository.dart';
 import 'package:disalive/domain/services/ws_event_bus.dart';
 import 'package:disalive/presentation/utils/data_parser.dart';
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 
 part 'ice_event_event.dart';
 part 'ice_event_state.dart';
@@ -23,6 +24,7 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
     on<EquipIceEventReward>(_onEquipReward);
     on<ThrowIceEventSnowball>(_onThrowSnowball);
     on<ActivateIceEventSelfShield>(_onActivateSelfShield);
+    on<ActivateIceEventAutoClick>(_onActivateAutoClick);
     on<SetIceEventScreenOpen>(_onSetScreenOpen);
     on<AcknowledgeIceEventCompletion>(_onAcknowledgeCompletion);
     on<ClearIceEventFeedback>(_onClearFeedback);
@@ -44,9 +46,21 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
       _flyingClicksController.stream;
 
   int _clickSeq = 0;
+  bool _fatigueWarnedInStreak = false;
   final Map<int, DateTime> _recentActiveClickers = <int, DateTime>{};
   Timer? _leaderboardDebounceTimer;
+  Timer? _autoClickTimer;
+  int? _autoClickStepMs;
   DateTime? _lastLeaderboardRefresh;
+
+  @visibleForTesting
+  int? get currentAutoClickStepMs => _autoClickStepMs;
+
+  static int computeAutoClickStepMs(int cooldownMs) {
+    final effective =
+        cooldownMs > 0 ? cooldownMs : IceEventInfo.defaultCooldownMs;
+    return math.max(120, effective + 35);
+  }
 
   static const Duration _activeWindow = Duration(seconds: 60);
   static const Duration _leaderboardDebounce = Duration(seconds: 5);
@@ -76,6 +90,16 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
             : state.serverTimeOffset;
         final nextEvent = response.event;
         final isHidden = nextEvent == null || !nextEvent.isVisible;
+        if (nextEvent != null) {
+          final threshold = (nextEvent.balance.fatigueLimitSeconds * 0.85)
+              .floor();
+          final me = nextEvent.me;
+          if (me == null ||
+              me.fatigueStreakSeconds < threshold ||
+              me.isFatiguedAt(DateTime.now().toUtc().add(offset))) {
+            _fatigueWarnedInStreak = false;
+          }
+        }
 
         emit(
           state.copyWith(
@@ -85,11 +109,14 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
             event: nextEvent,
             clearEvent: nextEvent == null,
             serverTimeOffset: offset,
-            cooldownDurationMs: nextEvent?.cooldownMs ?? 500,
+            cooldownDurationMs:
+                nextEvent?.effectiveCooldownMs ??
+                IceEventInfo.defaultCooldownMs,
             hiddenByAdmin: isHidden && !response.available,
             clearError: true,
           ),
         );
+        _syncAutoClickTimer();
       },
     );
   }
@@ -100,7 +127,9 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
   ) async {
     final current = state.event;
     if (current == null || !current.isActive) return;
-    if (current.me?.isFrozenAt(state.currentServerTime) ?? false) return;
+    final nowUtc = state.currentServerTime;
+    if (current.me?.isFrozenAt(nowUtc) ?? false) return;
+    if (current.me?.isFatiguedAt(nowUtc) ?? false) return;
 
     final now = DateTime.now();
     if (state.isClickInFlight) return;
@@ -108,7 +137,7 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
       return;
     }
 
-    final cooldownMs = current.cooldownMs > 0 ? current.cooldownMs : 500;
+    final cooldownMs = current.effectiveCooldownMs;
     emit(
       state.copyWith(
         isClickInFlight: true,
@@ -136,28 +165,52 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
           return;
         }
         if (failure is FrozenFailure) {
-          // 423: пользователь заморожен — включаем оверлей без красного тоста
+          // 423: заморозка снежком или усталость — включаем оверлей без красного тоста
           final latest = state.event ?? current;
+          final baseMe =
+              latest.me ??
+              const IceEventMe(
+                userId: 0,
+                clicks: 0,
+                username: '',
+                displayName: '',
+              );
+          if (failure.isFatigued) {
+            _fatigueWarnedInStreak = false;
+            final fallbackUntil = state.currentServerTime.add(
+              Duration(
+                milliseconds:
+                    failure.remainingMs ??
+                    (latest.balance.fatigueRestSeconds * 1000),
+              ),
+            );
+            final fatiguedUntil = failure.fatiguedUntil ?? fallbackUntil;
+            emit(
+              state.copyWith(
+                isClickInFlight: false,
+                event: latest.copyWith(
+                  me: baseMe.copyWith(fatiguedUntil: fatiguedUntil),
+                ),
+              ),
+            );
+            return;
+          }
           final fallbackUntil = state.currentServerTime.add(
-            Duration(milliseconds: failure.remainingMs ?? 15000),
+            Duration(
+              milliseconds:
+                  failure.remainingMs ?? (latest.balance.freezeSeconds * 1000),
+            ),
           );
           final frozenUntil = failure.frozenUntil ?? fallbackUntil;
-          final updatedMe =
-              (latest.me ??
-                      const IceEventMe(
-                        userId: 0,
-                        clicks: 0,
-                        username: '',
-                        displayName: '',
-                      ))
-                  .copyWith(
-                    frozenUntil: frozenUntil,
-                    frozenBy: failure.frozenBy,
-                  );
           emit(
             state.copyWith(
               isClickInFlight: false,
-              event: latest.copyWith(me: updatedMe),
+              event: latest.copyWith(
+                me: baseMe.copyWith(
+                  frozenUntil: frozenUntil,
+                  frozenBy: failure.frozenBy,
+                ),
+              ),
             ),
           );
           return;
@@ -180,14 +233,30 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
         final latest = state.event ?? current;
         final nextCooldownMs = clickResult.cooldownMs > 0
             ? clickResult.cooldownMs
-            : latest.cooldownMs;
+            : latest.effectiveCooldownMs;
+        final cooldownChanged = nextCooldownMs != latest.cooldownMs;
         final updatedMe = latest.me?.copyWith(
           clicks: clickResult.userClicks,
           snowballs: clickResult.snowballs,
           snowballProgress: clickResult.snowballProgress,
           clicksPerSnowball: clickResult.clicksPerSnowball,
           maxSnowballs: clickResult.maxSnowballs,
+          fatigueStreakSeconds: clickResult.fatigueStreakSeconds,
+          fatiguedUntil: clickResult.fatiguedUntil,
         );
+
+        String? fatigueWarning;
+        final threshold = (latest.balance.fatigueLimitSeconds * 0.85).floor();
+        final streak = updatedMe?.fatigueStreakSeconds ?? 0;
+        if (clickResult.fatiguedUntil != null || streak < threshold) {
+          _fatigueWarnedInStreak = false;
+        } else if (threshold > 0 &&
+            streak >= threshold &&
+            !_fatigueWarnedInStreak) {
+          _fatigueWarnedInStreak = true;
+          fatigueWarning =
+              'Рука устаёт! Сделайте паузу ${latest.balance.fatigueBreakSeconds}с, иначе передышка на ${latest.balance.fatigueRestLabel}.';
+        }
         final becameCompleted = clickResult.completed && !latest.isCompleted;
 
         final selfUser =
@@ -235,6 +304,10 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
             earnedSnowballNonce: clickResult.earnedSnowball
                 ? state.earnedSnowballNonce + 1
                 : state.earnedSnowballNonce,
+            statusNoticeMessage: fatigueWarning ?? state.statusNoticeMessage,
+            statusNoticeNonce: fatigueWarning != null
+                ? state.statusNoticeNonce + 1
+                : state.statusNoticeNonce,
           ),
         );
 
@@ -244,14 +317,19 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
               id: ++_clickSeq,
               isSelf: true,
               isCritical: event.isCritical,
+              isAutoClick: event.isAutoClick,
               user: selfUser,
             ),
           );
         }
 
         if (clickResult.completed) {
+          _stopAutoClickTimer();
           add(const LoadIceEventState(silent: true));
         } else {
+          if (cooldownChanged) {
+            _syncAutoClickTimer();
+          }
           _scheduleLeaderboardRefresh();
         }
       },
@@ -307,6 +385,7 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
             event: updatedEvent,
           ),
         );
+        _syncAutoClickTimer();
       },
     );
   }
@@ -401,17 +480,26 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
                 .firstOrNull ??
             'соперника';
 
+        final balance = latest.balance;
         final String toastMessage;
         if (snowballResult.isShieldHit) {
+          final reduced = snowballResult.reducedSeconds > 0
+              ? snowballResult.reducedSeconds
+              : balance.shieldReduceSeconds;
           toastMessage = snowballResult.shieldBroken
               ? 'Щит $targetName полностью пробит!'
-              : '-${snowballResult.reducedSeconds}с от щита $targetName!';
+              : '-$reducedс от щита $targetName!';
         } else if (snowballResult.extended || snowballResult.mode == 'extend') {
-          toastMessage =
-              '+${snowballResult.addedSeconds}с к заморозке $targetName!';
+          final added = snowballResult.addedSeconds > 0
+              ? snowballResult.addedSeconds
+              : balance.extendFreezeSeconds;
+          toastMessage = '+$addedс к заморозке $targetName!';
         } else {
+          final freeze = snowballResult.freezeSeconds > 0
+              ? snowballResult.freezeSeconds
+              : balance.freezeSeconds;
           toastMessage =
-              'Снежок попал в $targetName! Заморозка на ${snowballResult.freezeSeconds}с!';
+              'Снежок попал в $targetName! Заморозка на $freezeс!';
         }
 
         emit(
@@ -454,15 +542,106 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
           snowballs: shieldResult.snowballs,
           shieldUntil: shieldResult.shieldUntil,
         );
+        final added = shieldResult.addedSeconds > 0
+            ? shieldResult.addedSeconds
+            : latest.balance.selfShieldSeconds;
+        final total = shieldResult.shieldSeconds > 0
+            ? shieldResult.shieldSeconds
+            : added;
         emit(
           state.copyWith(
             isActivatingShield: false,
             event: latest.copyWith(me: updatedMe),
-            statusNoticeMessage:
-                'Защита продлена на +${shieldResult.addedSeconds}с! (Щит: ${shieldResult.shieldSeconds}с)',
+            statusNoticeMessage: 'Защита продлена на +$addedс! (Щит: $totalс)',
             statusNoticeNonce: state.statusNoticeNonce + 1,
           ),
         );
+      },
+    );
+  }
+
+  Future<void> _onActivateAutoClick(
+    ActivateIceEventAutoClick event,
+    Emitter<IceEventState> emit,
+  ) async {
+    final current = state.event;
+    if (current == null || !current.isActive || state.isActivatingAutoClick) {
+      return;
+    }
+
+    emit(state.copyWith(isActivatingAutoClick: true, clearError: true));
+    final result = await _repository.activateAutoClick(current.id);
+    result.fold(
+      (failure) {
+        final latest = state.event ?? current;
+        Map<dynamic, dynamic>? errMap;
+        if (failure is RateLimitFailure) {
+          errMap = failure.errors;
+        } else if (failure is ConflictFailure) {
+          errMap = failure.errors;
+        }
+
+        IceEventInfo? syncedEvent;
+        if (errMap != null) {
+          DateTime? parseUtc(dynamic v) {
+            final s = v?.toString().trim();
+            return (s == null || s.isEmpty) ? null : DateTime.tryParse(s)?.toUtc();
+          }
+
+          final syncedUntil = parseUtc(errMap['autoClickUntil']);
+          final syncedCooldownUntil =
+              parseUtc(errMap['autoClickCooldownUntil']) ??
+              (() {
+                final remSec = DataParser.parseInt(
+                  errMap?['cooldownRemainingSeconds'],
+                );
+                return (remSec != null && remSec > 0)
+                    ? state.currentServerTime.add(Duration(seconds: remSec))
+                    : null;
+              })();
+
+          if (syncedUntil != null || syncedCooldownUntil != null) {
+            final updatedMe = latest.me?.copyWith(
+              autoClickUntil: syncedUntil,
+              autoClickCooldownUntil: syncedCooldownUntil,
+            );
+            syncedEvent = latest.copyWith(me: updatedMe);
+          }
+        }
+
+        emit(
+          state.copyWith(
+            isActivatingAutoClick: false,
+            event: syncedEvent,
+            errorMessage: failure.message,
+            errorNonce: state.errorNonce + 1,
+          ),
+        );
+        if (syncedEvent != null) {
+          _syncAutoClickTimer();
+        }
+      },
+      (autoResult) {
+        final latest = state.event ?? current;
+        final updatedMe = latest.me?.copyWith(
+          snowballs: autoResult.snowballs,
+          autoClickUntil: autoResult.autoClickUntil,
+          autoClickCooldownUntil: autoResult.autoClickCooldownUntil,
+        );
+        final totalAuto = autoResult.autoClickSeconds > 0
+            ? autoResult.autoClickSeconds
+            : latest.balance.autoClickSeconds;
+        final mins = totalAuto ~/ 60;
+        final secs = (totalAuto % 60).toString().padLeft(2, '0');
+        emit(
+          state.copyWith(
+            isActivatingAutoClick: false,
+            event: latest.copyWith(me: updatedMe),
+            statusNoticeMessage: 'Автокликер активен! (Осталось: $mins:$secs)',
+            statusNoticeNonce: state.statusNoticeNonce + 1,
+          ),
+        );
+        _syncAutoClickTimer();
       },
     );
   }
@@ -586,7 +765,42 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
             ),
           );
         }
+        _stopAutoClickTimer();
         add(const LoadIceEventState(silent: true));
+        return;
+
+      case 'UPDATE':
+        final current = state.event;
+        if (current == null) return;
+        final rawEvent = data['event'] is Map
+            ? Map<String, dynamic>.from(data['event'] as Map)
+            : null;
+        final eventId = DataParser.parseInt(
+          data['eventId'] ?? rawEvent?['id'],
+        );
+        if (eventId != null && eventId != current.id) return;
+
+        final nextCooldownMs = DataParser.parseInt(
+          data['cooldownMs'] ?? rawEvent?['cooldownMs'],
+        );
+        if (nextCooldownMs == null || nextCooldownMs <= 0) return;
+
+        final now = DateTime.now();
+        final maxAllowedUntil = now.add(Duration(milliseconds: nextCooldownMs));
+        final adjustedCooldownUntil =
+            (state.cooldownUntil != null &&
+                state.cooldownUntil!.isAfter(maxAllowedUntil))
+            ? maxAllowedUntil
+            : state.cooldownUntil;
+
+        emit(
+          state.copyWith(
+            event: current.copyWith(cooldownMs: nextCooldownMs),
+            cooldownDurationMs: nextCooldownMs,
+            cooldownUntil: adjustedCooldownUntil,
+          ),
+        );
+        _syncAutoClickTimer();
         return;
 
       case 'START':
@@ -611,10 +825,12 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
         final rawFrozenUntil = data['frozenUntil']?.toString();
         final rawShieldUntil = data['shieldUntil']?.toString();
         final extended = DataParser.parseBool(data['extended']) ?? false;
-        final freezeSeconds = DataParser.parseInt(data['freezeSeconds']) ?? 15;
+        final freezeSeconds =
+            DataParser.parseInt(data['freezeSeconds']) ??
+            current.balance.freezeSeconds;
         final addedSeconds =
             DataParser.parseInt(data['addedSeconds']) ??
-            (extended ? 1 : freezeSeconds);
+            (extended ? current.balance.extendFreezeSeconds : freezeSeconds);
         final frozenUntil =
             (rawFrozenUntil != null
                 ? DateTime.tryParse(rawFrozenUntil)?.toUtc()
@@ -661,7 +877,9 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
         final attackerName = attacker?.effectiveName ?? 'Соперник';
         final rawShieldUntil = data['shieldUntil']?.toString();
         final shieldBroken = DataParser.parseBool(data['shieldBroken']) ?? false;
-        final reducedSeconds = DataParser.parseInt(data['reducedSeconds']) ?? 3;
+        final reducedSeconds =
+            DataParser.parseInt(data['reducedSeconds']) ??
+            current.balance.shieldReduceSeconds;
         final shieldUntil =
             (!shieldBroken &&
                 rawShieldUntil != null &&
@@ -689,6 +907,7 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
 
       case 'HIDE':
         _leaderboardDebounceTimer?.cancel();
+        _stopAutoClickTimer();
         emit(
           state.copyWith(
             hiddenByAdmin: true,
@@ -732,10 +951,65 @@ class IceEventBloc extends Bloc<IceEventEvent, IceEventState> {
     });
   }
 
+  void _stopAutoClickTimer() {
+    _autoClickTimer?.cancel();
+    _autoClickTimer = null;
+    _autoClickStepMs = null;
+  }
+
+  void _syncAutoClickTimer() {
+    final ev = state.event;
+    final autoUntil = ev?.me?.autoClickUntil;
+    if (ev == null ||
+        !ev.isActive ||
+        state.hiddenByAdmin ||
+        autoUntil == null ||
+        !autoUntil.isAfter(state.currentServerTime)) {
+      _stopAutoClickTimer();
+      return;
+    }
+
+    final stepMs = computeAutoClickStepMs(ev.cooldownMs);
+    if (_autoClickTimer != null &&
+        _autoClickTimer!.isActive &&
+        _autoClickStepMs == stepMs) {
+      return;
+    }
+
+    _autoClickTimer?.cancel();
+    _autoClickStepMs = stepMs;
+    _autoClickTimer = Timer.periodic(Duration(milliseconds: stepMs), (_) {
+      if (isClosed) {
+        _stopAutoClickTimer();
+        return;
+      }
+      final latest = state.event;
+      final until = latest?.me?.autoClickUntil;
+      final nowUtc = state.currentServerTime;
+      if (latest == null ||
+          !latest.isActive ||
+          state.hiddenByAdmin ||
+          until == null ||
+          !until.isAfter(nowUtc)) {
+        _stopAutoClickTimer();
+        return;
+      }
+      if (latest.me?.isFrozenAt(nowUtc) ?? false) return;
+      if (latest.me?.isFatiguedAt(nowUtc) ?? false) return;
+      if (state.isClickInFlight) return;
+      if (state.cooldownUntil != null &&
+          DateTime.now().isBefore(state.cooldownUntil!)) {
+        return;
+      }
+      add(const IceEventClicked(isAutoClick: true));
+    });
+  }
+
   @override
   Future<void> close() {
     _wsSubscription?.cancel();
     _leaderboardDebounceTimer?.cancel();
+    _stopAutoClickTimer();
     _flyingClicksController.close();
     return super.close();
   }

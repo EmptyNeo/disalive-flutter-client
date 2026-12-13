@@ -61,18 +61,27 @@ class RateLimitFailure extends Failure {
 }
 
 class ConflictFailure extends Failure {
-  const ConflictFailure(super.message);
+  const ConflictFailure(super.message, {this.errors});
+
+  final Map<dynamic, dynamic>? errors;
 }
 
 class FrozenFailure extends Failure {
   const FrozenFailure(
     super.message, {
+    this.reason,
     this.frozenUntil,
+    this.fatiguedUntil,
     this.frozenBy,
     this.remainingMs,
   });
 
+  final String? reason;
   final DateTime? frozenUntil;
+  final DateTime? fatiguedUntil;
   final String? frozenBy;
   final int? remainingMs;
+
+  bool get isFatigued =>
+      reason?.toUpperCase() == 'FATIGUED' || fatiguedUntil != null;
 }

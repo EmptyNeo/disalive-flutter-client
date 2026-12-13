@@ -293,6 +293,10 @@ class IceEventMe extends Equatable {
     this.maxSnowballs = 3,
     this.frozenUntil,
     this.shieldUntil,
+    this.autoClickUntil,
+    this.autoClickCooldownUntil,
+    this.fatiguedUntil,
+    this.fatigueStreakSeconds = 0,
     this.frozenBy,
   });
 
@@ -309,6 +313,10 @@ class IceEventMe extends Equatable {
   final int maxSnowballs;
   final DateTime? frozenUntil;
   final DateTime? shieldUntil;
+  final DateTime? autoClickUntil;
+  final DateTime? autoClickCooldownUntil;
+  final DateTime? fatiguedUntil;
+  final int fatigueStreakSeconds;
   final String? frozenBy;
 
   String get effectiveName =>
@@ -327,6 +335,15 @@ class IceEventMe extends Equatable {
   bool hasShieldAt(DateTime nowUtc) =>
       shieldUntil != null && shieldUntil!.isAfter(nowUtc);
 
+  bool hasAutoClickAt(DateTime nowUtc) =>
+      autoClickUntil != null && autoClickUntil!.isAfter(nowUtc);
+
+  bool isAutoClickOnCooldownAt(DateTime nowUtc) =>
+      autoClickCooldownUntil != null && autoClickCooldownUntil!.isAfter(nowUtc);
+
+  bool isFatiguedAt(DateTime nowUtc) =>
+      fatiguedUntil != null && fatiguedUntil!.isAfter(nowUtc);
+
   IceEventMe copyWith({
     int? clicks,
     int? rank,
@@ -339,6 +356,13 @@ class IceEventMe extends Equatable {
     bool clearFrozenUntil = false,
     DateTime? shieldUntil,
     bool clearShieldUntil = false,
+    DateTime? autoClickUntil,
+    bool clearAutoClickUntil = false,
+    DateTime? autoClickCooldownUntil,
+    bool clearAutoClickCooldownUntil = false,
+    DateTime? fatiguedUntil,
+    bool clearFatiguedUntil = false,
+    int? fatigueStreakSeconds,
     String? frozenBy,
     bool clearFrozenBy = false,
   }) {
@@ -356,6 +380,16 @@ class IceEventMe extends Equatable {
       maxSnowballs: maxSnowballs ?? this.maxSnowballs,
       frozenUntil: clearFrozenUntil ? null : (frozenUntil ?? this.frozenUntil),
       shieldUntil: clearShieldUntil ? null : (shieldUntil ?? this.shieldUntil),
+      autoClickUntil: clearAutoClickUntil
+          ? null
+          : (autoClickUntil ?? this.autoClickUntil),
+      autoClickCooldownUntil: clearAutoClickCooldownUntil
+          ? null
+          : (autoClickCooldownUntil ?? this.autoClickCooldownUntil),
+      fatiguedUntil: clearFatiguedUntil
+          ? null
+          : (fatiguedUntil ?? this.fatiguedUntil),
+      fatigueStreakSeconds: fatigueStreakSeconds ?? this.fatigueStreakSeconds,
       frozenBy: clearFrozenBy ? null : (frozenBy ?? this.frozenBy),
     );
   }
@@ -385,6 +419,10 @@ class IceEventMe extends Equatable {
       maxSnowballs: DataParser.parseInt(map['maxSnowballs']) ?? 3,
       frozenUntil: _parseUtc(map['frozenUntil']),
       shieldUntil: _parseUtc(map['shieldUntil']),
+      autoClickUntil: _parseUtc(map['autoClickUntil']),
+      autoClickCooldownUntil: _parseUtc(map['autoClickCooldownUntil']),
+      fatiguedUntil: _parseUtc(map['fatiguedUntil']),
+      fatigueStreakSeconds: DataParser.parseInt(map['fatigueStreakSeconds']) ?? 0,
       frozenBy: map['frozenBy']?.toString(),
     );
   }
@@ -404,11 +442,107 @@ class IceEventMe extends Equatable {
     maxSnowballs,
     frozenUntil,
     shieldUntil,
+    autoClickUntil,
+    autoClickCooldownUntil,
+    fatiguedUntil,
+    fatigueStreakSeconds,
     frozenBy,
   ];
 }
 
+class IceCubeBalance extends Equatable {
+  const IceCubeBalance({
+    this.clicksPerSnowball = 25,
+    this.maxSnowballs = 3,
+    this.freezeSeconds = 15,
+    this.extendFreezeSeconds = 1,
+    this.shieldAfterFreezeSeconds = 45,
+    this.shieldReduceSeconds = 3,
+    this.selfShieldCost = 3,
+    this.selfShieldSeconds = 25,
+    this.autoClickCost = 0,
+    this.autoClickSeconds = 300,
+    this.autoClickCooldownSeconds = 600,
+    this.fatigueLimitSeconds = 600,
+    this.fatigueRestSeconds = 300,
+    this.fatigueBreakSeconds = 30,
+  });
+
+  final int clicksPerSnowball;
+  final int maxSnowballs;
+  final int freezeSeconds;
+  final int extendFreezeSeconds;
+  final int shieldAfterFreezeSeconds;
+  final int shieldReduceSeconds;
+  final int selfShieldCost;
+  final int selfShieldSeconds;
+  final int autoClickCost;
+  final int autoClickSeconds;
+  final int autoClickCooldownSeconds;
+  final int fatigueLimitSeconds;
+  final int fatigueRestSeconds;
+  final int fatigueBreakSeconds;
+
+  static String formatShortDuration(int seconds) =>
+      seconds % 60 == 0 ? '${seconds ~/ 60}м' : '$secondsс';
+
+  String get autoClickDurationLabel => formatShortDuration(autoClickSeconds);
+  String get fatigueLimitLabel => formatShortDuration(fatigueLimitSeconds);
+  String get fatigueRestLabel => formatShortDuration(fatigueRestSeconds);
+
+  factory IceCubeBalance.fromMap(Map<String, dynamic> map) {
+    return IceCubeBalance(
+      clicksPerSnowball: DataParser.parseInt(map['clicksPerSnowball']) ?? 25,
+      maxSnowballs: DataParser.parseInt(map['maxSnowballs']) ?? 3,
+      freezeSeconds: DataParser.parseInt(map['freezeSeconds']) ?? 15,
+      extendFreezeSeconds: DataParser.parseInt(map['extendFreezeSeconds']) ?? 1,
+      shieldAfterFreezeSeconds:
+          DataParser.parseInt(map['shieldAfterFreezeSeconds']) ?? 45,
+      shieldReduceSeconds: DataParser.parseInt(map['shieldReduceSeconds']) ?? 3,
+      selfShieldCost: DataParser.parseInt(map['selfShieldCost']) ?? 3,
+      selfShieldSeconds: DataParser.parseInt(map['selfShieldSeconds']) ?? 25,
+      autoClickCost: DataParser.parseInt(map['autoClickCost']) ?? 0,
+      autoClickSeconds: DataParser.parseInt(map['autoClickSeconds']) ?? 300,
+      autoClickCooldownSeconds:
+          DataParser.parseInt(map['autoClickCooldownSeconds']) ?? 600,
+      fatigueLimitSeconds:
+          DataParser.parseInt(map['fatigueLimitSeconds']) ?? 600,
+      fatigueRestSeconds:
+          DataParser.parseInt(map['fatigueRestSeconds']) ?? 300,
+      fatigueBreakSeconds:
+          DataParser.parseInt(map['fatigueBreakSeconds']) ?? 30,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    clicksPerSnowball,
+    maxSnowballs,
+    freezeSeconds,
+    extendFreezeSeconds,
+    shieldAfterFreezeSeconds,
+    shieldReduceSeconds,
+    selfShieldCost,
+    selfShieldSeconds,
+    autoClickCost,
+    autoClickSeconds,
+    autoClickCooldownSeconds,
+    fatigueLimitSeconds,
+    fatigueRestSeconds,
+    fatigueBreakSeconds,
+  ];
+}
+
 class IceEventInfo extends Equatable {
+  static const int defaultCooldownMs = 300;
+
+  static String formatCooldownSeconds(int ms) {
+    final safeMs = ms > 0 ? ms : defaultCooldownMs;
+    return (safeMs / 1000)
+        .toStringAsFixed(3)
+        .replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
   const IceEventInfo({
     required this.id,
     required this.title,
@@ -432,6 +566,7 @@ class IceEventInfo extends Equatable {
     this.podium,
     this.lastHitter,
     this.rewards = const IceEventRewards(),
+    this.balance = const IceCubeBalance(),
     this.me,
   });
 
@@ -457,11 +592,17 @@ class IceEventInfo extends Equatable {
   final IceEventPodium? podium;
   final IceEventUser? lastHitter;
   final IceEventRewards rewards;
+  final IceCubeBalance balance;
   final IceEventMe? me;
 
   bool get isActive => status == IceEventStatus.active;
   bool get isCompleted => status == IceEventStatus.completed;
   bool get isExpired => status == IceEventStatus.expired;
+
+  int get effectiveCooldownMs =>
+      cooldownMs > 0 ? cooldownMs : defaultCooldownMs;
+
+  String get cooldownSecondsLabel => formatCooldownSeconds(effectiveCooldownMs);
 
   int get remainingClicks =>
       targetClicks > totalClicks ? targetClicks - totalClicks : 0;
@@ -534,6 +675,7 @@ class IceEventInfo extends Equatable {
       podium: nextPodium,
       lastHitter: lastHitter ?? this.lastHitter,
       rewards: rewards,
+      balance: balance,
       me: me ?? this.me,
     );
   }
@@ -558,6 +700,7 @@ class IceEventInfo extends Equatable {
     final rawPodium = map['podium'];
     final rawLastHitter = map['lastHitter'];
     final rawRewards = map['rewards'];
+    final rawBalance = map['balance'];
     final rawMe = map['me'];
 
     final parsedPodium = rawPodium is Map
@@ -574,7 +717,7 @@ class IceEventInfo extends Equatable {
       targetClicks: targetClicks > 0 ? targetClicks : 1000000,
       totalClicks: totalClicks,
       progressPercent: parsedPercent.clamp(0.0, 100.0),
-      cooldownMs: DataParser.parseInt(map['cooldownMs']) ?? 500,
+      cooldownMs: DataParser.parseInt(map['cooldownMs']) ?? defaultCooldownMs,
       durationDays: DataParser.parseInt(map['durationDays']) ?? 14,
       startedAt: _parseDate(map['startedAt']),
       endsAt: _parseDate(map['endsAt']),
@@ -595,6 +738,9 @@ class IceEventInfo extends Equatable {
       rewards: rawRewards is Map
           ? IceEventRewards.fromMap(Map<String, dynamic>.from(rawRewards))
           : const IceEventRewards(),
+      balance: rawBalance is Map
+          ? IceCubeBalance.fromMap(Map<String, dynamic>.from(rawBalance))
+          : const IceCubeBalance(),
       me: rawMe is Map
           ? IceEventMe.fromMap(Map<String, dynamic>.from(rawMe))
           : null,
@@ -625,6 +771,7 @@ class IceEventInfo extends Equatable {
     podium,
     lastHitter,
     rewards,
+    balance,
     me,
   ];
 }
@@ -678,6 +825,8 @@ class IceEventClickResult extends Equatable {
     this.clicksPerSnowball,
     this.maxSnowballs,
     this.earnedSnowball = false,
+    this.fatigueStreakSeconds,
+    this.fatiguedUntil,
   });
 
   final bool ok;
@@ -695,11 +844,14 @@ class IceEventClickResult extends Equatable {
   final int? clicksPerSnowball;
   final int? maxSnowballs;
   final bool earnedSnowball;
+  final int? fatigueStreakSeconds;
+  final DateTime? fatiguedUntil;
 
   factory IceEventClickResult.fromMap(Map<String, dynamic> map) {
     final rawWinner = map['winner'];
     final rawPodium = map['podium'];
     final rawUser = map['user'];
+    final rawFatiguedUntil = map['fatiguedUntil']?.toString().trim();
     final parsedPodium = rawPodium is Map
         ? IceEventPodium.fromMap(Map<String, dynamic>.from(rawPodium))
         : null;
@@ -709,7 +861,9 @@ class IceEventClickResult extends Equatable {
       totalClicks: DataParser.parseInt(map['totalClicks']) ?? 0,
       targetClicks: DataParser.parseInt(map['targetClicks']) ?? 1000000,
       userClicks: DataParser.parseInt(map['userClicks']) ?? 0,
-      cooldownMs: DataParser.parseInt(map['cooldownMs']) ?? 500,
+      cooldownMs:
+          DataParser.parseInt(map['cooldownMs']) ??
+          IceEventInfo.defaultCooldownMs,
       completed: DataParser.parseBool(map['completed']) ?? false,
       winner: rawWinner is Map
           ? IceEventUser.fromMap(Map<String, dynamic>.from(rawWinner))
@@ -723,6 +877,10 @@ class IceEventClickResult extends Equatable {
       clicksPerSnowball: DataParser.parseInt(map['clicksPerSnowball']),
       maxSnowballs: DataParser.parseInt(map['maxSnowballs']),
       earnedSnowball: DataParser.parseBool(map['earnedSnowball']) ?? false,
+      fatigueStreakSeconds: DataParser.parseInt(map['fatigueStreakSeconds']),
+      fatiguedUntil: (rawFatiguedUntil != null && rawFatiguedUntil.isNotEmpty)
+          ? DateTime.tryParse(rawFatiguedUntil)?.toUtc()
+          : null,
     );
   }
 
@@ -743,6 +901,8 @@ class IceEventClickResult extends Equatable {
     clicksPerSnowball,
     maxSnowballs,
     earnedSnowball,
+    fatigueStreakSeconds,
+    fatiguedUntil,
   ];
 }
 
@@ -894,6 +1054,63 @@ class IceEventSelfShieldResult extends Equatable {
     snowballs,
     shieldUntil,
     shieldSeconds,
+    addedSeconds,
+    cost,
+  ];
+}
+
+class IceEventAutoClickResult extends Equatable {
+  const IceEventAutoClickResult({
+    required this.ok,
+    required this.eventId,
+    this.snowballs,
+    this.autoClickUntil,
+    this.autoClickCooldownUntil,
+    required this.autoClickSeconds,
+    this.cooldownSeconds = 600,
+    this.addedSeconds = 300,
+    this.cost = 0,
+  });
+
+  final bool ok;
+  final int eventId;
+  final int? snowballs;
+  final DateTime? autoClickUntil;
+  final DateTime? autoClickCooldownUntil;
+  final int autoClickSeconds;
+  final int cooldownSeconds;
+  final int addedSeconds;
+  final int cost;
+
+  factory IceEventAutoClickResult.fromMap(Map<String, dynamic> map) {
+    DateTime? parseUtc(dynamic v) {
+      final raw = v?.toString().trim();
+      if (raw == null || raw.isEmpty) return null;
+      return DateTime.tryParse(raw)?.toUtc();
+    }
+
+    return IceEventAutoClickResult(
+      ok: DataParser.parseBool(map['ok']) ?? true,
+      eventId: DataParser.parseInt(map['eventId']) ?? 0,
+      snowballs: DataParser.parseInt(map['snowballs']),
+      autoClickUntil: parseUtc(map['autoClickUntil']),
+      autoClickCooldownUntil: parseUtc(map['autoClickCooldownUntil']),
+      autoClickSeconds: DataParser.parseInt(map['autoClickSeconds']) ?? 300,
+      cooldownSeconds: DataParser.parseInt(map['cooldownSeconds']) ?? 600,
+      addedSeconds: DataParser.parseInt(map['addedSeconds']) ?? 300,
+      cost: DataParser.parseInt(map['cost']) ?? 0,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    ok,
+    eventId,
+    snowballs,
+    autoClickUntil,
+    autoClickCooldownUntil,
+    autoClickSeconds,
+    cooldownSeconds,
     addedSeconds,
     cost,
   ];

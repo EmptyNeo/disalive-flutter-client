@@ -94,4 +94,18 @@ class IceEventRepositoryImpl implements IceEventRepository {
       ),
     );
   }
+
+  @override
+  Future<Either<Failure, IceEventAutoClickResult>> activateAutoClick(
+    int eventId,
+  ) {
+    return _httpClient.postFormData<IceEventAutoClickResult>(
+      endpoint: 'iceEvent/autoClick.php',
+      apiType: ApiType.v1,
+      data: {'eventId': eventId},
+      fromJson: (json) => IceEventAutoClickResult.fromMap(
+        Map<String, dynamic>.from(json as Map),
+      ),
+    );
+  }
 }

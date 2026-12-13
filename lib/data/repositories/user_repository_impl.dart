@@ -4,6 +4,7 @@ import 'package:dartz/dartz.dart';
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/domain/enums/api_type.dart';
 import 'package:disalive/domain/failures/failures.dart';
+import 'package:disalive/domain/models/boosty_verification_result.dart';
 import 'package:disalive/domain/models/user.dart';
 import 'package:disalive/domain/repositories/user_repository.dart';
 import 'package:disalive/domain/services/http_client_service.dart';
@@ -119,6 +120,19 @@ class UserRepositoryImpl implements UserRepository {
     );
 
     return result;
+  }
+
+  @override
+  Future<Either<Failure, BoostyVerificationResult>> verifyBoosty() async {
+    return _httpClient.postFormData<BoostyVerificationResult>(
+      endpoint: 'users/verifyBoosty.php',
+      apiType: ApiType.v1,
+      requireAuth: true,
+      includeResponseMessage: true,
+      fromJson: (json) => BoostyVerificationResult.fromMap(
+        Map<String, dynamic>.from(json as Map),
+      ),
+    );
   }
 
   @override
