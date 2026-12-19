@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:bloc/bloc.dart';
 import 'package:disalive/domain/enums/ui/ws_connection_status.dart';
 import 'package:disalive/domain/repositories/chat_server_repository.dart';
-import 'package:disalive/domain/repositories/ws_repository.dart';
 import 'package:flutter/cupertino.dart';
 
 part 'chat_server_event.dart';
@@ -12,19 +11,31 @@ part 'chat_server_state.dart';
 class ChatServerBloc extends Bloc<ChatServerEvent, ChatServerState>
     with WidgetsBindingObserver {
   final ChatServerRepository _chatServerRepository;
+  final Duration backgroundDisconnectDelay;
 
   bool _wasConnectedBeforeBackground = false;
+  Timer? _backgroundDisconnectTimer;
+  int _resyncNonce = 0;
+  bool _pendingResync = false;
+  DateTime? _lastResyncTriggeredAt;
   late final StreamSubscription<WsConnectionStatus> _statusSubscription;
+  late final StreamSubscription<void> _resyncSubscription;
+
+  static const Duration _resyncThrottle = Duration(seconds: 2);
 
   bool get isConnected => _chatServerRepository.isConnected;
 
-  ChatServerBloc(this._chatServerRepository) : super(ChatServerInitial()) {
+  ChatServerBloc(
+    this._chatServerRepository, {
+    this.backgroundDisconnectDelay = const Duration(seconds: 12),
+  }) : super(ChatServerInitial()) {
     on<ConnectToChatServer>(_onConnect);
     on<DisconnectFromChatServer>(_onDisconnect);
     on<SendChatServerMessage>(_onSend);
     on<SetConnection>(_setConnection);
     on<SetConnected>(_setConnected);
     on<SetDisconnection>(_setDisconnection);
+    on<TriggerChatServerResync>(_onTriggerResync);
 
     WidgetsBinding.instance.addObserver(this);
     _setupSubscription();
@@ -48,24 +59,41 @@ class ChatServerBloc extends Bloc<ChatServerEvent, ChatServerState>
           break;
       }
     });
+
+    _resyncSubscription = _chatServerRepository.resyncRequiredStream.listen((_) {
+      add(TriggerChatServerResync());
+    });
   }
 
   @override
   Future<void> close() {
     WidgetsBinding.instance.removeObserver(this);
+    _backgroundDisconnectTimer?.cancel();
+    _backgroundDisconnectTimer = null;
     _statusSubscription.cancel();
-    _chatServerRepository.disconnect();
+    _resyncSubscription.cancel();
+    _chatServerRepository.disconnect(clearCursor: true);
     return super.close();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
-      // Приложение ушло в фон. Запоминаем состояние и корректно закрываем сокет.
-      _wasConnectedBeforeBackground = isConnected;
-      _chatServerRepository.disconnect();
+      // Приложение ушло в фон. Не рвём сокет мгновенно — даём короткую паузу
+      // на случай быстрого переключения приложений, чтобы не терять события.
+      _wasConnectedBeforeBackground =
+          isConnected || _wasConnectedBeforeBackground;
+      _backgroundDisconnectTimer?.cancel();
+      _backgroundDisconnectTimer = Timer(backgroundDisconnectDelay, () {
+        _backgroundDisconnectTimer = null;
+        if (!isClosed && isConnected) {
+          _chatServerRepository.disconnect(clearCursor: false);
+        }
+      });
     } else if (state == AppLifecycleState.resumed) {
-      if (_wasConnectedBeforeBackground) {
+      _backgroundDisconnectTimer?.cancel();
+      _backgroundDisconnectTimer = null;
+      if (_wasConnectedBeforeBackground && !isConnected) {
         add(ConnectToChatServer());
       }
     }
@@ -75,6 +103,9 @@ class ChatServerBloc extends Bloc<ChatServerEvent, ChatServerState>
     ConnectToChatServer event,
     Emitter<ChatServerState> emit,
   ) async {
+    _backgroundDisconnectTimer?.cancel();
+    _backgroundDisconnectTimer = null;
+
     if (_chatServerRepository.isConnected) {
       print("Already connected, skipping ConnectToChatServer.");
       return;
@@ -97,8 +128,10 @@ class ChatServerBloc extends Bloc<ChatServerEvent, ChatServerState>
     DisconnectFromChatServer event,
     Emitter<ChatServerState> emit,
   ) {
+    _backgroundDisconnectTimer?.cancel();
+    _backgroundDisconnectTimer = null;
     _wasConnectedBeforeBackground = false;
-    _chatServerRepository.disconnect();
+    _chatServerRepository.disconnect(clearCursor: event.clearCursor);
     // Состояние Disconnected выставится через стрим автоматически
   }
 
@@ -117,7 +150,12 @@ class ChatServerBloc extends Bloc<ChatServerEvent, ChatServerState>
     SetConnected event,
     Emitter<ChatServerState> emit,
   ) {
-    emit(ChatServerConnected());
+    if (_pendingResync) {
+      _pendingResync = false;
+      _resyncNonce++;
+      _lastResyncTriggeredAt = DateTime.now();
+    }
+    emit(ChatServerConnected(resyncNonce: _resyncNonce));
   }
 
   FutureOr<void> _setDisconnection(
@@ -125,5 +163,24 @@ class ChatServerBloc extends Bloc<ChatServerEvent, ChatServerState>
     Emitter<ChatServerState> emit,
   ) {
     emit(ChatServerDisconnected());
+  }
+
+  FutureOr<void> _onTriggerResync(
+    TriggerChatServerResync event,
+    Emitter<ChatServerState> emit,
+  ) {
+    final now = DateTime.now();
+    if (_lastResyncTriggeredAt != null &&
+        now.difference(_lastResyncTriggeredAt!) < _resyncThrottle) {
+      return null;
+    }
+
+    if (state is ChatServerConnected) {
+      _resyncNonce++;
+      _lastResyncTriggeredAt = now;
+      emit(ChatServerConnected(resyncNonce: _resyncNonce));
+    } else {
+      _pendingResync = true;
+    }
   }
 }

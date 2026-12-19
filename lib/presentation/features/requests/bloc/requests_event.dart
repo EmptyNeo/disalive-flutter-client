@@ -6,8 +6,9 @@ abstract class RequestsEvent {}
 
 class GetRequests extends RequestsEvent {
   final bool reload;
+  final bool silent;
 
-  GetRequests(this.reload);
+  GetRequests(this.reload, {this.silent = false});
 }
 
 class SendRequest extends RequestsEvent {

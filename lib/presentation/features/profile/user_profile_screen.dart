@@ -476,9 +476,10 @@ class _UserProfileViewState extends State<_UserProfileView> {
           CupertinoIcons.flag,
           () => ComplaintScreen.open(
             context,
-            type: ComplaintType.user,
+            type: user.isBot ? ComplaintType.bot : ComplaintType.user,
             targetId: user.id!,
             targetName: user.getDisplayName,
+            useTargetUser: user.isBot,
           ),
         ),
       ],

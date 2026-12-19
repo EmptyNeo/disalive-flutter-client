@@ -23,6 +23,7 @@ import 'package:disalive/presentation/features/role_members/widgets/role_colored
 import 'package:disalive/presentation/features/reactions/reactions_grid.dart';
 import 'package:disalive/presentation/utils/ui/util_date.dart';
 import 'package:disalive/presentation/widgets/build_avatar.dart';
+import 'package:disalive/presentation/widgets/guild_tag_chip.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:disalive/presentation/features/polls/poll_message.dart';
 import 'package:disalive/domain/services/determining_context_service.dart';
@@ -228,6 +229,13 @@ class MessageItem extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          if (message.user!.serverTag != null) ...[
+                            const SizedBox(width: 5),
+                            GuildTagChip(
+                              tag: message.user!.serverTag!,
+                              compact: true,
+                            ),
+                          ],
                           if (message.user!.isBot) ...[
                             const SizedBox(width: 5),
                             Container(

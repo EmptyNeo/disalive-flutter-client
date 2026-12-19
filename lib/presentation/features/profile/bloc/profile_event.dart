@@ -7,8 +7,15 @@ abstract class ProfileEvent {}
 class GetProfile extends ProfileEvent {
   final String userResponseType;
   final String? username;
+  final bool forceRefresh;
+  final bool silent;
 
-  GetProfile({required this.userResponseType, this.username});
+  GetProfile({
+    required this.userResponseType,
+    this.username,
+    this.forceRefresh = false,
+    this.silent = false,
+  });
 }
 
 class GetProfileByUsername extends ProfileEvent {

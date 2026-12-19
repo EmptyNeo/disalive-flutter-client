@@ -13,9 +13,13 @@ class ComplaintRepositoryImpl implements ComplaintRepository {
 
   @override
   Future<Either<Failure, int>> create(ComplaintSubmission complaint) {
+    final targetField =
+        complaint.type == ComplaintType.bot && complaint.useTargetUser
+        ? ComplaintType.user.targetField
+        : complaint.type.targetField;
     final data = <String, dynamic>{
       'complaint_type': complaint.type.value,
-      complaint.type.targetField: complaint.targetId,
+      targetField: complaint.targetId,
       'reason': complaint.reason.trim(),
       'additional_details': complaint.details.trim(),
       'severity': complaint.severity.value,

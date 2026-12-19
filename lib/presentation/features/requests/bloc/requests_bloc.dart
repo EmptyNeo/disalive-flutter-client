@@ -88,7 +88,9 @@ class RequestsBloc extends Bloc<RequestsEvent, RequestsState> {
     GetRequests event,
     Emitter<RequestsState> emit,
   ) async {
-    emit(RequestsLoading());
+    if (!event.silent) {
+      emit(RequestsLoading());
+    }
 
     final cached = _friendsRepository.getCached();
 
@@ -100,7 +102,11 @@ class RequestsBloc extends Bloc<RequestsEvent, RequestsState> {
     final result = await _friendsRepository.get();
 
     result.fold(
-      (failure) => emit(RequestsFailure(failure)),
+      (failure) {
+        if (!event.silent || state is! RequestsLoaded) {
+          emit(RequestsFailure(failure));
+        }
+      },
       (requests) => emit(RequestsLoaded(requests)),
     );
   }

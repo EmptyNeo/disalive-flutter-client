@@ -1249,3 +1249,57 @@
 - В `IceEventBloc` добавлена обработка WS-события `IceCubeEvent` / `UPDATE` (обновляет `event.cooldownMs`, `cooldownDurationMs`, подрезает активный `cooldownUntil` при уменьшении кулдауна и перезапускает автокликер) и синхронизация автокликера при изменении `cooldownMs` из ответа `click.php`.
 - Шаг встроенного автокликера вычисляется как `max(120, cooldownMs + 35)` мс; при смене `cooldownMs` активный таймер автокликера немедленно перезапускается с новым интервалом.
 - Добавлены тесты в `test/ice_event_test.dart` (18/18 прошли), `dart analyze` без замечаний.
+
+
+## 2026-12-16 — WebSocket `Resume` (`lastEventId`) и тихий fallback-ресинк
+
+- В `WsEvent` добавлены поля `isReplayed` и `wsEventId`.
+- В `ChatServerRepository` / `ChatServerRepositoryImpl` реализован протокол `Resume`: хранение монотонного курсора `lastEventId` (сравнение Redis Stream ID `<ms>-<seq>`), отправка `lastEventId` в `Connect`, обработка `Connected` (`latestEventId`, `resumed`, `resyncRequired`, `replayedCount`) и `ResumeComplete`, стрим `resyncRequiredStream`, сохранение курсора при уходе в фон (`clearCursor: false`) и сброс при logout/dispose (`clearCursor: true`), а также исправлен порядок `disconnect()`/`close()` в `dispose()`.
+- В `ChatServerBloc` добавлено отложенное отключение сокета при `AppLifecycleState.paused` (12 с — при быстром возврате сокет не рвётся), троттлинг `resyncRequiredStream` (2 с) и счётчик `resyncNonce` в `ChatServerConnected`.
+- В `ChatBloc` (`GetChats`), `RequestsBloc` (`GetRequests`) и `ProfileBloc` (`GetProfile`) добавлены режимы `forceRefresh` / `silent` для фонового обновления без шиммеров и затирания уже загруженного состояния при ошибке.
+- В `HomeScreen` при увеличении `resyncNonce` запускается тихий ресинк чатов, серверов, заявок в друзья, профиля и ивента; при logout очищается курсор `lastEventId`. В открытом `ChatScreen` при ресинке догружается хвост новых сообщений через `GetMessages(newerThanId: latestId, showed: false)` и обновляется доступ к каналу.
+- Добавлены тесты в `test/ws_resume_sync_test.dart` (4/4 прошли), `dart analyze` без ошибок.
+
+
+## 2026-12-18 — Раздел «Интеграции» (OAuth/OpenID/Telegram) и отображение в профиле
+
+- **Domain и Data:** добавлены `ConnectionPlatform` (16 платформ без `discord`/`website` + безопасный фолбэк `unknown`), модели `UserConnection`, `ConnectionPlatformInfo`, `ConnectionAuthorizeResult`, `ConnectionsListResult`, а также `ConnectionsRepository` и `ConnectionsRepositoryImpl` для `v1/connections/get.php`, `authorize.php` (`returnTarget=mobile`), `update.php` (`showOnProfile: '1' | '0'`) и `delete.php` с кэшированием по `userId` (и отдельно `null` для текущего пользователя). В `HttpClientService._handleResponse` добавлен фолбэк чтения `jsonResponse['message']` при `!success` (например, HTTP 503 для ненастроенных платформ).
+- **Deep Link и OAuth-коллбэк:** в `AndroidManifest.xml` добавлен `host="connections"`, в `AppDeepLink` — `ConnectionCallbackDeepLinkTarget` для `disalive://connections/callback?status=ok|error&platform=...&message=...`, добавлена шина `ConnectionsOAuthBus` и обработка в `main.dart` (уведомляет активный `ConnectionsBloc` или показывает `CustomToast` и сбрасывает кэш, если экран настроек закрыт).
+- **Presentation (BLoC и UI):** реализован `ConnectionsBloc` (с защитой от устаревших ответов при смене `userId`, оптимистичным переключением видимости с откатом при ошибке и подпиской на `ConnectionsOAuthBus`), зарегистрированный в `di.dart`. Создан `ConnectionPlatformIcon` с векторными иконками для всех 16 платформ (монохромные берут динамический цвет текста темы, Steam — с тёмно-синим градиентным кругом, TikTok — трёхцветная нота). Создан `ConnectionsSettingsScreen` (открывается из `SettingsScreen` через `SwipeToDismissRoute` с `CustomBackButton`, `LinkOpener`, `showConfirmationDialog`, `CustomToast`) и переиспользуемая секция `UserConnectionsSection` в `DirectProfileContent` (покрывает `UserProfileScreen` и `DirectProfileScreen`) и `PersonalProfileScreen`.
+- **Проверки:** `dart analyze` по всем 19 новым и изменённым файлам без замечаний; `flutter test test/connections_test.dart` — 5/5 прошли.
+
+
+## 2026-12-19 — Тег сервера (Server Tag / Guild Tag)
+
+- **Domain и Data:** добавлен enum `GuildTagBadge` (16 значков, безопасный фолбэк `shield`, URL `/resources/guild-tags/<id>.svg`), модели `GuildTag`, `GuildTagServerCard`, `ServerGuildTagResponse`, `UserGuildTagsResult`, поле `GuildTag? serverTag` в `UserModel` (`fromMap`, `toMap`, `copyWith`, `clearServerTag`), а также `GuildTagRepository` / `GuildTagRepositoryImpl` (`POST v1/servers/guildTag.php` `get`/`card`/`save`, `POST v1/users/guildTag.php` `get`/`equip` с передачей `serverId: '0'` при снятии, кэширование и синхронизация кэша) с регистрацией в `di.dart`.
+- **Чип и карточка сервера:** создан `GuildTagBadgeIcon` (с in-memory кэшированием SVG-строк, перекраской `currentColor` через `SvgTheme` и безопасным фолбэком) и `GuildTagChip` (компактный стиль Discord). Реализована шторка `GuildTagServerCardSheet` с баннером/градиентом, аватаром 56×56 с нахлёстом, статистикой онлайна и участников с русским склонением, описанием с кликабельными ссылками через `LinkOpener`, пилюлями тегов и кнопками «Использовать тег» / «Снять тег» / «Присоединиться к серверу» (или подписью для приватного сервера).
+- **Интеграция в UI:** `GuildTagChip` добавлен в `MessageItem` (`compact: true`), `MemberItem` (`compact: true`), `DirectProfileContent` (`UserProfileScreen` / `DirectProfileScreen`) и `PersonalProfileScreen`. В `MemberItem` и `MembersList` для серверов (где роли вынесены в заголовки групп) убрано дублирование текстовой плашки роли справа от имени (оставлены имя, компактный эмодзи роли, иконка владельца, `GuildTagChip` и `mainBadge`), при сохранении прежнего вида в групповых чатах.
+- **Настройка и выбор тега:** создан экран `ServerGuildTagScreen` (доступен из `ServerContentSidebar` → `ActionBottomSheet` → «Тег сервера» для `canManageServer`) с предпросмотром, вводом 2–4 символов в верхнем регистре, сеткой из 16 значков, 10 пресетами цветов + кастомным HEX через `AppTextInputSheet`, сохранением и удалением через `showConfirmationDialog`. В `EditProfileScreen` добавлено поле «Тег сервера» со шторкой `GuildTagPickerSheet` (поиск по тегу и названию сервера, «Без тега», отправка `equipUserTag` только по кнопке «Сохранить»).
+- **Проверки:** `dart analyze` по всем 18 файлам без ошибок; `flutter test test/guild_tag_test.dart` — 4/4 прошли.
+
+
+## 2026-12-19 — обновление логотипа/иконок и раздел «Мероприятия» (Server Events)
+
+- **Логотип, SplashScreen и launcher icons:**
+  - В `pubspec.yaml` добавлены `assets/icons/icon_circle.png` и `assets/icons/icon_circle120x120.png`, а также секция `flutter_launcher_icons` (Android, iOS с `remove_alpha_ios: true`, Web) на базе `assets/icons/icon.png`; иконки перегенерированы через `flutter pub run flutter_launcher_icons`.
+  - В `lib/domain/constants/assets.dart` добавлены константы `appIcon`, `appIcon120`, `appIconCircle`, `appIconCircle120`; `build_avatar.dart` переведён на `AppAssets.appIcon`.
+  - `SplashScreen` (`lib/presentation/features/splash/splash_screen.dart`) обновлён: вместо `CupertinoActivityIndicator` отображается `assets/icons/icon_circle.png` с вращающимся кольцом загрузки без текста, с поддержкой тёмной/светлой/AMOLED тем (`AppColors`).
+- **Право `manageEvents` и слои Domain / Data:**
+  - Добавлено право `ServerPermissions.manageEvents` в `lib/domain/models/permissions.dart`, `lib/presentation/features/role_members/role_permission_meta.dart` и `ServerActionPermissions.canManageEvents` (`isOwner || manageServer || manageEvents`).
+  - Добавлены enum'ы `ServerEventLocationType`, `ServerEventStatus`, `ServerEventRecurrence` (с русскими подписями), модели `ServerEvent`, `ServerEventsPage`, `ServerEventInterestedPage`, `ServerEventToggleInterestResult`, `ServerEventDetailsResult` (`lib/domain/models/server_event.dart`) с безопасным парсингом и `Domain.resolveImageUrl`.
+  - Реализованы `ServerEventRepository` и `ServerEventRepositoryImpl` (`POST v1/servers/events.php` с действиями `list`, `get`, `interested`, `toggleInterest` со строками `'1'`/`'0'`, `create`/`update` с `postMultipart` для обложки и `deleteCover: '1'`, `start`/`end`/`cancel`), кэшированием первой страницы по `serverId` и локальной синхронизацией кэша (с сохранением кэша при ошибке). Зарегистрированы в `lib/app/di/di.dart`.
+- **Presentation (BLoC и UI):**
+  - Создан `ServerEventsBloc` (`lib/presentation/features/server_events/bloc/`, factory в DI) с защитой от устаревших ответов при переключении сервера, пагинацией и сохранением скрытых баннеров активных событий в `SharedPreferences`.
+  - В `ServerContentSidebar` добавлены пункт «Мероприятия» (с иконкой календаря и счётчиком при `total > 0`) и компактный баннер активного события `ActiveEventBanner` под заголовком сервера.
+  - Реализованы экраны `ServerEventsScreen` (пагинация, пустое состояние, карточки `ServerEventCard` с эмодзи-шорткодами, копированием ссылки `https://disalive.ru/app/?event=<id>`, `ActionBottomSheet` и `showConfirmationDialog`), `ServerEventDetailsScreen` (2 вкладки: «Сведения о событии» с кликабельными ссылками через `MessageLinkText`/`LinkOpener` и «Интересуются: N» с пагинацией и переходом в `UserProfileScreen`) и 3-шаговый мастер `ServerEventFormScreen` («Место» → «Сведения о событии» → «Просмотреть» с `AppSelectionSheet`, `AppDateTimePickerSheet`, `MediaPickerBottomSheet`, превью обложки 350:140 и кнопкой «Удалить обложку»).
+  - В `AppDateTimePickerSheet` добавлены опциональные параметры `title` и `confirmLabel` с сохранением обратной совместимости.
+- **Проверка:** `flutter analyze` по всем 17 новым и изменённым файлам — 0 ошибок (2 прежних info-замечания в нетронутых строках `server_content_sidebar.dart`); `flutter test test/server_events_test.dart test/role_permission_selection_test.dart` — 13/13 прошли.
+
+
+## 2026-12-19 — жалобы на ботов (`complaint_type: 'bot'`)
+
+- В `ComplaintType` (`lib/domain/enums/complaint_type.dart`) добавлено значение `bot('bot', 'Бот', 'бота', 'target_bot')`, что автоматически формирует заголовок «Пожаловаться на бота» в `ComplaintScreen`.
+- В `ComplaintSubmission` (`lib/domain/models/complaint_submission.dart`), `ComplaintRepositoryImpl` (`lib/data/repositories/complaint_repository_impl.dart`) и `ComplaintScreen` (`lib/presentation/features/complaints/complaint_screen.dart`) добавлен флаг `useTargetUser` (по умолчанию `false`): при `ComplaintType.bot` и `useTargetUser == true` отправляется `target_user` вместо `target_bot`.
+- В `UserProfileScreen` (`lib/presentation/features/profile/user_profile_screen.dart`) и `DmListArea` (`lib/presentation/features/dm_sidebar/widgets/dm_list_area.dart`) для аккаунтов с `isBot == true` жалоба отправляется с `ComplaintType.bot` и `useTargetUser: true`.
+- В каталог публичных ботов `BotDiscoverySidebar` (`lib/presentation/features/bots/bot_discovery_sidebar.dart`) добавлено меню действий (`ActionBottomSheet`, через кнопку `CupertinoIcons.ellipsis` в полной карточке и `onLongPress` на карточке) с пунктом «Пожаловаться на бота», открывающим `ComplaintScreen` с `type: ComplaintType.bot` и `targetId: bot.id` (`target_bot`).
+- Проверка: добавлен тест в `test/complaint_submission_test.dart` на оба варианта (`target_bot` и `target_user`); `flutter analyze` по 8 файлам — 0 замечаний; `flutter test test/complaint_submission_test.dart test/bot_discovery_test.dart` — 6/6 прошли.

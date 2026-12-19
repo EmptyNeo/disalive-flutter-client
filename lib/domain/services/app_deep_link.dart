@@ -41,6 +41,23 @@ final class StickerPackDeepLinkTarget extends AppDeepLinkTarget {
   List<Object?> get props => [packId];
 }
 
+final class ConnectionCallbackDeepLinkTarget extends AppDeepLinkTarget {
+  const ConnectionCallbackDeepLinkTarget({
+    required this.status,
+    this.platform,
+    this.message,
+  });
+
+  final String status;
+  final String? platform;
+  final String? message;
+
+  bool get isSuccess => status.toLowerCase() == 'ok';
+
+  @override
+  List<Object?> get props => [status, platform, message];
+}
+
 class AppDeepLink {
   static const String scheme = 'disalive';
   static final RegExp _validStartPayload = RegExp(r'^[a-zA-Z0-9_-]{1,64}$');
@@ -96,6 +113,22 @@ class AppDeepLink {
         final packId = int.tryParse(value);
         if (packId == null || packId <= 0) return null;
         return StickerPackDeepLinkTarget(packId);
+      case 'connections':
+        if (value.toLowerCase() != 'callback') return null;
+        final rawStatus =
+            uri.queryParameters['status']?.trim().toLowerCase() ?? '';
+        final status = rawStatus == 'ok' ? 'ok' : 'error';
+        final rawPlatform = uri.queryParameters['platform']?.trim();
+        final rawMessage = uri.queryParameters['message']?.trim();
+        return ConnectionCallbackDeepLinkTarget(
+          status: status,
+          platform: rawPlatform != null && rawPlatform.isNotEmpty
+              ? rawPlatform.toLowerCase()
+              : null,
+          message: rawMessage != null && rawMessage.isNotEmpty
+              ? rawMessage
+              : null,
+        );
       default:
         return null;
     }

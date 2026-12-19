@@ -9,6 +9,7 @@ class ComplaintSubmission {
     this.details = '',
     this.severity = ComplaintSeverity.medium,
     this.targetChannelId,
+    this.useTargetUser = false,
   });
 
   final ComplaintType type;
@@ -17,4 +18,5 @@ class ComplaintSubmission {
   final String details;
   final ComplaintSeverity severity;
   final int? targetChannelId;
+  final bool useTargetUser;
 }

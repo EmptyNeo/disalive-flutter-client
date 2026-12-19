@@ -330,6 +330,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   int? _editingMessageId;
   Message? _answerMessage;
   bool isReconnect = false;
+  int _lastHandledResyncNonce = 0;
   late final int? _draftUserId;
   Timer? _draftTimer;
   Timer? _typingIdleTimer;
@@ -506,6 +507,41 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       setState(() => _channel = matching.isEmpty ? null : matching.first);
       _hideRestrictedInput();
     });
+  }
+
+  void _resyncCurrentChatMessages() {
+    if (!mounted) return;
+    final isServerChannel = _currentChat.type == ChatType.channel;
+    final entityId = isServerChannel
+        ? (_channelServerId ?? _currentChat.id)
+        : _currentChat.id;
+    final entityType = isServerChannel ? EntityType.server : EntityType.chat;
+
+    if (isServerChannel) {
+      unawaited(_refreshChannelAccess());
+    }
+
+    int? latestId;
+    final msgState = _messageBloc.state;
+    if (msgState is MessageLoaded && msgState.chatId == _currentChat.id) {
+      for (final m in msgState.messages) {
+        final id = m.id;
+        if (id != null && id > 0 && (latestId == null || id > latestId)) {
+          latestId = id;
+        }
+      }
+    }
+
+    _messageBloc.add(
+      GetMessages(
+        chatId: _currentChat.id,
+        entityId: entityId,
+        entityType: entityType,
+        lastIdMessage: 0,
+        newerThanId: latestId,
+        showed: false,
+      ),
+    );
   }
 
   void _hideRestrictedInput() {
@@ -706,6 +742,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
     _messageBloc = context.read<MessageBloc>();
     _chatBloc = context.read<ChatBloc>();
+    final wsState = context.read<ChatServerBloc>().state;
+    if (wsState is ChatServerConnected) {
+      _lastHandledResyncNonce = wsState.resyncNonce;
+    }
     if (sl.isRegistered<BotChatBloc>()) {
       _botChatBloc = sl<BotChatBloc>()
         ..add(
@@ -1436,6 +1476,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                 setState(() {
                   isReconnect = shouldShowReconnect;
                 });
+              }
+
+              if (state is ChatServerConnected &&
+                  state.resyncNonce > _lastHandledResyncNonce) {
+                _lastHandledResyncNonce = state.resyncNonce;
+                _resyncCurrentChatMessages();
               }
             },
           ),

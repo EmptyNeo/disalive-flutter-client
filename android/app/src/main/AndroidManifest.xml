@@ -98,6 +98,9 @@
                 <data
                     android:host="addstickers"
                     android:scheme="disalive" />
+                <data
+                    android:host="connections"
+                    android:scheme="disalive" />
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

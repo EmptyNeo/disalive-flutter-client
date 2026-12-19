@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:disalive/app/di/di.dart';
+import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/data/network/cert_http_overrides.dart';
 import 'package:disalive/domain/models/chat.dart';
 import 'package:disalive/domain/my_router.dart';
 import 'package:disalive/domain/repositories/bot_repository.dart';
 import 'package:disalive/domain/repositories/chat_repository.dart';
+import 'package:disalive/domain/repositories/connections_repository.dart';
 import 'package:disalive/domain/repositories/sticker_pack_repository.dart';
 import 'package:disalive/domain/services/app_deep_link.dart';
+import 'package:disalive/domain/services/connections_oauth_bus.dart';
 import 'package:disalive/domain/services/emojis_handler.dart';
 import 'package:disalive/domain/services/push_notification_service.dart';
 import 'package:disalive/presentation/bloc/auth/auth_bloc.dart';
@@ -127,6 +130,43 @@ class _DisaliveAppState extends State<DisaliveApp> {
         );
       case StickerPackDeepLinkTarget(:final packId):
         await _openStickerPack(homeContext, packId);
+      case ConnectionCallbackDeepLinkTarget():
+        _handleConnectionCallback(homeContext, target);
+    }
+  }
+
+  void _handleConnectionCallback(
+    BuildContext homeContext,
+    ConnectionCallbackDeepLinkTarget target,
+  ) {
+    final bus = sl.isRegistered<ConnectionsOAuthBus>()
+        ? sl<ConnectionsOAuthBus>()
+        : null;
+    final hasActiveListener = bus?.hasListeners ?? false;
+
+    if (bus != null) {
+      bus.emit(target);
+    }
+
+    if (!hasActiveListener) {
+      if (target.isSuccess && sl.isRegistered<ConnectionsRepository>()) {
+        sl<ConnectionsRepository>().clearCache();
+      }
+      final text = (target.message != null && target.message!.isNotEmpty)
+          ? target.message!
+          : (target.isSuccess
+                ? 'Аккаунт успешно подключён'
+                : 'Не удалось подключить аккаунт');
+      if (homeContext.mounted) {
+        CustomToast.open(
+          context: homeContext,
+          icon: target.isSuccess
+              ? CupertinoIcons.checkmark_alt_circle_fill
+              : CupertinoIcons.exclamationmark_circle_fill,
+          color: target.isSuccess ? AppColors.green : AppColors.errorRed,
+          message: text,
+        );
+      }
     }
   }
 

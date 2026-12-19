@@ -4,7 +4,12 @@ part of 'chat_bloc.dart';
 @immutable
 abstract class ChatEvent {}
 
-class GetChats extends ChatEvent {}
+class GetChats extends ChatEvent {
+  final bool forceRefresh;
+  final bool silent;
+
+  GetChats({this.forceRefresh = false, this.silent = false});
+}
 
 // В ChatEvent:
 class AddMessageToChat extends ChatEvent {

@@ -9,6 +9,7 @@ class ServerActionPermissions {
   final bool canManageRoles;
   final bool canManageMembers;
   final bool canManageInvites;
+  final bool canManageEvents;
 
   bool get canOpenSettings =>
       canManageServer || canManageRoles || canManageMembers || canManageInvites;
@@ -21,15 +22,17 @@ class ServerActionPermissions {
     required this.canManageRoles,
     required this.canManageMembers,
     required this.canManageInvites,
+    required this.canManageEvents,
   });
 
   factory ServerActionPermissions.fromServer(Server server) {
     final isOwner = server.isServerOwner;
+    final canManageServer =
+        isOwner || server.hasPermission(ServerPermissions.manageServer);
     return ServerActionPermissions._(
       canInvite:
           isOwner || server.hasPermission(ServerPermissions.manageInvites),
-      canManageServer:
-          isOwner || server.hasPermission(ServerPermissions.manageServer),
+      canManageServer: canManageServer,
       canManageChannels:
           isOwner || server.hasPermission(ServerPermissions.manageChannels),
       canManageCategories:
@@ -40,6 +43,9 @@ class ServerActionPermissions {
           isOwner || server.hasPermission(ServerPermissions.manageMembers),
       canManageInvites:
           isOwner || server.hasPermission(ServerPermissions.manageInvites),
+      canManageEvents:
+          canManageServer ||
+          server.hasPermission(ServerPermissions.manageEvents),
     );
   }
 }

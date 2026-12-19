@@ -119,26 +119,30 @@ class DmListArea extends StatelessWidget {
     Member? member = chat.member;
     RoleMember? role = chat.role;
     if (member == null) {
+      final isBotChat = chat.isPersonalChat && (chat.user?.isBot ?? false);
       final type = chat.isPersonalChat && chat.user?.id != null
-          ? ComplaintType.user
+          ? (isBotChat ? ComplaintType.bot : ComplaintType.user)
           : chat.isGroup
           ? ComplaintType.group
           : null;
       if (type == null) return;
+      final isPersonTarget =
+          type == ComplaintType.user || type == ComplaintType.bot;
       ActionBottomSheet.show(
         context,
         title: chat.name,
         actions: [
           ActionItem(
             icon: CupertinoIcons.flag,
-            label: 'Пожаловаться',
+            label: isBotChat ? 'Пожаловаться на бота' : 'Пожаловаться',
             onTap: () => ComplaintScreen.open(
               context,
               type: type,
-              targetId: type == ComplaintType.user ? chat.user!.id! : chat.id,
-              targetName: type == ComplaintType.user
+              targetId: isPersonTarget ? chat.user!.id! : chat.id,
+              targetName: isPersonTarget
                   ? chat.user!.getDisplayName
                   : chat.name,
+              useTargetUser: isBotChat,
             ),
           ),
         ],
@@ -203,12 +207,15 @@ class DmListArea extends StatelessWidget {
       if (chat.isPersonalChat && chat.user?.id != null)
         ActionItem(
           icon: CupertinoIcons.flag,
-          label: 'Пожаловаться на пользователя',
+          label: chat.user!.isBot
+              ? 'Пожаловаться на бота'
+              : 'Пожаловаться на пользователя',
           onTap: () => ComplaintScreen.open(
             context,
-            type: ComplaintType.user,
+            type: chat.user!.isBot ? ComplaintType.bot : ComplaintType.user,
             targetId: chat.user!.id!,
             targetName: chat.user!.getDisplayName,
+            useTargetUser: chat.user!.isBot,
           ),
         ),
       if (chat.isGroup)

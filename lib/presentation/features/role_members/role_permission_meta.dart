@@ -52,6 +52,11 @@ List<RolePermissionMeta> rolePermissionsFor(EntityType type) => [
       'Управление приглашениями',
       'Создание и отзыв приглашений',
     ),
+    const RolePermissionMeta(
+      ServerPermissions.manageEvents,
+      'Управление мероприятиями',
+      'Создание, редактирование и управление мероприятиями',
+    ),
   ],
   const RolePermissionMeta(
     GeneralPermissions.manageMessages,

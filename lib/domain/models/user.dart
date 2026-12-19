@@ -7,6 +7,7 @@ import 'package:disalive/domain/models/avatar_decoration.dart';
 import 'package:disalive/domain/models/badge.dart';
 import 'package:disalive/domain/models/badge_user.dart';
 import 'package:disalive/domain/models/friend_request.dart';
+import 'package:disalive/domain/models/guild_tag.dart';
 import 'package:disalive/domain/models/role_member.dart';
 import 'package:disalive/domain/models/server.dart';
 import 'package:disalive/domain/repositories/avatar_decoration_repository.dart';
@@ -59,6 +60,7 @@ class UserModel extends Equatable {
   final int? featuredServerId;
   final Server? featuredServer;
   final bool changeFeaturedServer;
+  final GuildTag? serverTag;
   final RoleMember? role;
   final bool? isNsfw;
   final bool? hasFcm;
@@ -112,6 +114,7 @@ class UserModel extends Equatable {
     this.featuredServerId,
     this.featuredServer,
     this.changeFeaturedServer = false,
+    this.serverTag,
     this.role,
     this.isNsfw,
     this.hasFcm,
@@ -198,6 +201,11 @@ class UserModel extends Equatable {
               Map<String, dynamic>.from(map['featuredServer'] as Map),
             )
           : null,
+      serverTag: map['serverTag'] is Map
+          ? GuildTag.fromMap(
+              Map<String, dynamic>.from(map['serverTag'] as Map),
+            )
+          : null,
       role: map['role'] is Map
           ? RoleMember.fromMap(Map<String, dynamic>.from(map['role']))
           : null,
@@ -257,6 +265,7 @@ class UserModel extends Equatable {
       if (avatarDecoration != null)
         'avatarDecoration': avatarDecoration!.toMap(),
       if (changeFeaturedServer) 'featuredServerId': featuredServerId ?? 0,
+      if (serverTag != null) 'serverTag': serverTag!.toMap(),
       if (role != null) 'role': role?.toMap(),
       if (deleteAvatar != null) 'deleteAvatar': deleteAvatar ?? false ? 1 : 0,
       if (deleteBanner != null) 'deleteBanner': deleteBanner ?? false ? 1 : 0,
@@ -318,6 +327,8 @@ class UserModel extends Equatable {
     Server? featuredServer,
     bool clearFeaturedServer = false,
     bool changeFeaturedServer = false,
+    GuildTag? serverTag,
+    bool clearServerTag = false,
     RoleMember? role,
     UploadFile? fileAvatar,
     UploadFile? fileBanner,
@@ -380,6 +391,7 @@ class UserModel extends Equatable {
           ? null
           : featuredServer ?? this.featuredServer,
       changeFeaturedServer: changeFeaturedServer,
+      serverTag: clearServerTag ? null : (serverTag ?? this.serverTag),
       role: role ?? this.role,
       hasFcm: hasFcm ?? this.hasFcm,
       fileAvatar: fileAvatar ?? this.fileAvatar,
@@ -444,6 +456,7 @@ class UserModel extends Equatable {
     avatarDecoration,
     featuredServerId,
     featuredServer,
+    serverTag,
     role,
     badges,
     canSendMeRequest,

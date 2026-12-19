@@ -7,12 +7,16 @@ import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/data/network/domain.dart';
 import 'package:disalive/domain/failures/failures.dart';
 import 'package:disalive/domain/models/avatar_decoration.dart';
+import 'package:disalive/domain/models/guild_tag.dart';
 import 'package:disalive/domain/models/ui/action_item.dart';
 import 'package:disalive/domain/models/ui/font_option.dart';
 import 'package:disalive/domain/models/user.dart';
 import 'package:disalive/domain/models/server.dart';
+import 'package:disalive/domain/repositories/guild_tag_repository.dart';
 import 'package:disalive/domain/repositories/members_repository.dart';
 import 'package:disalive/domain/repositories/server_repository.dart';
+import 'package:disalive/domain/repositories/user_repository.dart';
+import 'package:disalive/presentation/features/guild_tag/guild_tag_picker_sheet.dart';
 import 'package:disalive/presentation/features/profile/bloc/avatar_decorations_bloc.dart';
 import 'package:disalive/presentation/features/profile/bloc/featured_server_bloc.dart';
 import 'package:disalive/presentation/features/profile/bloc/profile_bloc.dart';
@@ -26,6 +30,7 @@ import 'package:disalive/presentation/utils/ui/max_lines_input_formatter.dart';
 import 'package:disalive/presentation/widgets/action_bottom_sheet.dart';
 import 'package:disalive/presentation/widgets/build_avatar.dart';
 import 'package:disalive/presentation/widgets/custom_back_button.dart';
+import 'package:disalive/presentation/widgets/guild_tag_chip.dart';
 import 'package:disalive/presentation/widgets/media_picker_bottom_sheet.dart';
 import 'package:disalive/presentation/widgets/screens/avatar_crop_screen.dart';
 import 'package:disalive/presentation/widgets/screens/banner_crop_screen.dart';
@@ -69,6 +74,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _ownsDecorationsBloc = false;
   int? _selectedFeaturedServerId;
   int? _selectedAvatarDecorationId;
+  int? _initialGuildTagServerId;
+  int? _selectedGuildTagServerId;
+  GuildTag? _selectedGuildTag;
+  List<GuildTag> _availableGuildTags = const [];
+  bool _loadingGuildTags = false;
 
   late final TextEditingController _displayNameCtrl;
   late final TextEditingController _usernameCtrl;
@@ -127,6 +137,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.initState();
     _selectedFeaturedServerId = widget.user.featuredServerId;
     _selectedAvatarDecorationId = widget.user.fkAvatarDecoration;
+    _initialGuildTagServerId = widget.user.serverTag?.serverId;
+    _selectedGuildTagServerId = _initialGuildTagServerId;
+    _selectedGuildTag = widget.user.serverTag;
+    _loadAvailableGuildTags();
     if (widget.avatarDecorationsBloc != null) {
       _avatarDecorationsBloc = widget.avatarDecorationsBloc;
     } else if (sl.isRegistered<AvatarDecorationsBloc>()) {
@@ -220,7 +234,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return null;
   }
 
-  bool get _hasChanges {
+  bool get _hasGuildTagChange =>
+      _selectedGuildTagServerId != _initialGuildTagServerId;
+
+  bool get _hasProfileFieldChanges {
     return _displayNameCtrl.text != (widget.user.displayName ?? '') ||
         _usernameCtrl.text != (widget.user.username ?? '') ||
         _aboutMeCtrl.text != (widget.user.aboutMe ?? '') ||
@@ -239,6 +256,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _currentSelectedBadgeId != widget.user.fkMainBadge ||
         _selectedFeaturedServerId != widget.user.featuredServerId ||
         _selectedAvatarDecorationId != widget.user.fkAvatarDecoration;
+  }
+
+  bool get _hasChanges => _hasProfileFieldChanges || _hasGuildTagChange;
+
+  Future<void> _loadAvailableGuildTags() async {
+    if (!sl.isRegistered<GuildTagRepository>()) return;
+    setState(() => _loadingGuildTags = true);
+    final result = await sl<GuildTagRepository>().getUserTags(
+      forceRefresh: true,
+    );
+    if (!mounted) return;
+    result.fold(
+      (_) => setState(() => _loadingGuildTags = false),
+      (data) {
+        final shouldSyncInitial = !_hasGuildTagChange;
+        setState(() {
+          _loadingGuildTags = false;
+          _availableGuildTags = data.availableTags;
+          if (shouldSyncInitial) {
+            _initialGuildTagServerId = data.activeServerId;
+            _selectedGuildTagServerId = data.activeServerId;
+            _selectedGuildTag = data.activeTag;
+          }
+        });
+      },
+    );
   }
 
   AvatarDecoration? _resolveSelectedDecoration(
@@ -577,6 +620,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     );
                                   },
                                 ),
+                                const SizedBox(height: 16),
+                                _buildGuildTagField(),
                               ],
                             ),
                           ),
@@ -786,7 +831,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
-  void _saveProfile() {
+  Future<void> _saveProfile() async {
     if (!_hasChanges || _isSaving) return;
 
     String? dateOfBirth;
@@ -797,7 +842,42 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       return;
     }
 
-    _isSaving = true; // 🎯 Блокируем повторные нажатия
+    setState(() => _isSaving = true); // 🎯 Блокируем повторные нажатия
+
+    GuildTag? savedServerTag = _selectedGuildTag;
+    if (_hasGuildTagChange && sl.isRegistered<GuildTagRepository>()) {
+      final equipResult = await sl<GuildTagRepository>().equipUserTag(
+        _selectedGuildTagServerId,
+      );
+      if (!mounted) return;
+      final failed = equipResult.fold((failure) {
+        setState(() => _isSaving = false);
+        _showToast(failure.message);
+        return true;
+      }, (data) {
+        savedServerTag = data.activeTag;
+        _initialGuildTagServerId = data.activeServerId;
+        _selectedGuildTagServerId = data.activeServerId;
+        _selectedGuildTag = data.activeTag;
+        return false;
+      });
+      if (failed) return;
+    }
+
+    if (!_hasProfileFieldChanges) {
+      final updatedUser = widget.user.copyWith(
+        serverTag: savedServerTag,
+        clearServerTag: savedServerTag == null,
+      );
+      if (sl.isRegistered<UserRepository>()) {
+        sl<UserRepository>().setCurrentUser(updatedUser);
+      }
+      context.read<ProfileBloc>().add(UpdateCurrentUser(updatedUser));
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+      return;
+    }
 
     // 1. Создаем копию пользователя с обновленными текстовыми и цветовыми данными
     final updateUser = widget.user.copyWith(
@@ -826,6 +906,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       clearFeaturedServer: _selectedFeaturedServerId == null,
       changeFeaturedServer:
           _selectedFeaturedServerId != widget.user.featuredServerId,
+      serverTag: savedServerTag,
+      clearServerTag: savedServerTag == null,
       fileAvatar: _newAvatarFile,
       fileBanner: _newBannerFile,
       deleteAvatar: _isAvatarDeleted,
@@ -836,6 +918,83 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     context.read<ProfileBloc>().add(
       UpdateProfile(updateUser, loadingField: 'save_profile'),
     );
+  }
+
+  Widget _buildGuildTagField() {
+    final selectedTag = _selectedGuildTag;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Тег сервера',
+          style: AppText.mediumTextStyle.copyWith(
+            color: AppColors.white,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        CupertinoButton(
+          key: const ValueKey('guild_tag_picker'),
+          padding: EdgeInsets.zero,
+          onPressed: _loadingGuildTags ? null : _showGuildTagPicker,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            decoration: BoxDecoration(
+              color: AppColors.actionGrey,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.divider),
+            ),
+            child: Row(
+              children: [
+                if (_loadingGuildTags)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 10),
+                    child: CupertinoActivityIndicator(radius: 9),
+                  )
+                else if (selectedTag != null) ...[
+                  GuildTagChip(tag: selectedTag, interactive: false),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Text(
+                    selectedTag != null
+                        ? (selectedTag.serverName ?? 'Сервер #${selectedTag.serverId}')
+                        : 'Без тега',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.mediumTextStyle.copyWith(
+                      color: selectedTag != null
+                          ? AppColors.white
+                          : AppColors.greyple,
+                      fontSize: 14.5,
+                    ),
+                  ),
+                ),
+                Icon(
+                  CupertinoIcons.chevron_right,
+                  color: AppColors.greyple,
+                  size: 16,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showGuildTagPicker() async {
+    final picked = await GuildTagPickerSheet.show(
+      context,
+      availableTags: _availableGuildTags,
+      selectedServerId: _selectedGuildTagServerId,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _selectedGuildTag = picked.tag;
+      _selectedGuildTagServerId = picked.tag?.serverId;
+    });
   }
 
   void _showBadgePicker() {

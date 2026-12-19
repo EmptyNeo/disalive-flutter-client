@@ -6,16 +6,19 @@ import 'package:disalive/presentation/features/profile/user_profile_screen.dart'
 import 'package:disalive/presentation/features/role_members/widgets/role_emoji.dart';
 import 'package:disalive/presentation/features/role_members/widgets/role_colored_text.dart';
 import 'package:disalive/presentation/widgets/build_avatar.dart';
+import 'package:disalive/presentation/widgets/guild_tag_chip.dart';
 import 'package:flutter/cupertino.dart';
 
 class MemberItem extends StatefulWidget {
   final Member member;
   final VoidCallback onLongPress;
+  final bool showRoleNameChip;
 
   const MemberItem({
     super.key,
     required this.member,
     required this.onLongPress,
+    this.showRoleNameChip = true,
   });
 
   @override
@@ -135,7 +138,7 @@ class _MemberItemState extends State<MemberItem> {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (hasRole) ...[
+            if (widget.showRoleNameChip && hasRole) ...[
               const SizedBox(width: 5),
               Flexible(
                 flex: roleFlex,
@@ -171,6 +174,23 @@ class _MemberItemState extends State<MemberItem> {
                   ),
                 ),
               ),
+            ] else if (!widget.showRoleNameChip) ...[
+              if (roleEmoji.isNotEmpty) ...[
+                const SizedBox(width: 5),
+                RoleEmoji(roleEmoji, size: 16),
+              ],
+              if (widget.member.isCreator == true) ...[
+                const SizedBox(width: 5),
+                const Icon(
+                  CupertinoIcons.rosette,
+                  size: 15,
+                  color: Color(0xFFFAA81A),
+                ),
+              ],
+            ],
+            if (user.serverTag != null) ...[
+              const SizedBox(width: 5),
+              GuildTagChip(tag: user.serverTag!, compact: true),
             ],
             if (badge != null) ...[
               const SizedBox(width: 5),

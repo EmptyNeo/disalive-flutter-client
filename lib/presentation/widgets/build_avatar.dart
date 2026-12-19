@@ -171,7 +171,7 @@ class _BuildAvatarState extends State<BuildAvatar> {
 
   Widget _buildImage(bool hasValidUrl, bool hasDefaultImage) {
     if (widget.chatType == ChatType.service) {
-      return Image.asset('assets/icons/icon.png', fit: BoxFit.cover);
+      return Image.asset(AppAssets.appIcon, fit: BoxFit.cover);
     }
     if (widget.isBookmark) {
       return SvgPicture.asset(

@@ -3,11 +3,23 @@ import 'package:flutter/cupertino.dart';
 
 /// Календарь и время для вставки даты в сообщение.
 class AppDateTimePickerSheet extends StatefulWidget {
-  const AppDateTimePickerSheet({super.key, required this.initialDate});
+  const AppDateTimePickerSheet({
+    super.key,
+    required this.initialDate,
+    this.title = 'Дата и время',
+    this.confirmLabel = 'Добавить дату',
+  });
 
   final DateTime initialDate;
+  final String title;
+  final String confirmLabel;
 
-  static Future<DateTime?> show(BuildContext context, {DateTime? initialDate}) {
+  static Future<DateTime?> show(
+    BuildContext context, {
+    DateTime? initialDate,
+    String title = 'Дата и время',
+    String confirmLabel = 'Добавить дату',
+  }) {
     return showGeneralDialog<DateTime>(
       context: context,
       barrierDismissible: true,
@@ -18,6 +30,8 @@ class AppDateTimePickerSheet extends StatefulWidget {
         alignment: Alignment.bottomCenter,
         child: AppDateTimePickerSheet(
           initialDate: initialDate ?? DateTime.now(),
+          title: title,
+          confirmLabel: confirmLabel,
         ),
       ),
       transitionBuilder: (context, animation, _, child) => SlideTransition(
@@ -117,7 +131,7 @@ class _AppDateTimePickerSheetState extends State<AppDateTimePickerSheet> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Дата и время',
+                          widget.title,
                           style: AppText.highTextStyle.copyWith(
                             color: AppColors.white,
                           ),
@@ -246,7 +260,7 @@ class _AppDateTimePickerSheetState extends State<AppDateTimePickerSheet> {
                     child: CupertinoButton.filled(
                       key: const ValueKey('app_date_time_picker_save'),
                       onPressed: () => Navigator.of(context).pop(_selected),
-                      child: const Text('Добавить дату'),
+                      child: Text(widget.confirmLabel),
                     ),
                   ),
                 ],

@@ -18,12 +18,14 @@ class ComplaintScreen extends StatefulWidget {
     required this.targetId,
     this.targetName,
     this.targetChannelId,
+    this.useTargetUser = false,
   });
 
   final ComplaintType type;
   final int targetId;
   final String? targetName;
   final int? targetChannelId;
+  final bool useTargetUser;
 
   static Future<int?> open(
     BuildContext context, {
@@ -31,6 +33,7 @@ class ComplaintScreen extends StatefulWidget {
     required int targetId,
     String? targetName,
     int? targetChannelId,
+    bool useTargetUser = false,
   }) => SwipeToDismissRoute.push<int>(
     context,
     (_) => BlocProvider(
@@ -40,6 +43,7 @@ class ComplaintScreen extends StatefulWidget {
         targetId: targetId,
         targetName: targetName,
         targetChannelId: targetChannelId,
+        useTargetUser: useTargetUser,
       ),
     ),
   );
@@ -90,6 +94,7 @@ class _ComplaintScreenState extends State<ComplaintScreen> {
           details: _detailsController.text,
           severity: _severity,
           targetChannelId: widget.targetChannelId,
+          useTargetUser: widget.useTargetUser,
         ),
       ),
     );

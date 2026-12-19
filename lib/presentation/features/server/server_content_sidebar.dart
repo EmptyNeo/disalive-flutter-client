@@ -11,12 +11,14 @@ import 'package:disalive/domain/models/entity_access.dart';
 import 'package:disalive/domain/models/category_channel.dart';
 import 'package:disalive/domain/models/channel_server.dart';
 import 'package:disalive/domain/models/server.dart';
+import 'package:disalive/domain/models/server_event.dart';
 import 'package:disalive/domain/models/ui/action_item.dart';
 import 'package:disalive/domain/repositories/category_channel_repository.dart';
 import 'package:disalive/domain/repositories/calls_repository.dart';
 import 'package:disalive/domain/repositories/channel_server_repository.dart';
 import 'package:disalive/domain/repositories/chat_repository.dart';
 import 'package:disalive/domain/repositories/members_repository.dart';
+import 'package:disalive/domain/repositories/server_event_repository.dart';
 import 'package:disalive/domain/repositories/server_repository.dart';
 import 'package:disalive/domain/repositories/user_repository.dart';
 import 'package:disalive/domain/services/ws_event_bus.dart';
@@ -28,6 +30,7 @@ import 'package:disalive/presentation/features/calls/bloc/call_bloc.dart';
 import 'package:disalive/presentation/features/calls/widgets/channel_call_participants.dart';
 import 'package:disalive/presentation/features/category_channel/widgets/category_channel_item.dart';
 import 'package:disalive/presentation/features/channel_server/bloc/channel_server_bloc.dart';
+import 'package:disalive/presentation/features/guild_tag/server_guild_tag_screen.dart';
 import 'package:disalive/presentation/features/channel_server/channel_form_screen.dart';
 import 'package:disalive/presentation/features/channel_server/widgets/channel_server_item.dart';
 import 'package:disalive/presentation/features/chat/read_status_actions.dart';
@@ -42,6 +45,10 @@ import 'package:disalive/presentation/features/role_members/role_members_screen.
 import 'package:disalive/presentation/features/server/server_action_permissions.dart';
 import 'package:disalive/presentation/features/server/server_form_screen.dart';
 import 'package:disalive/presentation/features/server_emoji_packs/server_emoji_pack_screen.dart';
+import 'package:disalive/presentation/features/server_events/bloc/server_events_bloc.dart';
+import 'package:disalive/presentation/features/server_events/server_event_details_screen.dart';
+import 'package:disalive/presentation/features/server_events/server_events_screen.dart';
+import 'package:disalive/presentation/features/server_events/widgets/active_event_banner.dart';
 import 'package:disalive/presentation/features/members/moderation/entity_access_guard.dart';
 import 'package:disalive/presentation/features/message/widgets/message_link_text.dart';
 import 'package:disalive/presentation/features/server/widgets/server_banner_image.dart';
@@ -84,6 +91,7 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
   late final ChannelServerBloc _channelsBloc;
   late final CategoryChannelBloc _categoriesBloc;
   late final CallParticipantsBloc _callParticipantsBloc;
+  ServerEventsBloc? _eventsBloc;
   StreamSubscription? _moderationSubscription;
   StreamSubscription? _categoryOrderSubscription;
   StreamSubscription? _channelOrderSubscription;
@@ -146,6 +154,12 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
           EntityKey(entityId: _serverId, entityType: EntityType.server),
         ),
       );
+    if (sl.isRegistered<ServerEventsBloc>()) {
+      _eventsBloc = sl<ServerEventsBloc>()..add(LoadServerEvents(_serverId));
+    } else if (sl.isRegistered<ServerEventRepository>()) {
+      _eventsBloc = ServerEventsBloc(sl<ServerEventRepository>())
+        ..add(LoadServerEvents(_serverId));
+    }
     _listenToOwnBanEvents();
     unawaited(_verifyServerAccess());
   }
@@ -180,6 +194,7 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
           EntityKey(entityId: _serverId, entityType: EntityType.server),
         ),
       );
+      _eventsBloc?.add(LoadServerEvents(_serverId));
     }
   }
 
@@ -274,6 +289,7 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
     _channelsBloc.close();
     _categoriesBloc.close();
     _callParticipantsBloc.close();
+    _eventsBloc?.close();
     super.dispose();
   }
 
@@ -688,6 +704,15 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
             label: 'Управлять сервером',
             onTap: _editServer,
           ),
+        if (rights.canManageServer)
+          ActionItem(
+            icon: CupertinoIcons.tag_fill,
+            label: 'Тег сервера',
+            onTap: () => ServerGuildTagScreen.open(
+              context,
+              server: widget.server,
+            ),
+          ),
         if (rights.canManageRoles)
           ActionItem(
             icon: CupertinoIcons.shield_lefthalf_fill,
@@ -775,6 +800,7 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
                     height: 1,
                     color: AppColors.white.withValues(alpha: 0.10),
                   ),
+                  if (_eventsBloc != null) _buildEventsSection(),
                   Expanded(child: _buildAdultAwareStructure()),
                 ],
               ),
@@ -782,6 +808,154 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
           ),
         ),
       ),
+    );
+  }
+
+  List<ChannelServer> _voiceChannels() {
+    final state = _channelsBloc.state;
+    final channels = state is ServerChannelsLoaded
+        ? state.channels
+        : sl<ChannelServerRepository>().getCached(_serverId);
+    return channels
+        .where((c) => c.type?.toLowerCase() == 'voice')
+        .toList();
+  }
+
+  ChannelServer? _findVoiceChannelForEvent(ServerEvent event) {
+    if (!event.isVoice) return null;
+    final channels = _voiceChannels();
+    for (final channel in channels) {
+      if ((event.channelId != null && channel.id == event.channelId) ||
+          (event.channelChatId != null &&
+              channel.chatId == event.channelChatId)) {
+        return channel;
+      }
+    }
+    if (event.channelId != null && event.channelChatId != null) {
+      return ChannelServer(
+        id: event.channelId,
+        serverId: event.serverId,
+        chatId: event.channelChatId,
+        type: 'voice',
+        chatName: event.channelName,
+      );
+    }
+    return null;
+  }
+
+  void _joinEventVoiceChannel(ServerEvent event) {
+    final channel = _findVoiceChannelForEvent(event);
+    if (channel == null) return;
+    widget.onChannelTap?.call(channel);
+  }
+
+  Widget _buildEventsSection() {
+    final bloc = _eventsBloc!;
+    return BlocBuilder<ServerEventsBloc, ServerEventsState>(
+      bloc: bloc,
+      builder: (context, state) {
+        final isCurrentServer = state.serverId == _serverId;
+        final total = isCurrentServer ? state.total : 0;
+        final activeCount = isCurrentServer ? state.activeCount : 0;
+        final bannerEvent = isCurrentServer ? state.visibleActiveBanner : null;
+        final canManage =
+            (isCurrentServer && state.canManage) || _rights.canManageEvents;
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GestureDetector(
+              key: const ValueKey('server_events_entry'),
+              onTap: () => ServerEventsScreen.open(
+                context,
+                server: widget.server,
+                voiceChannels: _voiceChannels(),
+                bloc: bloc,
+                initialCanManage: canManage,
+                onJoinVoiceChannel: widget.onChannelTap != null
+                    ? _joinEventVoiceChannel
+                    : null,
+              ),
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      CupertinoIcons.calendar,
+                      size: 18,
+                      color: activeCount > 0
+                          ? AppColors.green
+                          : AppColors.iconGrey,
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        'Мероприятия',
+                        style: AppText.mediumTextStyle.copyWith(
+                          color: AppColors.white,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (total > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: activeCount > 0
+                              ? AppColors.green.withValues(alpha: 0.2)
+                              : AppColors.actionGrey,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '$total',
+                          style: AppText.lowTextStyle.copyWith(
+                            color: activeCount > 0
+                                ? AppColors.green
+                                : AppColors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (bannerEvent != null)
+              ActiveEventBanner(
+                event: bannerEvent,
+                onTap: () => ServerEventDetailsScreen.open(
+                  context,
+                  server: widget.server,
+                  initialEvent: bannerEvent,
+                  voiceChannels: _voiceChannels(),
+                  bloc: bloc,
+                  canManage: canManage,
+                  onJoinVoiceChannel: widget.onChannelTap != null
+                      ? _joinEventVoiceChannel
+                      : null,
+                ),
+                onDismiss: () =>
+                    bloc.add(DismissActiveEventBanner(bannerEvent.id)),
+                onJoinVoiceChannel:
+                    widget.onChannelTap != null &&
+                        _findVoiceChannelForEvent(bannerEvent) != null
+                    ? () => _joinEventVoiceChannel(bannerEvent)
+                    : null,
+              ),
+            Container(
+              height: 1,
+              margin: const EdgeInsets.only(top: 4),
+              color: AppColors.white.withValues(alpha: 0.08),
+            ),
+          ],
+        );
+      },
     );
   }
 

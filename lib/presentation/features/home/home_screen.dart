@@ -67,6 +67,7 @@ import 'package:disalive/presentation/features/emojis/bloc/preferred_emojis_bloc
 import 'package:disalive/presentation/features/requests/bloc/requests_bloc.dart';
 import 'package:disalive/presentation/features/server/bloc/servers_bloc.dart';
 import 'package:disalive/presentation/features/settings/settings_screen.dart';
+import 'package:disalive/presentation/features/splash/splash_screen.dart';
 import 'package:disalive/presentation/features/home/widgets/supportive/keep_alive_page.dart';
 import 'package:disalive/presentation/features/profile/bloc/profile_bloc.dart';
 import 'package:disalive/presentation/features/stickers/bloc/stickers_pack_bloc.dart';
@@ -102,6 +103,8 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _checkedForUpdates = false;
   bool _checkingBanStatus = false;
   String? _banStatusError;
+  int _lastHandledResyncNonce = 0;
+  bool _wsListenersInitialized = false;
 
   Future<void> _checkBanStatus(BuildContext context) async {
     if (_checkingBanStatus) return;
@@ -404,12 +407,38 @@ class _HomeScreenState extends State<HomeScreen> {
                   }
 
                   if (state is ChatServerConnected) {
-                    context.read<CallBloc>().setupListeners();
-                    context.read<ChatBloc>().setupListeners();
-                    context.read<MessageBloc>().setupListeners();
-                    context.read<MembersBloc>().setupListeners();
-                    context.read<SessionBloc>().setupListeners();
-                    context.read<ProfileBloc>().setupListeners();
+                    if (!_wsListenersInitialized) {
+                      _wsListenersInitialized = true;
+                      context.read<CallBloc>().setupListeners();
+                      context.read<ChatBloc>().setupListeners();
+                      context.read<MessageBloc>().setupListeners();
+                      context.read<MembersBloc>().setupListeners();
+                      context.read<SessionBloc>().setupListeners();
+                      context.read<ProfileBloc>().setupListeners();
+                    }
+
+                    if (state.resyncNonce > _lastHandledResyncNonce) {
+                      _lastHandledResyncNonce = state.resyncNonce;
+                      context.read<ChatBloc>().add(
+                        GetChats(forceRefresh: true, silent: true),
+                      );
+                      context.read<ServersBloc>().add(const GetServers());
+                      context.read<RequestsBloc>().add(
+                        GetRequests(true, silent: true),
+                      );
+                      context.read<ProfileBloc>().add(
+                        GetProfile(
+                          userResponseType: UserResponseType.user,
+                          forceRefresh: true,
+                          silent: true,
+                        ),
+                      );
+                      context.read<IceEventBloc>().add(
+                        const LoadIceEventState(silent: true),
+                      );
+                    }
+                  } else {
+                    _wsListenersInitialized = false;
                   }
                 },
               ),
@@ -433,6 +462,9 @@ class _HomeScreenState extends State<HomeScreen> {
               BlocListener<ProfileBloc, ProfileState>(
                 listener: (context, state) {
                   if (state is AuthLogout) {
+                    context.read<ChatServerBloc>().add(
+                      DisconnectFromChatServer(clearCursor: true),
+                    );
                     context.read<CallBloc>().add(const LeaveCall());
                     LoginScreen.routeToMe(context);
                   }
@@ -441,6 +473,9 @@ class _HomeScreenState extends State<HomeScreen> {
               BlocListener<SessionBloc, SessionState>(
                 listener: (context, state) {
                   if (state is SessionLoggedOut) {
+                    context.read<ChatServerBloc>().add(
+                      DisconnectFromChatServer(clearCursor: true),
+                    );
                     context.read<CallBloc>().add(const LeaveCall());
                     LoginScreen.routeToMe(context);
                   }
@@ -512,12 +547,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 }
                 if (state is ProfileLoading) {
-                  return CupertinoPageScaffold(
-                    backgroundColor: AppColors.mainBackground,
-                    child: const Center(
-                      child: CupertinoActivityIndicator(radius: 12),
-                    ),
-                  );
+                  return const SplashScreen();
                 }
 
                 if (state is ProfileLoaded) {
@@ -675,12 +705,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 }
 
-                return CupertinoPageScaffold(
-                  backgroundColor: AppColors.mainBackground,
-                  child: const Center(
-                    child: CupertinoActivityIndicator(radius: 12),
-                  ),
-                );
+                return const SplashScreen();
               },
             ),
           );

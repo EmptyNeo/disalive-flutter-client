@@ -16,6 +16,7 @@ abstract final class ServerPermissions extends GeneralPermissions {
   static const String manageChannels = 'manageChannels';
   static const String manageCategories = 'manageCategories';
   static const String manageInvites = 'manageInvites';
+  static const String manageEvents = 'manageEvents';
   static const String manageMessages = 'manageMessages';
   static const String manageMembers = 'manageMembers';
   static const String manageRoles = 'manageRoles';

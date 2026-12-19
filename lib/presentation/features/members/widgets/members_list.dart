@@ -175,6 +175,7 @@ class MembersList extends StatelessWidget {
             return MemberItem(
               key: ValueKey(member.fkUser),
               member: member,
+              showRoleNameChip: entityType != EntityType.server,
               onLongPress: () => _showMemberActions(context, member),
             );
           },

@@ -6,11 +6,15 @@ import 'package:disalive/domain/failures/failures.dart';
 abstract class ChatServerRepository {
   Future<Either<Failure, void>> connect();
 
-  void disconnect();
+  void disconnect({bool clearCursor = false});
 
   void send(Map<String, dynamic> data);
 
   bool get isConnected;
 
+  String? get lastEventId;
+
   Stream<WsConnectionStatus> get connectionStatusStream;
+
+  Stream<void> get resyncRequiredStream;
 }

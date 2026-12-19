@@ -4,17 +4,21 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:disalive/app/di/di.dart';
 import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/domain/enums/bot_category.dart';
+import 'package:disalive/domain/enums/complaint_type.dart';
 import 'package:disalive/domain/models/chat.dart';
 import 'package:disalive/domain/models/discover_bot.dart';
+import 'package:disalive/domain/models/ui/action_item.dart';
 import 'package:disalive/domain/repositories/chat_repository.dart';
 import 'package:disalive/presentation/features/bots/add_bot_to_server_screen.dart';
 import 'package:disalive/presentation/features/bots/bloc/bot_discovery_bloc.dart';
 import 'package:disalive/presentation/features/chat/bloc/chat_bloc.dart';
 import 'package:disalive/presentation/features/chat/chat_screen.dart';
+import 'package:disalive/presentation/features/complaints/complaint_screen.dart';
 import 'package:disalive/presentation/features/message/widgets/message_link_text.dart';
 import 'package:disalive/presentation/features/profile/user_profile_screen.dart';
 import 'package:disalive/presentation/utils/ui/color_service.dart';
 import 'package:disalive/presentation/utils/ui/pluralize.dart';
+import 'package:disalive/presentation/widgets/action_bottom_sheet.dart';
 import 'package:disalive/presentation/widgets/error_state_view.dart';
 import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 import 'package:flutter/cupertino.dart';
@@ -104,6 +108,36 @@ class _BotDiscoverySidebarState extends State<BotDiscoverySidebar> {
     if (mounted && installedCount != null && installedCount > 0) {
       _bloc.add(UpdateBotServerCount(botId: bot.id, delta: installedCount));
     }
+  }
+
+  void _showBotActions(DiscoverBot bot) {
+    ActionBottomSheet.show(
+      context,
+      title: bot.displayName,
+      actions: [
+        ActionItem(
+          icon: CupertinoIcons.person_fill,
+          label: 'Открыть профиль',
+          onTap: () => _openProfile(bot),
+        ),
+        ActionItem(
+          icon: CupertinoIcons.plus_circle,
+          label: 'Добавить на сервер',
+          onTap: () => _addBot(bot),
+        ),
+        ActionItem(
+          icon: CupertinoIcons.flag,
+          label: 'Пожаловаться на бота',
+          isDestructive: true,
+          onTap: () => ComplaintScreen.open(
+            context,
+            type: ComplaintType.bot,
+            targetId: bot.id,
+            targetName: bot.displayName,
+          ),
+        ),
+      ],
+    );
   }
 
   void _handleOpenedChat(Chat chat) {
@@ -300,6 +334,7 @@ class _BotDiscoverySidebarState extends State<BotDiscoverySidebar> {
           onOpenProfile: () => _openProfile(bot),
           onAdd: () => _addBot(bot),
           onMessage: () => _bloc.add(OpenBotChat(bot)),
+          onMore: () => _showBotActions(bot),
         );
       }
 
@@ -391,6 +426,7 @@ class _DiscoveryBotCard extends StatelessWidget {
     required this.onOpenProfile,
     required this.onAdd,
     required this.onMessage,
+    required this.onMore,
   });
 
   final DiscoverBot bot;
@@ -399,6 +435,7 @@ class _DiscoveryBotCard extends StatelessWidget {
   final VoidCallback onOpenProfile;
   final VoidCallback onAdd;
   final VoidCallback onMessage;
+  final VoidCallback onMore;
 
   String? get _descriptionText {
     final description = bot.description?.trim();
@@ -412,9 +449,11 @@ class _DiscoveryBotCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!compact && _hasBanner) {
-      return _bannerCard();
+      return GestureDetector(onLongPress: onMore, child: _bannerCard());
     }
-    return Container(
+    return GestureDetector(
+      onLongPress: onMore,
+      child: Container(
       key: ValueKey('public_bot_${bot.id}'),
       padding: compact
           ? const EdgeInsets.fromLTRB(10, 10, 10, 8)
@@ -493,6 +532,7 @@ class _DiscoveryBotCard extends StatelessWidget {
           ],
         ],
       ),
+    ),
     );
   }
 
@@ -688,6 +728,24 @@ class _DiscoveryBotCard extends StatelessWidget {
           onPressed: onOpenProfile,
           child: Icon(
             CupertinoIcons.person_fill,
+            size: 18,
+            color: AppColors.white,
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      Semantics(
+        label: 'Действия',
+        button: true,
+        child: CupertinoButton(
+          key: ValueKey('public_bot_more_${bot.id}'),
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(38, 38),
+          color: AppColors.actionGrey,
+          borderRadius: BorderRadius.circular(10),
+          onPressed: onMore,
+          child: Icon(
+            CupertinoIcons.ellipsis,
             size: 18,
             color: AppColors.white,
           ),

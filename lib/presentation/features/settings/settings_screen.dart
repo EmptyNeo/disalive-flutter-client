@@ -3,6 +3,7 @@ import 'package:disalive/domain/models/user.dart';
 import 'package:disalive/presentation/bloc/session/session_bloc.dart';
 import 'package:disalive/presentation/bloc/theme/theme_cubit.dart'; // 🎯 Добавлено
 import 'package:disalive/presentation/bloc/theme/theme_state.dart'; // 🎯 Добавлено
+import 'package:disalive/presentation/features/connections/connections_settings_screen.dart';
 import 'package:disalive/presentation/features/profile/bloc/profile_bloc.dart';
 import 'package:disalive/presentation/features/profile/edit_profile_screen.dart';
 import 'package:disalive/presentation/features/settings/screens/boosty_settings_screen.dart';
@@ -145,6 +146,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 subtitle: 'Светлая, тёмная или системная',
                                 onTap: () {
                                   ThemeSettingsScreen.open(context);
+                                },
+                              ),
+                              const SliverToBoxAdapter(
+                                child: SizedBox(height: 4),
+                              ),
+                              _buildNavigationTile(
+                                icon: CupertinoIcons.link,
+                                title: 'Интеграции',
+                                subtitle:
+                                    'Внешние аккаунты и соцсети в профиле',
+                                onTap: () {
+                                  ConnectionsSettingsScreen.open(context);
                                 },
                               ),
                               const SliverToBoxAdapter(

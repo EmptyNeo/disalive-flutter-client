@@ -90,6 +90,60 @@ void main() {
     }
   });
 
+  test('create sends complaint_type=bot with target_bot or target_user', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': {'complaint_id': 88},
+        }),
+        201,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final httpClient = HttpClientService(
+      client: client,
+      secureStorage: _Storage(),
+    );
+    addTearDown(httpClient.dispose);
+    final repository = ComplaintRepositoryImpl(httpClient);
+
+    expect(ComplaintType.bot.displayName, 'Бот');
+    expect(ComplaintType.bot.accusativeName, 'бота');
+
+    final byBotId = await repository.create(
+      const ComplaintSubmission(
+        type: ComplaintType.bot,
+        targetId: 15,
+        reason: 'Спам',
+        details: 'Рассылает рекламу',
+        severity: ComplaintSeverity.medium,
+      ),
+    );
+    expect(byBotId.getOrElse(() => -1), 88);
+    expect(requests.last.bodyFields['complaint_type'], 'bot');
+    expect(requests.last.bodyFields['target_bot'], '15');
+    expect(requests.last.bodyFields.containsKey('target_user'), isFalse);
+
+    final byUserId = await repository.create(
+      const ComplaintSubmission(
+        type: ComplaintType.bot,
+        targetId: 99,
+        reason: 'Вредоносный контент',
+        details: 'Фишинговые ссылки',
+        severity: ComplaintSeverity.critical,
+        useTargetUser: true,
+      ),
+    );
+    expect(byUserId.getOrElse(() => -1), 88);
+    expect(requests.last.bodyFields['complaint_type'], 'bot');
+    expect(requests.last.bodyFields['target_user'], '99');
+    expect(requests.last.bodyFields.containsKey('target_bot'), isFalse);
+    expect(requests.last.bodyFields['severity'], 'critical');
+  });
+
   test('bloc exposes failure and complaint ID on retry', () async {
     final repository = _ComplaintRepository()
       ..result = Left(ClientFailure('Отправка ограничена'));

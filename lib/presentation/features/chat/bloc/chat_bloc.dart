@@ -291,10 +291,12 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   }
 
   Future<void> _onGetChats(GetChats event, Emitter<ChatState> emit) async {
-    emit(ChatLoading());
+    if (!event.silent) {
+      emit(ChatLoading());
+    }
 
     final cachedChats = _chatRepository.getCached();
-    if (cachedChats.isNotEmpty) {
+    if (!event.forceRefresh && cachedChats.isNotEmpty) {
       int unreadCount = _chatRepository.getAllUnredCount();
       emit(ChatLoaded(cachedChats, unreadCount));
       return;
@@ -304,7 +306,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
     result.fold(
       (failure) {
-        emit(ChatFailure(failure));
+        if (!event.silent || state is! ChatLoaded) {
+          emit(ChatFailure(failure));
+        }
       },
       (chats) {
         int unreadCount = _chatRepository.getAllUnredCount();

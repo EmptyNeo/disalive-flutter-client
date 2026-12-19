@@ -1,6 +1,7 @@
 import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/domain/models/user.dart';
 import 'package:disalive/domain/models/media_filter_item.dart';
+import 'package:disalive/presentation/features/connections/widgets/user_connections_section.dart';
 import 'package:disalive/presentation/features/profile/items/badge_item.dart';
 import 'package:disalive/presentation/features/profile/widgets/profile_avatar.dart';
 import 'package:disalive/presentation/features/profile/widgets/profile_badges_section.dart'; // 🎯 НОВЫЙ ИМПОРТ
@@ -11,6 +12,7 @@ import 'package:disalive/presentation/features/profile/widgets/profile_thoughts_
 import 'package:disalive/presentation/features/profile/widgets/banned_user_badge.dart';
 import 'package:disalive/presentation/utils/ui/color_service.dart';
 import 'package:disalive/presentation/widgets/buttons/glass_icon_button.dart';
+import 'package:disalive/presentation/widgets/guild_tag_chip.dart';
 import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -146,6 +148,10 @@ class DirectProfileContent extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 4),
+                            if (!isSoloChat && user.serverTag != null) ...[
+                              GuildTagChip(tag: user.serverTag!),
+                              const SizedBox(width: 4),
+                            ],
                             if (badge != null) ...[
                               BadgeItem(badge: badge, size: 18),
                             ],
@@ -230,6 +236,9 @@ class DirectProfileContent extends StatelessWidget {
                           ProfileBadgesSection(badges: user.badges!),
                           const SizedBox(height: 8),
                         ],
+
+                        if (!isSoloChat && user.id != null)
+                          UserConnectionsSection(userId: user.id!),
 
                         ProfileInfoSection(
                           title: 'ДАТА РЕГИСТРАЦИИ',

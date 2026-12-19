@@ -9,9 +9,11 @@ import 'package:disalive/data/repositories/complaint_repository_impl.dart';
 import 'package:disalive/data/repositories/appeal_repository_impl.dart';
 import 'package:disalive/data/repositories/local_chat_state_repository.dart';
 import 'package:disalive/data/repositories/chat_server_repository_impl.dart';
+import 'package:disalive/data/repositories/connections_repository_impl.dart';
 import 'package:disalive/data/repositories/email_repository_impl.dart';
 import 'package:disalive/data/repositories/friends_repository_impl.dart';
 import 'package:disalive/data/repositories/gifs_repository_impl.dart';
+import 'package:disalive/data/repositories/guild_tag_repository_impl.dart';
 import 'package:disalive/data/repositories/ice_event_repository_impl.dart';
 import 'package:disalive/data/repositories/invite_repository_impl.dart';
 import 'package:disalive/data/repositories/members_repository_impl.dart';
@@ -38,6 +40,7 @@ import 'package:disalive/data/repositories/session_repository_impl.dart';
 import 'package:disalive/data/repositories/server_repository_impl.dart';
 import 'package:disalive/data/repositories/server_list_repository_impl.dart';
 import 'package:disalive/data/repositories/server_emoji_pack_repository_impl.dart';
+import 'package:disalive/data/repositories/server_event_repository_impl.dart';
 import 'package:disalive/data/repositories/sticker_pack_repository_impl.dart';
 import 'package:disalive/data/repositories/stickers_repository_impl.dart';
 import 'package:disalive/data/repositories/totp_repository_impl.dart';
@@ -53,9 +56,11 @@ import 'package:disalive/domain/repositories/chat_repository.dart';
 import 'package:disalive/domain/repositories/complaint_repository.dart';
 import 'package:disalive/domain/repositories/appeal_repository.dart';
 import 'package:disalive/domain/repositories/chat_server_repository.dart';
+import 'package:disalive/domain/repositories/connections_repository.dart';
 import 'package:disalive/domain/repositories/email_repository.dart';
 import 'package:disalive/domain/repositories/friends_repository.dart';
 import 'package:disalive/domain/repositories/gifs_repository.dart';
+import 'package:disalive/domain/repositories/guild_tag_repository.dart';
 import 'package:disalive/domain/repositories/ice_event_repository.dart';
 import 'package:disalive/domain/repositories/invite_repository.dart';
 import 'package:disalive/domain/repositories/members_repository.dart';
@@ -78,6 +83,7 @@ import 'package:disalive/domain/repositories/session_repository.dart';
 import 'package:disalive/domain/repositories/server_repository.dart';
 import 'package:disalive/domain/repositories/server_list_repository.dart';
 import 'package:disalive/domain/repositories/server_emoji_pack_repository.dart';
+import 'package:disalive/domain/repositories/server_event_repository.dart';
 import 'package:disalive/domain/repositories/sticker_pack_repository.dart';
 import 'package:disalive/domain/repositories/stickers_repository.dart';
 import 'package:disalive/domain/repositories/totp_repository.dart';
@@ -87,6 +93,7 @@ import 'package:disalive/domain/repositories/ws_repository.dart';
 import 'package:disalive/domain/enums/entity_type.dart';
 import 'package:disalive/domain/services/http_client_service.dart';
 import 'package:disalive/domain/services/adult_content_access_service.dart';
+import 'package:disalive/domain/services/connections_oauth_bus.dart';
 import 'package:disalive/domain/services/read_status_service.dart';
 import 'package:disalive/domain/services/secure_storage_service.dart';
 import 'package:disalive/domain/services/ws_event_bus.dart';
@@ -96,6 +103,7 @@ import 'package:disalive/presentation/bloc/theme/theme_cubit.dart';
 import 'package:disalive/presentation/features/chat/bloc/chat_bloc.dart';
 import 'package:disalive/presentation/features/chat_server/bloc/chat_server_bloc.dart';
 import 'package:disalive/presentation/features/complaints/bloc/complaint_bloc.dart';
+import 'package:disalive/presentation/features/connections/bloc/connections_bloc.dart';
 import 'package:disalive/presentation/features/appeals/bloc/appeal_bloc.dart';
 import 'package:disalive/presentation/features/bots/bloc/bot_chat_bloc.dart';
 import 'package:disalive/presentation/features/bots/bloc/bot_discovery_bloc.dart';
@@ -117,6 +125,7 @@ import 'package:disalive/presentation/features/role_members/bloc/role_members_bl
 import 'package:disalive/presentation/features/server/bloc/servers_bloc.dart';
 import 'package:disalive/presentation/features/server/bloc/server_list_cubit.dart';
 import 'package:disalive/presentation/features/server_emoji_packs/bloc/server_emoji_packs_bloc.dart';
+import 'package:disalive/presentation/features/server_events/bloc/server_events_bloc.dart';
 import 'package:disalive/presentation/features/reset/bloc/reset_password_bloc.dart';
 import 'package:disalive/presentation/features/stickers/bloc/stickers_pack_bloc.dart';
 import 'package:disalive/presentation/features/verify/bloc/verify_code_bloc.dart';
@@ -243,6 +252,16 @@ Future<void> setupDependencies() async {
   );
   sl.registerLazySingleton<StickersRepository>(() => StickersRepositoryImpl());
   sl.registerLazySingleton<AppUpdateRepository>(() => AppUpdateRepositoryImpl());
+  sl.registerLazySingleton<ConnectionsOAuthBus>(() => ConnectionsOAuthBus());
+  sl.registerLazySingleton<ConnectionsRepository>(
+    () => ConnectionsRepositoryImpl(sl<HttpClientService>()),
+  );
+  sl.registerLazySingleton<GuildTagRepository>(
+    () => GuildTagRepositoryImpl(sl<HttpClientService>()),
+  );
+  sl.registerLazySingleton<ServerEventRepository>(
+    () => ServerEventRepositoryImpl(sl<HttpClientService>()),
+  );
 
   // BLoC
   sl.registerFactory<AuthBloc>(() => AuthBloc(sl(), sl()));
@@ -288,6 +307,12 @@ Future<void> setupDependencies() async {
   sl.registerFactory<ServerEmojiPacksBloc>(
     () => ServerEmojiPacksBloc(sl<ServerEmojiPackRepository>()),
   );
+  sl.registerFactory<ServerEventsBloc>(
+    () => ServerEventsBloc(
+      sl<ServerEventRepository>(),
+      sharedPreferences: sl<SharedPreferences>(),
+    ),
+  );
   sl.registerFactory<SessionBloc>(
     () => SessionBloc(sl(), sl(), sl(), sl(), sl()),
   );
@@ -306,5 +331,11 @@ Future<void> setupDependencies() async {
   );
   sl.registerFactory<IceEventBloc>(
     () => IceEventBloc(sl<IceEventRepository>(), sl<WsEventBus>()),
+  );
+  sl.registerFactory<ConnectionsBloc>(
+    () => ConnectionsBloc(
+      sl<ConnectionsRepository>(),
+      oauthBus: sl<ConnectionsOAuthBus>(),
+    ),
   );
 }

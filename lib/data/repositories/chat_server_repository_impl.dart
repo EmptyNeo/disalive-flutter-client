@@ -9,6 +9,7 @@ import 'package:disalive/domain/models/ws/ws_event.dart';
 import 'package:disalive/domain/repositories/chat_server_repository.dart';
 import 'package:disalive/domain/repositories/ws_repository.dart';
 import 'package:disalive/domain/services/ws_event_bus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 class ChatServerRepositoryImpl extends ChatServerRepository {
@@ -18,6 +19,7 @@ class ChatServerRepositoryImpl extends ChatServerRepository {
   final WsRepository _wsRepository;
 
   String? _currentToken;
+  String? _lastEventId;
   Timer? _reconnectTimer;
   Timer? _pingTimer;
   int _retryAttempts = 0;
@@ -26,6 +28,7 @@ class ChatServerRepositoryImpl extends ChatServerRepository {
   DateTime _lastMessageTime = DateTime.now();
 
   final _statusController = StreamController<WsConnectionStatus>.broadcast();
+  final _resyncRequiredController = StreamController<void>.broadcast();
 
   ChatServerRepositoryImpl(this._eventBus, this._wsRepository);
 
@@ -33,8 +36,14 @@ class ChatServerRepositoryImpl extends ChatServerRepository {
   bool get isConnected => _channel != null;
 
   @override
+  String? get lastEventId => _lastEventId;
+
+  @override
   Stream<WsConnectionStatus> get connectionStatusStream =>
       _statusController.stream;
+
+  @override
+  Stream<void> get resyncRequiredStream => _resyncRequiredController.stream;
 
   @override
   Future<Either<Failure, void>> connect() async {
@@ -76,13 +85,14 @@ class ChatServerRepositoryImpl extends ChatServerRepository {
 
       await _channel!.ready;
 
-      _channel!.sink.add(
-        jsonEncode({
-          'nameAction': 'Connect',
-          'wsToken': freshToken,
-          'status': 'online',
-        }),
-      );
+      final connectPayload = <String, dynamic>{
+        'nameAction': 'Connect',
+        'wsToken': freshToken,
+        'status': 'online',
+        if (_lastEventId != null && _lastEventId!.isNotEmpty)
+          'lastEventId': _lastEventId,
+      };
+      _channel!.sink.add(jsonEncode(connectPayload));
 
       _setupStreamListener();
       _startPingTimer();
@@ -173,10 +183,76 @@ class ChatServerRepositoryImpl extends ChatServerRepository {
     });
   }
 
+  @visibleForTesting
+  void handleIncomingPayload(Map<String, dynamic> data) {
+    _processMessage(data);
+  }
+
+  static int _compareStreamIds(String a, String b) {
+    final aParts = a.split('-');
+    final bParts = b.split('-');
+    if (aParts.length == 2 && bParts.length == 2) {
+      final aMs = int.tryParse(aParts[0]);
+      final bMs = int.tryParse(bParts[0]);
+      final aSeq = int.tryParse(aParts[1]);
+      final bSeq = int.tryParse(bParts[1]);
+      if (aMs != null && bMs != null && aSeq != null && bSeq != null) {
+        final msCmp = aMs.compareTo(bMs);
+        return msCmp != 0 ? msCmp : aSeq.compareTo(bSeq);
+      }
+    }
+    return a.compareTo(b);
+  }
+
+  void _updateLastEventId(String? candidate) {
+    final trimmed = candidate?.trim();
+    if (trimmed == null || trimmed.isEmpty) return;
+    if (_lastEventId == null || _compareStreamIds(trimmed, _lastEventId!) >= 0) {
+      _lastEventId = trimmed;
+    }
+  }
+
   void _processMessage(Map<String, dynamic> data) {
-    final table = data['table'] as String?;
     final actionStr = data['nameAction'] as String?;
+    final rawEventId = data['wsEventId']?.toString().trim();
+    final wsEventId = (rawEventId != null && rawEventId.isNotEmpty)
+        ? rawEventId
+        : null;
+    if (wsEventId != null) {
+      _updateLastEventId(wsEventId);
+    }
+
+    if (actionStr == 'Connected') {
+      final latestEventId = data['latestEventId']?.toString().trim();
+      final resumed = data['resumed'] == true || data['resumed'] == 1;
+      final resyncRequired =
+          data['resyncRequired'] == true || data['resyncRequired'] == 1;
+      final replayedCount = data['replayedCount'] is num
+          ? (data['replayedCount'] as num).toInt()
+          : int.tryParse(data['replayedCount']?.toString() ?? '') ?? 0;
+
+      if (latestEventId != null &&
+          latestEventId.isNotEmpty &&
+          (!resumed || replayedCount == 0)) {
+        _lastEventId = latestEventId;
+      }
+
+      if (resyncRequired && !_resyncRequiredController.isClosed) {
+        _resyncRequiredController.add(null);
+      }
+      return;
+    }
+
+    if (actionStr == 'ResumeComplete') {
+      final latestEventId = data['latestEventId']?.toString().trim();
+      _updateLastEventId(latestEventId);
+      return;
+    }
+
+    final table = data['table'] as String?;
     final isSelf = data['isSelf'] == true || data['isSelf'] == 1;
+    final isReplayed = data['replayed'] == true || data['replayed'] == 1;
+
     if (actionStr == 'Call') {
       _eventBus.dispatch(
         WsEvent(
@@ -184,6 +260,8 @@ class ChatServerRepositoryImpl extends ChatServerRepository {
           action: ActionType.create,
           data: data,
           isSelf: isSelf,
+          isReplayed: isReplayed,
+          wsEventId: wsEventId,
         ),
       );
       return;
@@ -195,6 +273,8 @@ class ChatServerRepositoryImpl extends ChatServerRepository {
           action: ActionType.update,
           data: data,
           isSelf: isSelf,
+          isReplayed: isReplayed,
+          wsEventId: wsEventId,
         ),
       );
       return;
@@ -206,6 +286,8 @@ class ChatServerRepositoryImpl extends ChatServerRepository {
           action: ActionType.update,
           data: data,
           isSelf: isSelf,
+          isReplayed: isReplayed,
+          wsEventId: wsEventId,
         ),
       );
       return;
@@ -215,13 +297,22 @@ class ChatServerRepositoryImpl extends ChatServerRepository {
     if (table == null || action == null) return;
 
     _eventBus.dispatch(
-      WsEvent(table: table, action: action, data: data, isSelf: isSelf),
+      WsEvent(
+        table: table,
+        action: action,
+        data: data,
+        isSelf: isSelf,
+        isReplayed: isReplayed,
+        wsEventId: wsEventId,
+      ),
     );
   }
 
   @override
-  void disconnect() {
-    _statusController.add(WsConnectionStatus.disconnected);
+  void disconnect({bool clearCursor = false}) {
+    if (!_statusController.isClosed) {
+      _statusController.add(WsConnectionStatus.disconnected);
+    }
     _isManualDisconnect = true;
 
     _reconnectTimer?.cancel();
@@ -231,9 +322,14 @@ class ChatServerRepositoryImpl extends ChatServerRepository {
 
     _subscription?.cancel();
     _subscription = null;
+
     _channel?.sink.close();
     _channel = null;
+
     _currentToken = null;
+    if (clearCursor) {
+      _lastEventId = null;
+    }
   }
 
   @override
@@ -246,7 +342,8 @@ class ChatServerRepositoryImpl extends ChatServerRepository {
   }
 
   void dispose() {
+    disconnect(clearCursor: true);
     _statusController.close();
-    disconnect();
+    _resyncRequiredController.close();
   }
 }

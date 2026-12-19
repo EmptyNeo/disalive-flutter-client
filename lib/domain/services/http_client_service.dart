@@ -290,7 +290,10 @@ class HttpClientService {
       final bool success = jsonResponse['success'];
 
       if (!success) {
-        final error = jsonResponse['error'].toString();
+        final rawError = jsonResponse['error'] ?? jsonResponse['message'];
+        final error = rawError != null && rawError.toString().trim().isNotEmpty
+            ? rawError.toString()
+            : 'Ошибка запроса (HTTP ${response.statusCode})';
 
         final responseData = jsonResponse['data'];
         final code =

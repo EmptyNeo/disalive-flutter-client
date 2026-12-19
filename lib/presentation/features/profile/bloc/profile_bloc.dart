@@ -61,9 +61,11 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     GetProfile event,
     Emitter<ProfileState> emit,
   ) async {
-    emit(ProfileLoading());
+    if (!event.silent) {
+      emit(ProfileLoading());
+    }
 
-    if (event.userResponseType == UserResponseType.user) {
+    if (!event.forceRefresh && event.userResponseType == UserResponseType.user) {
       final cachedUser = _userRepository.getCurrentUser();
       if (cachedUser != null) {
         emit(ProfileLoaded(cachedUser));
@@ -83,7 +85,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       (failure) {
         if (failure is UnauthorizedFailure) {
           emit(AuthLogoutState());
-        } else {
+        } else if (!event.silent || state is! ProfileLoaded) {
           emit(ProfileFailure(failure));
         }
       },
