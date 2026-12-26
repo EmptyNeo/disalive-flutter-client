@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Камера нужна для видеозвонков.</string>
+	<string>Камера нужна для видеозвонков и сканирования QR-кодов.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Микрофон нужен для голосовых звонков.</string>
 	<key>CFBundleDisplayName</key>

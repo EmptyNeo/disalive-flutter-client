@@ -19,6 +19,7 @@ import 'package:disalive/domain/models/ui/media_position.dart';
 import 'package:disalive/domain/repositories/members_repository.dart';
 import 'package:disalive/domain/repositories/message_pin_repository.dart';
 import 'package:disalive/domain/services/determining_context_service.dart';
+import 'package:disalive/presentation/bloc/theme/theme_cubit.dart';
 import 'package:disalive/presentation/features/chat/bloc/chat_bloc.dart';
 import 'package:disalive/presentation/features/chat/screens/forward_message_screen.dart';
 import 'package:disalive/presentation/features/complaints/complaint_screen.dart';
@@ -40,6 +41,7 @@ import 'package:disalive/presentation/widgets/error_state_view.dart';
 import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 import 'package:disalive/presentation/widgets/winter/winter_frost_decorator.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 const double _kLoadMoreThreshold = 100;
@@ -1069,6 +1071,11 @@ class MessagesListState extends State<MessagesList> {
                   onTap: widget.chat.isService || state.isSelecting
                       ? null
                       : () => _showMessageActions(message),
+                  onDoubleTap: _resolveDoubleTapHandler(
+                    context,
+                    message,
+                    isSelecting: state.isSelecting,
+                  ),
                   onLongPress: widget.chat.isService || state.isSelecting
                       ? null
                       : () => _showMessageActions(message),
@@ -1595,6 +1602,68 @@ class MessagesListState extends State<MessagesList> {
       initialPosition: position,
       sourceRect: sourceRect,
     );
+  }
+
+  VoidCallback? _resolveDoubleTapHandler(
+    BuildContext context,
+    Message message, {
+    required bool isSelecting,
+  }) {
+    if (!widget.canReact ||
+        widget.chat.isService ||
+        isSelecting ||
+        message.id == null) {
+      return null;
+    }
+    try {
+      final themeState = context.watch<ThemeCubit>().state;
+      final reaction = themeState.doubleTapReaction.trim();
+      if (!themeState.doubleTapReactionEnabled || reaction.isEmpty) {
+        return null;
+      }
+      return () => _onDoubleTapReaction(message, reaction);
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  void _onDoubleTapReaction(Message message, String nameReaction) {
+    if (!widget.canReact) return;
+    final chatId = widget.chat.id;
+    final entity = _currentEntityKey();
+    final entityId = entity?.entityId;
+    final entityType = entity?.entityType;
+    final messageId = message.id;
+    if (entityId == null || entityType == null || messageId == null) {
+      return;
+    }
+
+    HapticFeedback.lightImpact();
+
+    widget.messageBloc.add(
+      ToggleReaction(
+        chatId: chatId,
+        entityId: entityId,
+        entityType: entityType,
+        messageId: messageId,
+        nameReaction: nameReaction,
+      ),
+    );
+
+    final alreadyReacted =
+        message.reactions?.any(
+          (r) => r.nameReaction == nameReaction && r.hasReaction,
+        ) ??
+        false;
+    if (!alreadyReacted) {
+      try {
+        context.read<PreferredReactionsBloc>().add(
+          UpsertPreferredReaction(nameReaction: nameReaction),
+        );
+      } on ProviderNotFoundException {
+        // Optional in isolated widget tests.
+      }
+    }
   }
 
   void onToggleReaction(Message message, ReactionMessage reaction) {

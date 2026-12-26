@@ -10,6 +10,9 @@ class SettingsRepositoryImpl implements SettingsRepository {
   static const String _keyVoiceHintShown = 'voice_hint_shown';
   static const String _keyThemeMode = 'theme_mode';
   static const String _keyWinterEffectsEnabled = 'winter_effects_enabled';
+  static const String _keyDoubleTapReactionEnabled =
+      'double_tap_reaction_enabled';
+  static const String _keyDoubleTapReaction = 'double_tap_reaction';
 
   SettingsRepositoryImpl(this._preferences);
 
@@ -22,11 +25,20 @@ class SettingsRepositoryImpl implements SettingsRepository {
       );
       final winterEffectsEnabled =
           _preferences.getBool(_keyWinterEffectsEnabled) ?? true;
+      final doubleTapReactionEnabled =
+          _preferences.getBool(_keyDoubleTapReactionEnabled) ?? true;
+      final rawReaction = _preferences.getString(_keyDoubleTapReaction)?.trim();
+      final doubleTapReaction =
+          (rawReaction != null && rawReaction.isNotEmpty)
+          ? rawReaction
+          : AppSettings.defaultDoubleTapReaction;
       return Right(
         AppSettings(
           isVoiceHintShown: isShown,
           themeMode: themeMode,
           winterEffectsEnabled: winterEffectsEnabled,
+          doubleTapReactionEnabled: doubleTapReactionEnabled,
+          doubleTapReaction: doubleTapReaction,
         ),
       );
     } catch (e) {
@@ -42,6 +54,14 @@ class SettingsRepositoryImpl implements SettingsRepository {
       await _preferences.setBool(
         _keyWinterEffectsEnabled,
         settings.winterEffectsEnabled,
+      );
+      await _preferences.setBool(
+        _keyDoubleTapReactionEnabled,
+        settings.doubleTapReactionEnabled,
+      );
+      await _preferences.setString(
+        _keyDoubleTapReaction,
+        settings.doubleTapReaction,
       );
       return const Right(null);
     } catch (e) {

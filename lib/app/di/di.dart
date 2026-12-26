@@ -32,6 +32,7 @@ import 'package:disalive/data/repositories/preferred_emojis_repository_impl.dart
 import 'package:disalive/data/repositories/preferred_reactions_repository_impl.dart';
 import 'package:disalive/data/repositories/profile_comments_repository_impl.dart';
 import 'package:disalive/data/repositories/profile_comment_likes_repository_impl.dart';
+import 'package:disalive/data/repositories/qr_login_repository_impl.dart';
 import 'package:disalive/data/repositories/reactions_repository_impl.dart';
 import 'package:disalive/data/repositories/requests_repository_impl.dart';
 import 'package:disalive/data/repositories/role_member_repository_impl.dart';
@@ -75,6 +76,7 @@ import 'package:disalive/domain/repositories/preferred_emojis_repository.dart';
 import 'package:disalive/domain/repositories/preferred_reactions_repository.dart';
 import 'package:disalive/domain/repositories/profile_comments_repository.dart';
 import 'package:disalive/domain/repositories/profile_comment_likes_repository.dart';
+import 'package:disalive/domain/repositories/qr_login_repository.dart';
 import 'package:disalive/domain/repositories/reactions_repository.dart';
 import 'package:disalive/domain/repositories/requests_repository.dart';
 import 'package:disalive/domain/repositories/role_member_repository.dart';
@@ -117,6 +119,7 @@ import 'package:disalive/presentation/features/message/bloc/message_bloc.dart';
 import 'package:disalive/presentation/features/profile/bloc/avatar_decorations_bloc.dart';
 import 'package:disalive/presentation/features/profile/bloc/profile_bloc.dart';
 import 'package:disalive/presentation/features/profile/bloc/profile_comments_bloc.dart';
+import 'package:disalive/presentation/features/qr_login/bloc/qr_login_bloc.dart';
 import 'package:disalive/presentation/features/reactions/bloc/preferred_reactions_bloc.dart';
 import 'package:disalive/presentation/features/reactions/bloc/reaction_details_bloc.dart';
 import 'package:disalive/presentation/features/register/bloc/register_bloc.dart';
@@ -262,6 +265,9 @@ Future<void> setupDependencies() async {
   sl.registerLazySingleton<ServerEventRepository>(
     () => ServerEventRepositoryImpl(sl<HttpClientService>()),
   );
+  sl.registerLazySingleton<QrLoginRepository>(
+    () => QrLoginRepositoryImpl(sl<HttpClientService>()),
+  );
 
   // BLoC
   sl.registerFactory<AuthBloc>(() => AuthBloc(sl(), sl()));
@@ -337,5 +343,8 @@ Future<void> setupDependencies() async {
       sl<ConnectionsRepository>(),
       oauthBus: sl<ConnectionsOAuthBus>(),
     ),
+  );
+  sl.registerFactory<QrLoginBloc>(
+    () => QrLoginBloc(sl<QrLoginRepository>()),
   );
 }

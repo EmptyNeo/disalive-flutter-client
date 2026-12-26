@@ -35,6 +35,7 @@ class MessageItem extends StatelessWidget {
   final bool showSender;
   final VoidCallback? onLongPress;
   final VoidCallback? onTap;
+  final VoidCallback? onDoubleTap;
   final bool showTime;
   final MessageTailDirection tailDirection;
   final bool showAvatar;
@@ -63,6 +64,7 @@ class MessageItem extends StatelessWidget {
     this.showSender = false,
     this.onLongPress,
     this.onTap,
+    this.onDoubleTap,
     this.showTime = true,
     this.tailDirection = MessageTailDirection.none,
     this.showAvatar = true,
@@ -163,6 +165,7 @@ class MessageItem extends StatelessWidget {
     return GestureDetector(
       onLongPress: onLongPress,
       onTap: onTap,
+      onDoubleTap: onDoubleTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
         child: Row(

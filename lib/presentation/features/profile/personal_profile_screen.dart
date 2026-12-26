@@ -101,7 +101,9 @@ class PersonalProfileScreen extends StatelessWidget {
 
               // 🎯 2. КОНТЕНТ С ОРИГИНАЛЬНЫМ ПОЗИЦИОНИРОВАНИЕМ (как ты просил)
               CustomScrollView(
-                physics: const BouncingScrollPhysics(),
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
                 slivers: [
                   SliverToBoxAdapter(
                     child: Stack(
@@ -293,6 +295,11 @@ class PersonalProfileScreen extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: MediaQuery.paddingOf(context).bottom + 96,
                     ),
                   ),
                 ],

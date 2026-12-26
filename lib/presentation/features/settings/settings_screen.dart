@@ -6,9 +6,11 @@ import 'package:disalive/presentation/bloc/theme/theme_state.dart'; // 🎯 До
 import 'package:disalive/presentation/features/connections/connections_settings_screen.dart';
 import 'package:disalive/presentation/features/profile/bloc/profile_bloc.dart';
 import 'package:disalive/presentation/features/profile/edit_profile_screen.dart';
+import 'package:disalive/presentation/features/qr_login/qr_login_scanner_screen.dart';
 import 'package:disalive/presentation/features/settings/screens/boosty_settings_screen.dart';
 import 'package:disalive/presentation/features/settings/screens/notification_settings_screen.dart';
 import 'package:disalive/presentation/features/settings/screens/privacy_settings_screen.dart';
+import 'package:disalive/presentation/features/settings/screens/reaction_settings_screen.dart';
 import 'package:disalive/presentation/features/settings/screens/sessions_settings_screen.dart';
 import 'package:disalive/presentation/features/settings/screens/security_settings_screen.dart';
 import 'package:disalive/presentation/features/settings/screens/theme_settings_screen.dart';
@@ -141,11 +143,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
 
                               _buildNavigationTile(
+                                icon: CupertinoIcons.qrcode_viewfinder,
+                                title: 'Сканировать QR-код',
+                                subtitle:
+                                    'Вход в веб- или десктоп-версию Disalive',
+                                onTap: () {
+                                  QrLoginScannerScreen.open(context);
+                                },
+                              ),
+
+                              const SliverToBoxAdapter(
+                                child: SizedBox(height: 4),
+                              ),
+
+                              _buildNavigationTile(
                                 icon: CupertinoIcons.paintbrush_fill,
                                 title: 'Тема оформления',
                                 subtitle: 'Светлая, тёмная или системная',
                                 onTap: () {
                                   ThemeSettingsScreen.open(context);
+                                },
+                              ),
+                              const SliverToBoxAdapter(
+                                child: SizedBox(height: 4),
+                              ),
+                              _buildNavigationTile(
+                                icon: CupertinoIcons.heart_fill,
+                                title: 'Быстрая реакция',
+                                subtitle: themeState.doubleTapReactionEnabled
+                                    ? 'Двойное нажатие на сообщение'
+                                    : 'Выключена',
+                                onTap: () {
+                                  ReactionSettingsScreen.open(context);
                                 },
                               ),
                               const SliverToBoxAdapter(

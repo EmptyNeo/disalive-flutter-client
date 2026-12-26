@@ -1303,3 +1303,20 @@
 - В `UserProfileScreen` (`lib/presentation/features/profile/user_profile_screen.dart`) и `DmListArea` (`lib/presentation/features/dm_sidebar/widgets/dm_list_area.dart`) для аккаунтов с `isBot == true` жалоба отправляется с `ComplaintType.bot` и `useTargetUser: true`.
 - В каталог публичных ботов `BotDiscoverySidebar` (`lib/presentation/features/bots/bot_discovery_sidebar.dart`) добавлено меню действий (`ActionBottomSheet`, через кнопку `CupertinoIcons.ellipsis` в полной карточке и `onLongPress` на карточке) с пунктом «Пожаловаться на бота», открывающим `ComplaintScreen` с `type: ComplaintType.bot` и `targetId: bot.id` (`target_bot`).
 - Проверка: добавлен тест в `test/complaint_submission_test.dart` на оба варианта (`target_bot` и `target_user`); `flutter analyze` по 8 файлам — 0 замечаний; `flutter test test/complaint_submission_test.dart test/bot_discovery_test.dart` — 6/6 прошли.
+
+
+## 2026-12-21 — вход в веб/десктоп по QR-коду
+
+- Подключён пакет `mobile_scanner: ^7.5.1` (`pubspec.yaml`); разрешение `CAMERA` уже присутствует в `AndroidManifest.xml`, в `ios/Runner/Info.plist` обновлено описание `NSCameraUsageDescription`.
+- Добавлены `QrLoginUriParser` (проверка `disalive://qr-login?token=<64-hex>`), модели `QrLoginDevice` и `QrLoginScanResult` (`lib/domain/models/qr_login.dart`), интерфейс `QrLoginRepository` и реализация `QrLoginRepositoryImpl` (`POST /v1/auth/qr.php`, действия `scan`, `confirm`, `cancel` с авторизацией через `HttpClientService`), а также `QrLoginBloc` (`lib/presentation/features/qr_login/bloc/`). Регистрация в `lib/app/di/di.dart`.
+- Реализованы экран сканера `QrLoginScannerScreen` (карточка со скруглением `SwipeToDismissRoute`, запрос/обработка отказа доступа к камере с переходом в настройки через `PermissionRepository`, пауза камеры при распознавании, рамка прицела, фонарик, обработка невалидного QR с кнопкой «Сканировать снова») и модальная шторка подтверждения `QrLoginConfirmSheet` («Вход в Disalive», предупреждение, устройство и IP, кнопки «Да, войти» / «Отмена», fire-and-forget `action=cancel` при закрытии кнопкой «Назад»).
+- В `SettingsScreen` (`lib/presentation/features/settings/settings_screen.dart`) рядом с «Активные сессии» добавлен пункт «Сканировать QR-код».
+- Проверка: `flutter analyze` по 7 новым/изменённым файлам — 0 замечаний; `flutter test test/qr_login_test.dart` — 4/4 прошли.
+
+
+## 2026-12-23 — быстрая реакция на сообщение по двойному нажатию
+
+- В `AppSettings` (`lib/domain/models/app_settings.dart`), `SettingsRepositoryImpl` (`lib/data/repositories/setting_repository_impl.dart`), `ThemeState` и `ThemeCubit` добавлены локальные настройки `doubleTapReactionEnabled` (по умолчанию `true`) и `doubleTapReaction` (по умолчанию `':heart:'`), сохраняемые в `SharedPreferences`. В `ThemeCubit.setTheme` переход на `settings.copyWith(...)` гарантирует сохранность всех настроек при смене темы.
+- В `MessageItem` (`lib/presentation/features/message/message_item.dart`) добавлен коллбэк `onDoubleTap`; в `MessagesList` (`lib/presentation/features/chat/widgets/messages_list.dart`) при включённой настройке двойное нажатие отправляет `ToggleReaction` с выбранной реакцией, обновляет `PreferredReactionsBloc` и даёт лёгкий хаптик-отклик. Когда настройка выключена, `onDoubleTap` не передаётся (обычный тап срабатывает без задержки).
+- Добавлен экран настроек `ReactionSettingsScreen` (`lib/presentation/features/settings/screens/reaction_settings_screen.dart`) с переключателем «Реакция по двойному нажатию», карточкой текущей реакции с выбором любого эмодзи через `ReactionBottomSheet` и сеткой популярных реакций. Пункт «Быстрая реакция» добавлен в `SettingsScreen`.
+- Проверка: `flutter test test/double_tap_reaction_test.dart` — 3/3 прошли; `flutter analyze --no-pub` по всем 9 файлам.

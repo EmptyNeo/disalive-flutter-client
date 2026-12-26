@@ -3,7 +3,6 @@ import 'package:disalive/presentation/bloc/theme/theme_state.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:disalive/app/theme/app_theme.dart';
-import 'package:disalive/domain/models/app_settings.dart';
 import 'package:disalive/domain/repositories/setting_repository.dart';
 import 'package:disalive/domain/enums/app_theme_mode.dart';
 import 'package:flutter/foundation.dart';
@@ -47,6 +46,8 @@ class ThemeCubit extends Cubit<ThemeState> {
           settings.themeMode,
           isDark,
           winterEffectsEnabled: settings.winterEffectsEnabled,
+          doubleTapReactionEnabled: settings.doubleTapReactionEnabled,
+          doubleTapReaction: settings.doubleTapReaction,
         );
       },
     );
@@ -69,14 +70,12 @@ class ThemeCubit extends Cubit<ThemeState> {
         newMode,
         isDark,
         winterEffectsEnabled: settings.winterEffectsEnabled,
+        doubleTapReactionEnabled: settings.doubleTapReactionEnabled,
+        doubleTapReaction: settings.doubleTapReaction,
       );
 
       final result = await _settingsRepository.saveSettings(
-        AppSettings(
-          themeMode: newMode,
-          isVoiceHintShown: settings.isVoiceHintShown,
-          winterEffectsEnabled: settings.winterEffectsEnabled,
-        ),
+        settings.copyWith(themeMode: newMode),
       );
 
       result.fold(
@@ -96,10 +95,34 @@ class ThemeCubit extends Cubit<ThemeState> {
     });
   }
 
+  Future<void> setDoubleTapReactionEnabled(bool enabled) async {
+    emit(state.copyWith(doubleTapReactionEnabled: enabled));
+    final settingsResult = await _settingsRepository.getSettings();
+    await settingsResult.fold((_) async {}, (settings) async {
+      await _settingsRepository.saveSettings(
+        settings.copyWith(doubleTapReactionEnabled: enabled),
+      );
+    });
+  }
+
+  Future<void> setDoubleTapReaction(String reactionToken) async {
+    final trimmed = reactionToken.trim();
+    if (trimmed.isEmpty) return;
+    emit(state.copyWith(doubleTapReaction: trimmed));
+    final settingsResult = await _settingsRepository.getSettings();
+    await settingsResult.fold((_) async {}, (settings) async {
+      await _settingsRepository.saveSettings(
+        settings.copyWith(doubleTapReaction: trimmed),
+      );
+    });
+  }
+
   void _applyTheme(
     AppThemeMode mode,
     bool isDark, {
     required bool winterEffectsEnabled,
+    bool? doubleTapReactionEnabled,
+    String? doubleTapReaction,
   }) {
     AppColors.setThemeMode(
       isDark,
@@ -134,6 +157,9 @@ class ThemeCubit extends Cubit<ThemeState> {
         themeData: theme,
         themeMode: mode,
         winterEffectsEnabled: winterEffectsEnabled,
+        doubleTapReactionEnabled:
+            doubleTapReactionEnabled ?? state.doubleTapReactionEnabled,
+        doubleTapReaction: doubleTapReaction ?? state.doubleTapReaction,
       ),
     );
   }
