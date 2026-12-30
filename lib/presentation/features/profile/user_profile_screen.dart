@@ -415,9 +415,14 @@ class _UserProfileViewState extends State<_UserProfileView> {
         !_acceptedFriend &&
         (request != null || user.canSendMeRequest != false);
     final showAddBotAction =
-        !isSelf && user.isBot && username != null && username.isNotEmpty;
-    final showChatAction = !isSelf && user.personalChatId != null;
-    if (isSelf || user.id == null) return null;
+        !isSelf &&
+        !user.isDeleted &&
+        user.isBot &&
+        username != null &&
+        username.isNotEmpty;
+    final showChatAction =
+        !isSelf && !user.isDeleted && user.personalChatId != null;
+    if (isSelf || user.id == null || user.isDeleted) return null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

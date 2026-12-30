@@ -26,6 +26,12 @@ class AccountBannedFailure extends Failure {
   const AccountBannedFailure(super.message);
 }
 
+class AccountDeletedFailure extends Failure {
+  const AccountDeletedFailure(super.message, {this.code});
+
+  final String? code;
+}
+
 class EntityBannedFailure extends Failure {
   const EntityBannedFailure(super.message, {this.reason, this.expiresAt});
 

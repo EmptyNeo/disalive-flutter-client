@@ -8,6 +8,7 @@ import 'package:disalive/presentation/features/profile/bloc/profile_bloc.dart';
 import 'package:disalive/presentation/features/profile/edit_profile_screen.dart';
 import 'package:disalive/presentation/features/qr_login/qr_login_scanner_screen.dart';
 import 'package:disalive/presentation/features/settings/screens/boosty_settings_screen.dart';
+import 'package:disalive/presentation/features/settings/screens/delete_account_screen.dart';
 import 'package:disalive/presentation/features/settings/screens/notification_settings_screen.dart';
 import 'package:disalive/presentation/features/settings/screens/privacy_settings_screen.dart';
 import 'package:disalive/presentation/features/settings/screens/reaction_settings_screen.dart';
@@ -258,6 +259,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 title: 'Выйти из аккаунта',
                                 onTap: () {
                                   _showLogoutConfirmation(context);
+                                },
+                              ),
+
+                              const SliverToBoxAdapter(
+                                child: SizedBox(height: 18),
+                              ),
+
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    18,
+                                    0,
+                                    18,
+                                    6,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'УДАЛЕНИЕ УЧЁТНОЙ ЗАПИСИ',
+                                        style: AppText.lowTextStyle.copyWith(
+                                          color: AppColors.greyple,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 0.6,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'После запроса у вас будет 7 дней на восстановление. Затем профиль станет «Удалённым аккаунтом».',
+                                        style: AppText.lowTextStyle.copyWith(
+                                          color: AppColors.greyple,
+                                          fontSize: 12,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+
+                              _buildDestructiveTile(
+                                icon: CupertinoIcons.trash_fill,
+                                title: 'Удалить аккаунт',
+                                onTap: () {
+                                  DeleteAccountScreen.open(context);
                                 },
                               ),
 

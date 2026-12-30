@@ -89,7 +89,8 @@ class DirectProfileScreenState extends State<DirectProfileScreen> {
                             isSoloChat: widget.chat.isSoloChat ?? false,
                             chatId: _chat.id,
                             actions:
-                                _chat.user!.isBot &&
+                                !_chat.user!.isDeleted &&
+                                    _chat.user!.isBot &&
                                     _chat.user!.username?.isNotEmpty == true
                                 ? CupertinoButton(
                                     padding: const EdgeInsets.symmetric(

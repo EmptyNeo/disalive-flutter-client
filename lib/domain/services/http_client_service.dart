@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:dartz/dartz.dart';
 import 'package:disalive/data/network/domain.dart';
@@ -14,6 +15,13 @@ import 'package:flutter/foundation.dart'; // Для kIsWeb, если нужно
 class HttpClientService {
   final http.Client _client;
   final SecureStorageService _secureStorage;
+  final StreamController<String> _accountInvalidatedController =
+      StreamController<String>.broadcast();
+
+  /// Emits an error message when any authenticated request receives HTTP 403
+  /// with `ACCOUNT_DELETED` or `ACCOUNT_PENDING_DELETION`.
+  Stream<String> get accountInvalidatedStream =>
+      _accountInvalidatedController.stream;
 
   HttpClientService({
     http.Client? client,
@@ -28,6 +36,7 @@ class HttpClientService {
     required T Function(dynamic json) fromJson,
     ApiType apiType = ApiType.v1,
     bool requireAuth = true,
+    bool includeResponseMessage = false,
     Map<String, String>? headers,
   }) async {
     try {
@@ -47,6 +56,7 @@ class HttpClientService {
         fromJson: fromJson,
         endpoint: endpoint,
         requireAuth: requireAuth,
+        includeResponseMessage: includeResponseMessage,
       );
     } catch (_) {
       return const Left(NetworkFailure());
@@ -296,11 +306,24 @@ class HttpClientService {
             : 'Ошибка запроса (HTTP ${response.statusCode})';
 
         final responseData = jsonResponse['data'];
+        final rawErrors = jsonResponse['errors'];
+        final errorsCode = rawErrors is Map ? rawErrors['code'] : null;
         final code =
             jsonResponse['code'] ??
+            errorsCode ??
             (responseData is Map ? responseData['code'] : null);
         if (response.statusCode == 403 && code == 'ACCOUNT_BANNED') {
           return Left(AccountBannedFailure(error));
+        }
+        if (response.statusCode == 403 &&
+            (code == 'ACCOUNT_DELETED' || code == 'ACCOUNT_PENDING_DELETION')) {
+          if (requireAuth && !_accountInvalidatedController.isClosed) {
+            _accountInvalidatedController.add(error);
+          }
+          return Left(AccountDeletedFailure(error, code: code?.toString()));
+        }
+        if (response.statusCode == 410 && code == 'ACCOUNT_DELETED') {
+          return Left(AccountDeletedFailure(error, code: code?.toString()));
         }
         if (response.statusCode == 403 && code == 'BANNED') {
           final details = responseData is Map ? responseData : jsonResponse;
@@ -446,6 +469,7 @@ class HttpClientService {
   }
 
   void dispose() {
+    _accountInvalidatedController.close();
     _client.close();
   }
 

@@ -13,7 +13,9 @@ import 'package:disalive/domain/repositories/channel_server_repository.dart';
 import 'package:disalive/domain/repositories/server_repository.dart';
 import 'package:disalive/presentation/features/server/bloc/servers_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:disalive/data/network/cert_http_overrides.dart';
 import 'package:disalive/domain/services/crop_to_circle.dart';
+import 'package:disalive/domain/services/push_reply_service.dart';
 import 'package:disalive/presentation/features/chat/chat_screen.dart';
 import 'package:disalive/presentation/features/calls/call_screen.dart';
 import 'package:disalive/presentation/features/home/home_screen.dart';
@@ -31,11 +33,28 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart'
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
   debugPrint("🔔 Firebase поймал пуш в фоне: ${message.messageId}");
+
+  // Для data-only пушей показываем локальное уведомление с кнопкой «Ответить»
+  if (message.notification == null &&
+      (message.data['title'] != null || message.data['body'] != null)) {
+    await PushNotificationService().showFromBackground(message);
+  }
+}
+
+@pragma('vm:entry-point')
+Future<void> notificationTapBackground(NotificationResponse response) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await CertHttpOverrides.init();
+  await PushNotificationService.handleReplyAction(response);
 }
 
 class PushNotificationService {
+  static const String replyActionId = 'reply_message';
+  static const String messageCategoryId = 'disalive_message_category';
+
   static final PushNotificationService _instance =
       PushNotificationService._internal();
 
@@ -74,8 +93,22 @@ class PushNotificationService {
     );
 
     const androidSettings = AndroidInitializationSettings('ic_notification');
-    const iosSettings = DarwinInitializationSettings();
-    const settings = InitializationSettings(
+    final iosSettings = DarwinInitializationSettings(
+      notificationCategories: [
+        DarwinNotificationCategory(
+          messageCategoryId,
+          actions: [
+            DarwinNotificationAction.text(
+              replyActionId,
+              'Ответить',
+              buttonTitle: 'Отправить',
+              placeholder: 'Сообщение...',
+            ),
+          ],
+        ),
+      ],
+    );
+    final settings = InitializationSettings(
       android: androidSettings,
       iOS: iosSettings,
     );
@@ -83,6 +116,10 @@ class PushNotificationService {
     await _localNotifications.initialize(
       settings,
       onDidReceiveNotificationResponse: (NotificationResponse response) {
+        if (response.actionId == replyActionId) {
+          handleReplyAction(response);
+          return;
+        }
         debugPrint(
           '➡️ Клик по уведомлению (Foreground). Payload: ${response.payload}',
         );
@@ -95,6 +132,7 @@ class PushNotificationService {
           }
         }
       },
+      onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
     );
 
     final androidPlugin = _localNotifications
@@ -297,12 +335,86 @@ class PushNotificationService {
     await ChatScreen.openServerChannel(context, resolvedChannel, false);
   }
 
+  Future<void> showFromBackground(RemoteMessage message) async {
+    const androidSettings = AndroidInitializationSettings('ic_notification');
+    final iosSettings = DarwinInitializationSettings(
+      notificationCategories: [
+        DarwinNotificationCategory(
+          messageCategoryId,
+          actions: [
+            DarwinNotificationAction.text(
+              replyActionId,
+              'Ответить',
+              buttonTitle: 'Отправить',
+              placeholder: 'Сообщение...',
+            ),
+          ],
+        ),
+      ],
+    );
+    await _localNotifications.initialize(
+      InitializationSettings(android: androidSettings, iOS: iosSettings),
+      onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
+    );
+    await _showNotification(message);
+  }
+
+  static Future<void> handleReplyAction(NotificationResponse response) async {
+    if (response.actionId != replyActionId) return;
+    final replyText = response.input?.trim();
+    if (replyText == null || replyText.isEmpty) return;
+
+    final payloadData = PushReplyService.decodePayload(response.payload);
+    if (payloadData == null) return;
+
+    final notificationId =
+        response.id ?? PushReplyService.notificationIdForData(payloadData);
+    final plugin = FlutterLocalNotificationsPlugin();
+    final service = PushReplyService();
+    final result = await service.sendReply(
+      payloadData: payloadData,
+      text: replyText,
+    );
+
+    await result.fold(
+      (failure) async {
+        debugPrint('❌ Не удалось отправить ответ из уведомления: ${failure.message}');
+        await plugin.show(
+          notificationId,
+          'Не удалось отправить ответ',
+          failure.message,
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'disalive_channel',
+              'Disalive',
+              icon: 'ic_notification',
+              importance: Importance.defaultImportance,
+              priority: Priority.defaultPriority,
+              silent: true,
+            ),
+            iOS: DarwinNotificationDetails(presentAlert: true),
+          ),
+          payload: response.payload,
+        );
+      },
+      (_) async {
+        await plugin.cancel(notificationId);
+      },
+    );
+  }
+
   Future<void> _showNotification(RemoteMessage message) async {
     final notification = message.notification;
-    if (notification == null) return;
+    final title = notification?.title ?? message.data['title']?.toString();
+    final body = notification?.body ?? message.data['body']?.toString();
+    if (title == null && body == null) return;
 
     final String payloadData = jsonEncode(message.data);
-    final String? avatarUrl = message.data['avatarUrl'];
+    final String? avatarUrl = message.data['avatarUrl']?.toString();
+    final bool isReplyable = PushReplyService.isReplyablePayload(message.data);
+    final int notificationId = PushReplyService.notificationIdForData(
+      message.data,
+    );
 
     Uint8List? avatarBytes;
     if (avatarUrl != null && avatarUrl.isNotEmpty) {
@@ -317,20 +429,32 @@ class PushNotificationService {
     }
 
     final Person sender = Person(
-      name: notification.title ?? 'Отправитель',
+      name: title ?? 'Отправитель',
       icon: avatarBytes != null ? ByteArrayAndroidIcon(avatarBytes) : null,
     );
 
     final styleInformation = MessagingStyleInformation(
       sender,
-      conversationTitle: notification.title,
-      messages: [fln.Message(notification.body ?? '', DateTime.now(), sender)],
+      conversationTitle: title,
+      messages: [fln.Message(body ?? '', DateTime.now(), sender)],
     );
 
+    final androidActions = isReplyable
+        ? const <AndroidNotificationAction>[
+            AndroidNotificationAction(
+              replyActionId,
+              'Ответить',
+              showsUserInterface: false,
+              cancelNotification: false,
+              inputs: [AndroidNotificationActionInput(label: 'Ответить...')],
+            ),
+          ]
+        : null;
+
     await _localNotifications.show(
-      DateTime.now().millisecondsSinceEpoch.remainder(100000),
-      notification.title,
-      notification.body,
+      notificationId,
+      title,
+      body,
       NotificationDetails(
         android: AndroidNotificationDetails(
           'disalive_channel',
@@ -343,11 +467,13 @@ class PushNotificationService {
           largeIcon: avatarBytes != null
               ? ByteArrayAndroidBitmap(avatarBytes)
               : null,
+          actions: androidActions,
         ),
-        iOS: const DarwinNotificationDetails(
+        iOS: DarwinNotificationDetails(
           presentAlert: true,
           presentBadge: true,
           presentSound: true,
+          categoryIdentifier: isReplyable ? messageCategoryId : null,
         ),
       ),
       payload: payloadData,

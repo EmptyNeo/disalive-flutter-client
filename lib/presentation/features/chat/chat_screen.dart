@@ -1618,7 +1618,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                                   _currentChat.id,
                                                 ),
                                             isCurrentCall: isCurrentCall,
-                                            onCallTap: _canAccessChannel
+                                            onCallTap:
+                                                _canAccessChannel &&
+                                                    !(_currentChat
+                                                            .isPersonalChat &&
+                                                        (_currentChat
+                                                                .user
+                                                                ?.isDeleted ??
+                                                            false))
                                                 ? _openCall
                                                 : null,
                                             onTap: () =>

@@ -9,15 +9,34 @@ class AuthLoading extends AuthState {}
 
 class AuthTotpVerifying extends AuthState {}
 
+class AuthRestoringAccount extends AuthState {}
+
 class AuthTotpRequired extends AuthState {
   AuthTotpRequired();
+}
+
+class AuthPendingDeletion extends AuthState {
+  final DateTime? deletionScheduledAt;
+  final bool requireTotp;
+
+  AuthPendingDeletion({
+    required this.deletionScheduledAt,
+    required this.requireTotp,
+  });
 }
 
 class AuthAuthenticated extends AuthState {
   final String? keySession;
   final bool accountBanned;
+  final bool restored;
+  final String? message;
 
-  AuthAuthenticated({this.keySession, this.accountBanned = false});
+  AuthAuthenticated({
+    this.keySession,
+    this.accountBanned = false,
+    this.restored = false,
+    this.message,
+  });
 }
 
 class AuthUnauthenticated extends AuthState {}

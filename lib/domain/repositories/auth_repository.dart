@@ -16,5 +16,12 @@ abstract class AuthRepository {
     String? fcmToken,
   );
 
+  Future<Either<Failure, AppLogin>> cancelDeletion({
+    required String email,
+    required String password,
+    String? code,
+    String? fcmToken,
+  });
+
   Future<Either<Failure, bool>> checkAuth();
 }

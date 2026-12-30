@@ -18,6 +18,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<LoginButtonPressed>(_onLoginButtonPressed);
     on<CheckAuthStatus>(_onCheckAuthStatus);
     on<VerifyTotpButtonPressed>(_onVerifyTotpButtonPressed);
+    on<CancelAccountDeletionPressed>(_onCancelAccountDeletionPressed);
     on<AuthLogout>(_onLogout);
   }
 
@@ -38,11 +39,47 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         emit(AuthFailure(error: failure.message));
       },
       (appLogin) {
-        if (appLogin.requireTotp) {
+        if (appLogin.pendingDeletion) {
+          emit(
+            AuthPendingDeletion(
+              deletionScheduledAt: appLogin.deletionScheduledAt,
+              requireTotp: appLogin.requireTotp,
+            ),
+          );
+        } else if (appLogin.requireTotp) {
           emit(AuthTotpRequired());
         } else {
           emit(AuthAuthenticated(accountBanned: appLogin.accountBanned));
         }
+      },
+    );
+  }
+
+  Future<void> _onCancelAccountDeletionPressed(
+    CancelAccountDeletionPressed event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(AuthRestoringAccount());
+
+    final result = await _authRepository.cancelDeletion(
+      email: event.email,
+      password: event.password,
+      code: event.code,
+      fcmToken: event.fcmToken,
+    );
+
+    result.fold(
+      (failure) {
+        emit(AuthFailure(error: failure.message));
+      },
+      (appLogin) {
+        emit(
+          AuthAuthenticated(
+            accountBanned: appLogin.accountBanned,
+            restored: appLogin.restored,
+            message: appLogin.message,
+          ),
+        );
       },
     );
   }

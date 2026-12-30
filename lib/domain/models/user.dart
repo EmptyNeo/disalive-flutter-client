@@ -36,6 +36,7 @@ class UserModel extends Equatable {
   final bool? canSendMeRequest;
   final int? isBanned;
   final bool isBot;
+  final bool isDeleted;
   final String? banExpiresAt;
   final String? complaintsBlockedUntil;
   final bool? isMyFriend;
@@ -90,6 +91,7 @@ class UserModel extends Equatable {
     this.canSendMeRequest,
     this.isBanned,
     this.isBot = false,
+    this.isDeleted = false,
     this.banExpiresAt,
     this.complaintsBlockedUntil,
     this.isMyFriend,
@@ -163,6 +165,7 @@ class UserModel extends Equatable {
       canSendMeRequest: DataParser.parseBool(map['canSendMeRequest']),
       isBanned: DataParser.parseInt(map['isBanned']),
       isBot: DataParser.parseBool(map['isBot']) ?? false,
+      isDeleted: DataParser.parseBool(map['isDeleted']) ?? false,
       banExpiresAt: map['banExpiresAt'],
       complaintsBlockedUntil: map['complaintsBlockedUntil'],
       isMyFriend: DataParser.parseBool(map['isMyFriend']),
@@ -238,6 +241,7 @@ class UserModel extends Equatable {
         'canSendMeRequest': canSendMeRequest ?? false ? 1 : 0,
       if (isBanned != null) 'isBanned': isBanned,
       'isBot': isBot,
+      'isDeleted': isDeleted,
       if (banExpiresAt != null) 'banExpiresAt': banExpiresAt,
       if (complaintsBlockedUntil != null)
         'complaintsBlockedUntil': complaintsBlockedUntil,
@@ -301,6 +305,7 @@ class UserModel extends Equatable {
     bool? canSendMeRequest,
     int? isBanned,
     bool? isBot,
+    bool? isDeleted,
     String? banExpiresAt,
     String? complaintsBlockedUntil,
     bool? isMyFriend,
@@ -357,6 +362,7 @@ class UserModel extends Equatable {
       canSendMeRequest: canSendMeRequest ?? this.canSendMeRequest,
       isBanned: isBanned ?? this.isBanned,
       isBot: isBot ?? this.isBot,
+      isDeleted: isDeleted ?? this.isDeleted,
       banExpiresAt: banExpiresAt ?? this.banExpiresAt,
       complaintsBlockedUntil:
           complaintsBlockedUntil ?? this.complaintsBlockedUntil,
@@ -431,7 +437,14 @@ class UserModel extends Equatable {
 
   String? get avatarDecorationUrl => resolvedAvatarDecoration?.imageUrl;
 
-  String get getDisplayName => displayName ?? 'Пользователь';
+  String get getDisplayName {
+    if (isDeleted) {
+      return (displayName != null && displayName!.trim().isNotEmpty)
+          ? displayName!
+          : 'Удалённый аккаунт';
+    }
+    return displayName ?? 'Пользователь';
+  }
 
   String get getDateRegistration => dateRegistration ?? 'N/A';
 
@@ -448,6 +461,7 @@ class UserModel extends Equatable {
     status,
     dateOfBirth,
     isBot,
+    isDeleted,
     isMyFriend,
     personalChatId,
     friendRequest,

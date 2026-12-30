@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:disalive/app/theme/app_theme.dart';
+import 'package:disalive/domain/models/account_deletion.dart';
 import 'package:disalive/domain/my_router.dart';
 import 'package:disalive/presentation/bloc/auth/auth_bloc.dart';
 import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
@@ -11,12 +12,16 @@ class TotpVerificationScreen extends StatefulWidget {
   final String email;
   final String password;
   final String? fcmToken;
+  final bool restorePendingDeletion;
+  final DateTime? deletionScheduledAt;
 
   const TotpVerificationScreen({
     super.key,
     required this.email,
     required this.password,
     required this.fcmToken,
+    this.restorePendingDeletion = false,
+    this.deletionScheduledAt,
   });
 
   @override
@@ -102,14 +107,25 @@ class _TotpVerificationScreenState extends State<TotpVerificationScreen> {
   void _handleVerify() {
     FocusScope.of(context).unfocus();
     if (_enteredCode.length == 6) {
-      context.read<AuthBloc>().add(
-        VerifyTotpButtonPressed(
-          widget.email,
-          widget.password,
-          _enteredCode,
-          widget.fcmToken,
-        ),
-      );
+      if (widget.restorePendingDeletion) {
+        context.read<AuthBloc>().add(
+          CancelAccountDeletionPressed(
+            email: widget.email,
+            password: widget.password,
+            code: _enteredCode,
+            fcmToken: widget.fcmToken,
+          ),
+        );
+      } else {
+        context.read<AuthBloc>().add(
+          VerifyTotpButtonPressed(
+            widget.email,
+            widget.password,
+            _enteredCode,
+            widget.fcmToken,
+          ),
+        );
+      }
     } else {
       CustomToast.open(context: context, message: 'Введите все 6 цифр');
     }
@@ -128,8 +144,16 @@ class _TotpVerificationScreenState extends State<TotpVerificationScreen> {
           _focusNodes.first.requestFocus();
         } else if (state is AuthAuthenticated) {
           if (!mounted) return;
+          if (state.restored) {
+            CustomToast.open(
+              context: context,
+              icon: CupertinoIcons.checkmark_alt_circle_fill,
+              color: AppColors.green,
+              message: state.message ?? 'Аккаунт успешно восстановлен!',
+            );
+          }
           Navigator.of(context).pushNamedAndRemoveUntil(
-            MyRouter.home, // Или MyRouter.login, если home еще не настроен
+            MyRouter.home,
             (route) => false,
           );
         }
@@ -249,7 +273,9 @@ class _TotpVerificationScreenState extends State<TotpVerificationScreen> {
                                 const SizedBox(height: 24),
 
                                 Text(
-                                  'Двухфакторная аутентификация',
+                                  widget.restorePendingDeletion
+                                      ? 'Восстановление аккаунта'
+                                      : 'Двухфакторная аутентификация',
                                   style: AppText.highTextStyle.copyWith(
                                     color: AppColors.white,
                                     fontSize: 24,
@@ -259,7 +285,9 @@ class _TotpVerificationScreenState extends State<TotpVerificationScreen> {
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  'Введите 6-значный код из вашего приложения-аутентификатора',
+                                  widget.restorePendingDeletion
+                                      ? 'Введите 6-значный код из приложения-аутентификатора — это отменит удаление${widget.deletionScheduledAt != null ? ' (${formatUtcToLocalRussian(widget.deletionScheduledAt!)})' : ''} и восстановит ваш аккаунт'
+                                      : 'Введите 6-значный код из вашего приложения-аутентификатора',
                                   style: AppText.mediumTextStyle.copyWith(
                                     color: AppColors.greyple,
                                     fontSize: 15,
@@ -329,7 +357,8 @@ class _TotpVerificationScreenState extends State<TotpVerificationScreen> {
                                 BlocBuilder<AuthBloc, AuthState>(
                                   builder: (context, state) {
                                     final isVerifying =
-                                        state is AuthTotpVerifying;
+                                        state is AuthTotpVerifying ||
+                                        state is AuthRestoringAccount;
                                     return SizedBox(
                                       width: double.infinity,
                                       child: CupertinoButton.filled(
@@ -346,9 +375,11 @@ class _TotpVerificationScreenState extends State<TotpVerificationScreen> {
                                             ? const CupertinoActivityIndicator(
                                                 color: CupertinoColors.white,
                                               )
-                                            : const Text(
-                                                'Подтвердить',
-                                                style: TextStyle(
+                                            : Text(
+                                                widget.restorePendingDeletion
+                                                    ? 'Восстановить и войти'
+                                                    : 'Подтвердить',
+                                                style: const TextStyle(
                                                   color: CupertinoColors.white,
                                                   fontSize: 16,
                                                   fontWeight: FontWeight.w600,

@@ -29,6 +29,20 @@ class VerifyTotpButtonPressed extends AuthEvent {
   );
 }
 
+class CancelAccountDeletionPressed extends AuthEvent {
+  final String email;
+  final String password;
+  final String? code;
+  final String? fcmToken;
+
+  CancelAccountDeletionPressed({
+    required this.email,
+    required this.password,
+    this.code,
+    this.fcmToken,
+  });
+}
+
 class CheckAuthStatus extends AuthEvent {}
 
 class AuthLogout extends AuthEvent {}

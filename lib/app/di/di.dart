@@ -1,3 +1,4 @@
+import 'package:disalive/data/repositories/account_deletion_repository_impl.dart';
 import 'package:disalive/data/repositories/app_update_repository_impl.dart';
 import 'package:disalive/data/repositories/auth_repository_impl.dart';
 import 'package:disalive/data/repositories/avatar_decoration_repository_impl.dart';
@@ -48,6 +49,7 @@ import 'package:disalive/data/repositories/totp_repository_impl.dart';
 import 'package:disalive/data/repositories/user_repository_impl.dart';
 import 'package:disalive/data/repositories/user_stickers_pack_repository_impl.dart';
 import 'package:disalive/data/repositories/ws_repository_impl.dart';
+import 'package:disalive/domain/repositories/account_deletion_repository.dart';
 import 'package:disalive/domain/repositories/auth_repository.dart';
 import 'package:disalive/domain/repositories/avatar_decoration_repository.dart';
 import 'package:disalive/domain/repositories/category_channel_repository.dart';
@@ -166,6 +168,9 @@ Future<void> setupDependencies() async {
     () => ChatServerRepositoryImpl(sl(), sl()),
   );
   sl.registerLazySingleton<AuthRepository>(() => AuthRepositoryImpl());
+  sl.registerLazySingleton<AccountDeletionRepository>(
+    () => AccountDeletionRepositoryImpl(sl<HttpClientService>()),
+  );
   sl.registerLazySingleton<AvatarDecorationRepository>(
     () => AvatarDecorationRepositoryImpl(sl<HttpClientService>()),
   );

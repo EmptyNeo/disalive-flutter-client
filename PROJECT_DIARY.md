@@ -1320,3 +1320,27 @@
 - В `MessageItem` (`lib/presentation/features/message/message_item.dart`) добавлен коллбэк `onDoubleTap`; в `MessagesList` (`lib/presentation/features/chat/widgets/messages_list.dart`) при включённой настройке двойное нажатие отправляет `ToggleReaction` с выбранной реакцией, обновляет `PreferredReactionsBloc` и даёт лёгкий хаптик-отклик. Когда настройка выключена, `onDoubleTap` не передаётся (обычный тап срабатывает без задержки).
 - Добавлен экран настроек `ReactionSettingsScreen` (`lib/presentation/features/settings/screens/reaction_settings_screen.dart`) с переключателем «Реакция по двойному нажатию», карточкой текущей реакции с выбором любого эмодзи через `ReactionBottomSheet` и сеткой популярных реакций. Пункт «Быстрая реакция» добавлен в `SettingsScreen`.
 - Проверка: `flutter test test/double_tap_reaction_test.dart` — 3/3 прошли; `flutter analyze --no-pub` по всем 9 файлам.
+
+
+## 2026-12-26 — удаление аккаунта (7-дневный период восстановления) и восстановление при входе
+
+- **Domain & Data:**
+  - Добавлены модели `AccountDeletionOwnedServer`, `AccountDeletionStatus`, `AccountDeletionRequestResult`, утилиты `parseUtcDateTime` / `formatUtcToLocalRussian` (`lib/domain/models/account_deletion.dart`), `AccountDeletedFailure` (`lib/domain/failures/failures.dart`), а также интерфейс `AccountDeletionRepository` и реализация `AccountDeletionRepositoryImpl` (`POST /v1/users/delete/status.php`, `POST /v1/mail/send.php` с `type: 'delete-account'`, `POST /v1/users/delete/request.php`), зарегистрированные в `di.dart`.
+  - В `HttpClientService` добавлены `includeResponseMessage` для `postJson`, обработка HTTP `410` (`ACCOUNT_DELETED`) и HTTP `403` (`ACCOUNT_DELETED` / `ACCOUNT_PENDING_DELETION`) с публикацией события в `accountInvalidatedStream` для немедленного разлогина в `HomeScreen`.
+  - В `AppLogin`, `AuthRepository`, `AuthRepositoryImpl` и `AuthBloc` добавлена поддержка `pendingDeletion` (`deletionScheduledAt`, `requireTotp` без сохранения `keySession`) и метода `cancelDeletion` (`POST /v1/users/delete/cancel.php`).
+- **UI:**
+  - Создан экран `DeleteAccountScreen` (`lib/presentation/features/settings/screens/delete_account_screen.dart`) и секция «Удаление учётной записи» в `SettingsScreen`: проверка статуса и блокировка при наличии собственных серверов (`ownedServers` с аватаром и названием), ввод пароля + отправка кода (`totp` / `email`), ввод 6-значного кода, локальный logout, закрытие WebSocket и переход на `LoginScreen` с информационным уведомлением.
+  - В `LoginScreen` и `TotpVerificationScreen` добавлен сценарий восстановления аккаунта при `pendingDeletion == true` (диалог с локализованной датой из UTC, мгновенное восстановление без 2FA или переход к вводу 6-значного кода 2FA для отмены удаления и входа).
+  - В `UserModel` добавлено поле `isDeleted` (default `false`, фолбэк `getDisplayName` → «Удалённый аккаунт»); для удалённых профилей скрыты действия добавления в друзья, чата и звонка в `UserProfileScreen`, `DirectProfileScreen` и `ChatScreen`.
+- **Проверка:** `flutter test test/account_deletion_test.dart test/auth_login_test.dart` — 6/6 прошли; `flutter analyze --no-pub` по новым и изменённым файлам — 0 ошибок.
+
+
+## 2026-12-30 — быстрый ответ на сообщение из пуш-уведомления (Direct Reply)
+
+- Добавлен `PushReplyService` (`lib/domain/services/push_reply_service.dart`): проверяет, поддерживает ли пуш ответ (`new_message`, `server_message`, `new_server_message` с `chatId`), генерирует стабильный `notificationId` по `chatId`, определяет `entityId`/`entityType` (включая дозапрос `serverId` по `channelId`, если не пришёл в payload) и отправляет ответ в `POST /v1/messages/create.php` как из основного изолята, так и из фонового.
+- В `PushNotificationService` (`lib/domain/services/push_notification_service.dart`) добавлены:
+  - кнопка `AndroidNotificationAction('reply_message', 'Ответить', showsUserInterface: false, cancelNotification: false, inputs: [AndroidNotificationActionInput(label: 'Ответить...')])`;
+  - категория iOS `DarwinNotificationCategory` с `DarwinNotificationAction.text`;
+  - фоновый обработчик `@pragma('vm:entry-point') notificationTapBackground` (с `CertHttpOverrides.init()`) и `handleReplyAction` (отправляет сообщение, при успехе закрывает уведомление `cancel(notificationId)`, при ошибке показывает тихое уведомление об ошибке);
+  - показ локального уведомления с кнопкой «Ответить» для data-only пушей в `firebaseMessagingBackgroundHandler`.
+- Проверка: `flutter test --no-pub test/push_reply_service_test.dart test/push_message_target_test.dart` — 4/4 прошли; `flutter analyze --no-pub` — 0 замечаний.

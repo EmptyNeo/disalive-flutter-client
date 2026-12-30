@@ -1,26 +1,32 @@
 // lib/presentation/screens/login_screen.dart
 import 'dart:ui';
 import 'package:disalive/app/theme/app_theme.dart';
+import 'package:disalive/domain/models/account_deletion.dart';
 import 'package:disalive/domain/my_router.dart';
 import 'package:disalive/domain/services/push_notification_service.dart';
 import 'package:disalive/presentation/bloc/auth/auth_bloc.dart';
 import 'package:disalive/presentation/features/register/register_screen.dart';
 import 'package:disalive/presentation/features/reset/reset_password_screen.dart';
 import 'package:disalive/presentation/features/verify/totp_verification_screen.dart';
+import 'package:disalive/presentation/widgets/modals/confirmation_modal.dart';
 import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final String? notice;
+
+  const LoginScreen({super.key, this.notice});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 
-  static void routeToMe(BuildContext context) {
-    Navigator.of(
-      context,
-    ).pushNamedAndRemoveUntil(MyRouter.login, (route) => false);
+  static void routeToMe(BuildContext context, {String? notice}) {
+    Navigator.of(context).pushNamedAndRemoveUntil(
+      MyRouter.login,
+      (route) => false,
+      arguments: notice,
+    );
   }
 }
 
@@ -34,6 +40,64 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
 
   String? _currentFcmToken;
+  bool _pendingDialogOpen = false;
+  bool _noticeShown = false;
+
+  String? _resolveNotice(BuildContext context) {
+    final arg = ModalRoute.of(context)?.settings.arguments;
+    if (arg is String && arg.trim().isNotEmpty) return arg.trim();
+    final direct = widget.notice?.trim();
+    return (direct != null && direct.isNotEmpty) ? direct : null;
+  }
+
+  Future<void> _showPendingDeletionDialog(AuthPendingDeletion state) async {
+    if (_pendingDialogOpen || !mounted) return;
+    _pendingDialogOpen = true;
+    final scheduledText = state.deletionScheduledAt != null
+        ? 'Окончательное удаление запланировано на ${formatUtcToLocalRussian(state.deletionScheduledAt!)}.'
+        : 'Аккаунт находится в 7-дневном периоде ожидания удаления.';
+    final description = state.requireTotp
+        ? '$scheduledText\n\nЧтобы отменить удаление и войти, потребуется подтвердить вход кодом 2FA.'
+        : '$scheduledText\n\nВы можете отменить удаление и сразу вернуться в аккаунт.';
+
+    final confirm = await showConfirmationDialog(
+      context,
+      title: 'Аккаунт запланирован к удалению',
+      description: description,
+      confirmText: state.requireTotp
+          ? 'Ввести код 2FA'
+          : 'Восстановить и войти',
+      cancelText: 'Отмена',
+      icon: CupertinoIcons.arrow_counterclockwise_circle_fill,
+    );
+    _pendingDialogOpen = false;
+    if (confirm != true || !mounted) return;
+
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+
+    if (state.requireTotp) {
+      Navigator.of(context).push(
+        CupertinoPageRoute(
+          builder: (context) => TotpVerificationScreen(
+            email: email,
+            password: password,
+            fcmToken: _currentFcmToken,
+            restorePendingDeletion: true,
+            deletionScheduledAt: state.deletionScheduledAt,
+          ),
+        ),
+      );
+    } else {
+      context.read<AuthBloc>().add(
+        CancelAccountDeletionPressed(
+          email: email,
+          password: password,
+          fcmToken: _currentFcmToken,
+        ),
+      );
+    }
+  }
 
   bool get _credentialsValid {
     final email = _emailController.text.trim();
@@ -133,11 +197,26 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDarkMode();
+    final notice = _resolveNotice(context);
+    if (notice != null && !_noticeShown) {
+      _noticeShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        CustomToast.open(
+          context: context,
+          icon: CupertinoIcons.info_circle_fill,
+          color: AppColors.blurple,
+          message: notice,
+        );
+      });
+    }
 
     return BlocConsumer<AuthBloc, AuthState>(
       listener: (context, state) {
         if (state is AuthFailure) {
           CustomToast.open(context: context, message: state.error);
+        } else if (state is AuthPendingDeletion) {
+          _showPendingDeletionDialog(state);
         } else if (state is AuthTotpRequired) {
           final email = _emailController.text.trim();
           final password = _passwordController.text.trim();
@@ -152,6 +231,14 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           );
         } else if (state is AuthAuthenticated) {
+          if (state.restored) {
+            CustomToast.open(
+              context: context,
+              icon: CupertinoIcons.checkmark_alt_circle_fill,
+              color: AppColors.green,
+              message: state.message ?? 'Аккаунт успешно восстановлен!',
+            );
+          }
           Navigator.of(
             context,
           ).pushNamedAndRemoveUntil(MyRouter.home, (route) => false);
@@ -376,6 +463,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     child: CupertinoButton.filled(
                                       onPressed:
                                           state is AuthLoading ||
+                                              state is AuthRestoringAccount ||
                                               !_credentialsValid
                                           ? null
                                           : _handleLogin,
@@ -385,7 +473,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                       padding:
                                           AppWidgetStyles.primaryButtonPadding,
                                       borderRadius: BorderRadius.circular(12),
-                                      child: state is AuthLoading
+                                      child:
+                                          state is AuthLoading ||
+                                              state is AuthRestoringAccount
                                           ? const CupertinoActivityIndicator(
                                               color: CupertinoColors.white,
                                             )

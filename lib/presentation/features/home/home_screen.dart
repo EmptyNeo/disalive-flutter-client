@@ -35,6 +35,7 @@ import 'package:disalive/domain/repositories/sticker_pack_repository.dart';
 import 'package:disalive/domain/repositories/stickers_repository.dart';
 import 'package:disalive/domain/repositories/user_repository.dart';
 import 'package:disalive/domain/repositories/user_stickers_pack_repository.dart';
+import 'package:disalive/domain/services/http_client_service.dart';
 import 'package:disalive/domain/services/secure_storage_service.dart';
 import 'package:disalive/domain/services/push_notification_service.dart';
 import 'package:disalive/domain/services/emojis_handler.dart';
@@ -74,6 +75,7 @@ import 'package:disalive/presentation/features/stickers/bloc/stickers_pack_bloc.
 import 'package:disalive/presentation/widgets/buttons/glass_icon_button.dart';
 import 'package:disalive/presentation/widgets/error_state_view.dart';
 import 'package:disalive/presentation/widgets/modals/confirmation_modal.dart';
+import 'package:disalive/presentation/widgets/toasts/custom_toast.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -105,6 +107,8 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _banStatusError;
   int _lastHandledResyncNonce = 0;
   bool _wsListenersInitialized = false;
+  StreamSubscription<String>? _accountInvalidatedSub;
+  bool _forcedLogoutHandled = false;
 
   Future<void> _checkBanStatus(BuildContext context) async {
     if (_checkingBanStatus) return;
@@ -226,7 +230,21 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _pageController = PageController(initialPage: _currentIndex);
     CallScreen.exitRevision.addListener(_onCallScreenExited);
+    if (sl.isRegistered<HttpClientService>()) {
+      _accountInvalidatedSub = sl<HttpClientService>().accountInvalidatedStream
+          .listen(_handleAccountInvalidated);
+    }
     unawaited(_loadServerEmojis());
+  }
+
+  void _handleAccountInvalidated(String message) {
+    if (_forcedLogoutHandled || !mounted) return;
+    _forcedLogoutHandled = true;
+    final scope = HomeScreen.scopeContext;
+    if (scope != null && scope.mounted) {
+      scope.read<SessionBloc>().add(LogoutLocally());
+    }
+    CustomToast.open(context: context, message: message);
   }
 
   Future<void> _loadServerEmojis() async {
@@ -244,6 +262,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _accountInvalidatedSub?.cancel();
     CallScreen.exitRevision.removeListener(_onCallScreenExited);
     HomeScreen.scopeContext = null;
     CallPipOverlay.dispose();
