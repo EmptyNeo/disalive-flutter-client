@@ -9,7 +9,9 @@ import 'package:disalive/domain/models/role_member.dart';
 import 'package:disalive/domain/models/ui/action_item.dart';
 import 'package:disalive/domain/repositories/friends_repository.dart';
 import 'package:disalive/domain/repositories/members_repository.dart';
+import 'package:disalive/presentation/features/chat/chat_screen.dart';
 import 'package:disalive/presentation/features/chat/widgets/chat_item.dart';
+import 'package:disalive/presentation/features/chat/widgets/chat_preview_overlay.dart';
 import 'package:disalive/presentation/features/complaints/complaint_screen.dart';
 import 'package:disalive/presentation/features/chat/read_status_actions.dart';
 import 'package:disalive/presentation/features/home/screens/edit_group_screen.dart';
@@ -258,6 +260,16 @@ class DmListArea extends StatelessWidget {
         ),
     ];
 
-    ActionBottomSheet.show(context, title: chat.name, actions: actions);
+    if (chat.isGroup && chat.isChatBlocked) {
+      ActionBottomSheet.show(context, title: chat.name, actions: actions);
+      return;
+    }
+
+    ChatPreviewOverlay.showForChat(
+      context,
+      chat: chat,
+      actions: actions,
+      onOpenChat: () => ChatScreen.open(context, chat, isReconnect),
+    );
   }
 }

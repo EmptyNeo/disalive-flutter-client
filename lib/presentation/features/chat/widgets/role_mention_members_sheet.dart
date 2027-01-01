@@ -37,7 +37,9 @@ class _RoleMentionMembersSheetState extends State<RoleMentionMembersSheet> {
   Future<List<Member>> _loadMembers() async {
     final roleId = widget.role.id;
     final entityId = widget.role.entityId;
-    if (roleId == null || entityId == null) return const [];
+    if (entityId == null || (!widget.role.isEveryone && roleId == null)) {
+      return const [];
+    }
     final entityType = EntityType.fromString(widget.role.entityType);
     final repository = sl<MembersRepository>();
     final result = await repository.get(entityId, entityType);
@@ -47,6 +49,9 @@ class _RoleMentionMembersSheetState extends State<RoleMentionMembersSheet> {
       ),
       (loaded) async => loaded,
     );
+    if (widget.role.isEveryone) {
+      return members;
+    }
     return members.where((member) => member.hasRole(roleId)).toList();
   }
 
@@ -85,7 +90,9 @@ class _RoleMentionMembersSheetState extends State<RoleMentionMembersSheet> {
                   children: [
                     Expanded(
                       child: RoleColoredText(
-                        text: 'Участники роли «${widget.role.mentionLabel}»',
+                        text: widget.role.isEveryone
+                            ? '@everyone'
+                            : 'Участники роли «${widget.role.mentionLabel}»',
                         role: widget.role,
                         style: AppText.mediumTextStyle.copyWith(
                           color: AppColors.white,

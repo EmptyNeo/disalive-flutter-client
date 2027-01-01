@@ -167,8 +167,9 @@ class _ChannelAccessScreenState extends State<ChannelAccessScreen> {
   @override
   Widget build(BuildContext context) {
     final roles = _roles.where((role) {
+      if (role.isEveryone || role.id == null) return false;
       final text = '${role.name ?? ''} ${role.emoji ?? ''}'.toLowerCase();
-      return role.id != null && text.contains(_query);
+      return text.contains(_query);
     }).toList();
     final members = _members.where((member) {
       final user = member.user;

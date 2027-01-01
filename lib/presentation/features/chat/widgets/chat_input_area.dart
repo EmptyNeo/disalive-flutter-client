@@ -545,21 +545,25 @@ class _ChatInputAreaState extends State<ChatInputArea> {
   }
 
   Widget _buildUserSuggestions(UserMentionQuery query) {
-    final roles = _mentionRoles
-        .where(
-          (role) =>
-              role.id != null &&
-              role.mentionLabel.toLowerCase().contains(
-                query.text.toLowerCase(),
-              ),
-        )
-        .take(3)
-        .toList();
+    final normalizedQuery = query.text.toLowerCase();
+    final matchedRoles =
+        _mentionRoles.where((role) {
+          if (role.id == null) return false;
+          if (role.isEveryone) {
+            return normalizedQuery.isEmpty ||
+                'everyone'.contains(normalizedQuery);
+          }
+          return role.mentionLabel.toLowerCase().contains(normalizedQuery);
+        }).toList()..sort((a, b) {
+          if (a.isEveryone != b.isEveryone) return a.isEveryone ? -1 : 1;
+          return 0;
+        });
+    final roles = matchedRoles.take(3).toList();
     final members = _mentionMembers
         .where((member) {
           final username = member.user?.username;
           return username != null &&
-              username.toLowerCase().contains(query.text.toLowerCase());
+              username.toLowerCase().contains(normalizedQuery);
         })
         .take(6 - roles.length)
         .toList();
@@ -585,23 +589,46 @@ class _ChatInputAreaState extends State<ChatInputArea> {
               child: Row(
                 children: [
                   Icon(
-                    CupertinoIcons.person_2_fill,
+                    role.isEveryone
+                        ? CupertinoIcons.person_3_fill
+                        : CupertinoIcons.person_2_fill,
                     size: 22,
-                    color: AppColors.greyple,
+                    color: role.isEveryone
+                        ? AppColors.blurple
+                        : AppColors.greyple,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: RoleColoredText(
-                      text: '@${role.mentionLabel}',
-                      role: role,
-                      style: AppText.mediumTextStyle.copyWith(
-                        color: AppColors.white,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        RoleColoredText(
+                          text: '@${role.mentionLabel}',
+                          role: role,
+                          style: AppText.mediumTextStyle.copyWith(
+                            color: AppColors.white,
+                            fontWeight: role.isEveryone
+                                ? FontWeight.w600
+                                : FontWeight.normal,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (role.isEveryone)
+                          Text(
+                            'Уведомить всех участников сервера',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.lowTextStyle.copyWith(
+                              color: AppColors.greyple,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  if (role.emoji?.isNotEmpty == true)
+                  if (!role.isEveryone && role.emoji?.isNotEmpty == true)
                     RoleEmoji(role.emoji, size: 18),
                 ],
               ),

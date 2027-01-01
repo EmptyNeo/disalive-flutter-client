@@ -80,7 +80,8 @@ class ServerMainRoleSheet extends StatelessWidget {
                   children: [
                     _tile(context, null),
                     for (final role in roles)
-                      if (role.id != null) _tile(context, role),
+                      if (role.id != null && !role.isEveryone)
+                        _tile(context, role),
                   ],
                 ),
               ),

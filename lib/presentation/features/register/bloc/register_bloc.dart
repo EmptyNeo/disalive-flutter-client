@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:bloc/bloc.dart';
 import 'package:disalive/domain/enums/email_type.dart';
+import 'package:disalive/domain/utils/reserved_names.dart';
 import 'package:disalive/domain/repositories/email_repository.dart';
 import 'package:disalive/domain/repositories/user_repository.dart';
 import 'package:equatable/equatable.dart';
@@ -140,6 +141,10 @@ class RegisterBloc extends Bloc<RegisterEvent, RegisterState> {
     final cleanUsername = LeadingAtUsernameFormatter.normalize(state.username);
     if (cleanUsername.isEmpty) {
       emit(state.copyWith(usernameError: 'Введите имя пользователя'));
+      return;
+    }
+    if (isReservedEveryoneName(cleanUsername)) {
+      emit(state.copyWith(usernameError: kReservedEveryoneUsernameError));
       return;
     }
 

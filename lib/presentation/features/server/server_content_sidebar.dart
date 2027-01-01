@@ -34,6 +34,7 @@ import 'package:disalive/presentation/features/guild_tag/server_guild_tag_screen
 import 'package:disalive/presentation/features/channel_server/channel_form_screen.dart';
 import 'package:disalive/presentation/features/channel_server/widgets/channel_server_item.dart';
 import 'package:disalive/presentation/features/chat/read_status_actions.dart';
+import 'package:disalive/presentation/features/chat/widgets/chat_preview_overlay.dart';
 import 'package:disalive/presentation/features/complaints/complaint_screen.dart';
 import 'package:disalive/presentation/features/invites/invite_server_screen.dart';
 import 'package:disalive/presentation/features/invites/manage_server_invites_screen.dart';
@@ -572,6 +573,29 @@ class _ServerContentSidebarState extends State<ServerContentSidebar> {
         ),
       ],
     ];
+    final userIsAdult =
+        sl.isRegistered<AdultContentAccessService>() &&
+        sl<AdultContentAccessService>().isCurrentUserAdult;
+    final canPreviewTextChannel =
+        channel.type != 'voice' &&
+        channel.chatId != null &&
+        !widget.server.isServerBlocked &&
+        channel.canAccess(userIsAdult: userIsAdult) &&
+        widget.server.canAccess(userIsAdult: userIsAdult);
+
+    if (canPreviewTextChannel) {
+      ChatPreviewOverlay.showForChannel(
+        context,
+        serverId: _serverId,
+        channel: channel,
+        actions: actions,
+        onOpenChannel: widget.onChannelTap != null
+            ? () => widget.onChannelTap!(channel)
+            : null,
+      );
+      return;
+    }
+
     if (actions.isEmpty) return;
     ActionBottomSheet.show(context, title: channel.chatName, actions: actions);
   }

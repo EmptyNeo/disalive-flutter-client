@@ -1,4 +1,5 @@
 // lib/domain/models/role_member.dart
+import 'package:disalive/presentation/utils/data_parser.dart';
 import 'package:equatable/equatable.dart';
 
 class RoleMember extends Equatable {
@@ -12,9 +13,11 @@ class RoleMember extends Equatable {
   final String? gradientEnd;
   final int gradientAngle;
   final int sortOrder;
+  final bool isEveryone;
   final Map<String, bool>? permissions;
 
   String get mentionLabel {
+    if (isEveryone) return 'everyone';
     final roleName = name?.trim();
     if (roleName != null && roleName.isNotEmpty) return roleName;
     final roleEmoji = emoji?.trim();
@@ -35,6 +38,7 @@ class RoleMember extends Equatable {
     this.gradientEnd,
     this.gradientAngle = 90,
     this.sortOrder = 0,
+    this.isEveryone = false,
     this.permissions,
   });
 
@@ -50,11 +54,11 @@ class RoleMember extends Equatable {
     }
 
     return RoleMember(
-      id: map['id'],
-      entityId: map['entityId'],
-      entityType: map['entityType'],
-      name: map['name'],
-      emoji: map['emoji'],
+      id: DataParser.parseInt(map['id']),
+      entityId: DataParser.parseInt(map['entityId']),
+      entityType: map['entityType']?.toString(),
+      name: map['name']?.toString(),
+      emoji: map['emoji']?.toString(),
       color: _nullableHex(map['color']),
       gradientStart: _nullableHex(
         map['gradientStart'] ?? map['gradient_start'],
@@ -66,6 +70,9 @@ class RoleMember extends Equatable {
           ) ??
           90,
       sortOrder: int.tryParse('${map['sortOrder'] ?? 0}') ?? 0,
+      isEveryone:
+          DataParser.parseBool(map['isEveryone'] ?? map['is_everyone']) ??
+          false,
       permissions: permissions,
     );
   }
@@ -82,6 +89,7 @@ class RoleMember extends Equatable {
       'gradientEnd': gradientEnd,
       'gradientAngle': gradientAngle,
       'sortOrder': sortOrder,
+      'isEveryone': isEveryone,
       if (permissions != null) 'permissions': permissions,
     };
   }
@@ -97,6 +105,7 @@ class RoleMember extends Equatable {
     String? gradientEnd,
     int? gradientAngle,
     int? sortOrder,
+    bool? isEveryone,
     Map<String, bool>? permissions,
   }) {
     return RoleMember(
@@ -110,6 +119,7 @@ class RoleMember extends Equatable {
       gradientEnd: gradientEnd ?? this.gradientEnd,
       gradientAngle: gradientAngle ?? this.gradientAngle,
       sortOrder: sortOrder ?? this.sortOrder,
+      isEveryone: isEveryone ?? this.isEveryone,
       permissions: permissions ?? this.permissions,
     );
   }
@@ -130,6 +140,7 @@ class RoleMember extends Equatable {
     gradientEnd,
     gradientAngle,
     sortOrder,
+    isEveryone,
     permissions,
   ];
 }

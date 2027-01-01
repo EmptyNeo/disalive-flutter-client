@@ -1,5 +1,6 @@
 import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/app/di/di.dart';
+import 'package:disalive/domain/enums/entity_type.dart';
 import 'package:disalive/domain/models/entity_key.dart';
 import 'package:disalive/domain/models/role_member.dart';
 import 'package:disalive/domain/repositories/role_member_repository.dart';
@@ -99,14 +100,34 @@ class _MessageLinkTextState extends State<MessageLinkText> {
     return role;
   }
 
+  RoleMember? _everyoneRoleForEntity(EntityKey? entity) {
+    if (entity == null || entity.entityType != EntityType.server) return null;
+    if (sl.isRegistered<RoleMemberRepository>()) {
+      final cached = sl<RoleMemberRepository>().getCached(entity);
+      for (final role in cached) {
+        if (role.isEveryone) return role;
+      }
+    }
+    return RoleMember(
+      id: 0,
+      entityId: entity.entityId,
+      entityType: entity.entityType.value,
+      name: 'everyone',
+      isEveryone: true,
+    );
+  }
+
   Future<void> _loadMentionRoles() async {
-    if (RoleMention.findAll(widget.text).isEmpty ||
+    final entityKey =
+        widget.roleEntityKey ?? DeterminingContextService.getEntityKey();
+    final hasEveryoneText =
+        entityKey?.entityType == EntityType.server &&
+        RoleMention.findEveryoneTextAll(widget.text).isNotEmpty;
+    if ((RoleMention.findAll(widget.text).isEmpty && !hasEveryoneText) ||
         !sl.isRegistered<RoleMemberRepository>()) {
       return;
     }
     final sourceText = widget.text;
-    final entityKey =
-        widget.roleEntityKey ?? DeterminingContextService.getEntityKey();
     if (entityKey == null) {
       if (mounted && widget.text == sourceText) {
         setState(() {
@@ -372,8 +393,37 @@ class _MessageLinkTextState extends State<MessageLinkText> {
     );
   }
 
+  InlineSpan _everyoneSpan(int start, TextStyle style, EntityKey entity) {
+    final role = _everyoneRoleForEntity(entity)!;
+    if (widget.preview) {
+      return TextSpan(text: '@everyone', style: style);
+    }
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: GestureDetector(
+        key: ValueKey('everyone_mention_$start'),
+        onTap: () => RoleMentionMembersSheet.show(context, role),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+          decoration: BoxDecoration(
+            color: AppColors.blurple.withValues(alpha: 0.25),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: RoleColoredText(
+            text: '@everyone',
+            role: role,
+            style: style.copyWith(color: AppColors.linkBlue),
+          ),
+        ),
+      ),
+    );
+  }
+
   List<InlineSpan> _plainSpans(String text, TextStyle style) {
     final spans = <InlineSpan>[];
+    final entity =
+        widget.roleEntityKey ?? DeterminingContextService.getEntityKey();
+    final isServer = entity?.entityType == EntityType.server;
     final matches =
         <
           ({
@@ -384,6 +434,7 @@ class _MessageLinkTextState extends State<MessageLinkText> {
             int? channelId,
             String? username,
             int? roleId,
+            bool isEveryone,
           })
         >[];
     if (widget.onChannelTap != null) {
@@ -396,6 +447,7 @@ class _MessageLinkTextState extends State<MessageLinkText> {
           channelId: mention.chatId,
           username: null,
           roleId: null,
+          isEveryone: false,
         ));
       }
     }
@@ -408,6 +460,7 @@ class _MessageLinkTextState extends State<MessageLinkText> {
         channelId: null,
         username: mention.username,
         roleId: null,
+        isEveryone: false,
       ));
     }
     for (final mention in RoleMention.findAll(text)) {
@@ -419,7 +472,22 @@ class _MessageLinkTextState extends State<MessageLinkText> {
         channelId: null,
         username: null,
         roleId: mention.roleId,
+        isEveryone: false,
       ));
+    }
+    if (isServer) {
+      for (final mention in RoleMention.findEveryoneTextAll(text)) {
+        matches.add((
+          start: mention.start,
+          end: mention.end,
+          text: '@everyone',
+          url: null,
+          channelId: null,
+          username: null,
+          roleId: null,
+          isEveryone: true,
+        ));
+      }
     }
     for (final match in _urlPattern.allMatches(text)) {
       if (match.start > 0 &&
@@ -443,6 +511,7 @@ class _MessageLinkTextState extends State<MessageLinkText> {
         channelId: null,
         username: null,
         roleId: null,
+        isEveryone: false,
       ));
     }
     matches.sort((a, b) => a.start.compareTo(b.start));
@@ -458,7 +527,9 @@ class _MessageLinkTextState extends State<MessageLinkText> {
           ),
         );
       }
-      if (match.roleId != null) {
+      if (match.isEveryone && entity != null) {
+        spans.add(_everyoneSpan(match.start, style, entity));
+      } else if (match.roleId != null) {
         spans.add(_roleSpan(match.roleId!, match.start, style));
       } else if (match.username != null) {
         spans.add(

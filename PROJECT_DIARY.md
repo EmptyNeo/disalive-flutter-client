@@ -1344,3 +1344,31 @@
   - фоновый обработчик `@pragma('vm:entry-point') notificationTapBackground` (с `CertHttpOverrides.init()`) и `handleReplyAction` (отправляет сообщение, при успехе закрывает уведомление `cancel(notificationId)`, при ошибке показывает тихое уведомление об ошибке);
   - показ локального уведомления с кнопкой «Ответить» для data-only пушей в `firebaseMessagingBackgroundHandler`.
 - Проверка: `flutter test --no-pub test/push_reply_service_test.dart test/push_message_target_test.dart` — 4/4 прошли; `flutter analyze --no-pub` — 0 замечаний.
+
+
+## 2027-01-01 — встроенная серверная роль @everyone
+
+- **Модели и валидация:**
+  - В `RoleMember` (`lib/domain/models/role_member.dart`) добавлено поле `isEveryone` (default `false`), поддержка `isEveryone`/`is_everyone` в `fromMap`, сериализация в `toMap`, `copyWith`, `props` и `mentionLabel` → `'everyone'`.
+  - Добавлена общая утилита `isReservedEveryoneName` (`lib/domain/utils/reserved_names.dart`). Запрещён ввод `everyone` (в любом регистре и с ведущим `@`) при создании/переименовании обычной роли (`RoleEditScreen`), при регистрации (`RegisterBloc`) и смене username в профиле (`EditProfileScreen`).
+  - В `Member` (`lib/domain/models/member.dart`), `MemberItem` и `MembersList` отфильтрована роль `isEveryone` из отображаемых ролей участника; в `ServerMainRoleSheet`, `ServerFormScreen` и `ChannelAccessScreen` роль `isEveryone` исключена из выбора основной роли и `allowedRoles`.
+- **Управление ролями сервера:**
+  - В `RoleMembersLoaded` добавлены геттеры `everyoneRole` и `customRoles`; `RoleMembersBloc` всегда держит `@everyone` отдельно в конце списка, отправляет в `roleMembers/reorder.php` только ID пользовательских ролей и корректно обновляет `@everyone` по WebSocket `RoleMembers`.
+  - В `RoleMembersScreen` (только для `EntityType.server`) над поиском и списком пользовательских ролей добавлена карточка «Права по умолчанию» (`@everyone · распространяется на всех участников сервера`). Сама роль `@everyone` исключена из поиска, пустого состояния и drag-and-drop сортировки.
+  - В `RoleEditScreen` для `role.isEveryone` отображается заголовок `@everyone · Права по умолчанию`, доступна только секция «Права доступа», скрыты «Внешний вид», «Управлять участниками» и удаление, а сохранение отправляет только `permissions` с `name: 'everyone'`.
+- **Упоминания и автодополнение:**
+  - В `ChatInputArea` при вводе `@` (пустой запрос или совпадение с `everyone`) роль `@everyone` закреплена на индексе 0 выше остальных ролей и пользователей с подписью «Уведомить всех участников сервера» и вставкой `<@&{role.id}>`.
+  - В `UserMention.findAll` пропускается `everyone`; в `RoleMention` добавлен `findEveryoneTextAll`; в `MessageLinkText` на серверах парсятся и `<@&id>`, и обычный текст `@everyone` в кликабельный чип, открывающий `RoleMentionMembersSheet` со всеми участниками сервера и заголовком `@everyone`.
+- **Проверка:** `flutter test --no-pub` по `test/everyone_role_test.dart` (9/9) и регрессионным тестам ролей/упоминаний (26/26) — все 35 тестов прошли; `flutter analyze --no-pub` по всем 20 изменённым/новым файлам — 0 замечаний.
+
+
+## 2027-01-01 — предпросмотр чата без прочтения и защита выхода в редактировании профиля
+
+- **Telegram-style предпросмотр чата без прочтения:**
+  - Создан оверлей `ChatPreviewOverlay` (`lib/presentation/features/chat/widgets/chat_preview_overlay.dart`): открывается поверх размытого фона при долгом нажатии на чат в `DmListArea` или текстовый канал в `ServerContentSidebar`.
+  - В верхней карточке отображаются шапка (с индикатором непрочитанных / «без прочтения» и кнопкой открытия полного чата) и прокручиваемая история сообщений (с подгрузкой старых сообщений, разделителями дней `DaySeparator` и `NewMessagesSeparator` на границе `lastIdReadMessage`). Загрузка выполняется через `MessageRepository.get(...)` без вызова `MembersRepository.update(lastIdReadMessage: ...)`, поэтому сообщения не помечаются прочитанными.
+  - Под карточкой предпросмотра расположена плавающая карточка действий («Открыть чат/канал» и все существующие действия чата/канала). Оверлей закрывается по нажатию на фон, кнопке «Назад» или свайпу вниз за шапку.
+- **Защита несохранённых изменений в `EditProfileScreen`:**
+  - В `SwipeToDismissRoute` (`lib/presentation/navigation/swipe_to_dismiss_route.dart`) добавлена поддержка `popDisposition == RoutePopDisposition.doNotPop`: при попытке свайпа назад маршрут оказывает мягкое сопротивление, возвращается на место и вызывает `maybePop()`, уведомляя `PopScope`.
+  - В `EditProfileScreen` (`lib/presentation/features/profile/edit_profile_screen.dart`) добавлены `PopScope` (блокирует выход кнопкой назад, системным назад и свайпом вправо при `_hasChanges`), кнопка «Сбросить» (откатывает все поля, цвета, аватар/баннер, шрифт, значок, украшение, сервер и тег к исходным значениям) и анимация выделения + горизонтальной тряски кнопки «Сохранить» с хаптик-откликом при попытке уйти без сохранения.
+- **Проверка:** `flutter test --no-pub test/chat_preview_overlay_test.dart test/edit_profile_unsaved_guard_test.dart` — 2/2 прошли; `flutter analyze --no-pub` — 0 замечаний.

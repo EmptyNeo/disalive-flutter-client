@@ -5,6 +5,7 @@ import 'package:disalive/app/theme/app_theme.dart';
 import 'package:disalive/domain/enums/entity_type.dart';
 import 'package:disalive/domain/models/member.dart';
 import 'package:disalive/domain/models/role_member.dart';
+import 'package:disalive/domain/utils/reserved_names.dart';
 import 'package:disalive/presentation/features/members/bloc/members_bloc.dart';
 import 'package:disalive/presentation/features/role_members/add_role_members_screen.dart';
 import 'package:disalive/presentation/features/role_members/bloc/role_members_bloc.dart';
@@ -56,21 +57,31 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
   late RoleMember _role;
   late TextEditingController _nameController;
   late Map<String, bool> _permissions;
+  late Map<String, bool> _initialPermissions;
   late String? _emoji;
   late Color _color;
   late Color _gradientStart;
   late Color _gradientEnd;
   late int _gradientAngle;
   int _colorMode = 0;
-  late final MembersBloc _membersBloc;
+  MembersBloc? _membersBloc;
   int _tab = 0;
   String _memberQuery = '';
   bool _saving = false;
   int? _unassigningId;
 
+  bool get _isEveryone => _role.isEveryone;
   RoleMembersBloc get _rolesBloc => context.read<RoleMembersBloc>();
   String get _subtitle =>
       '${widget.entityName} · ${_rolesBloc.entityType == EntityType.server ? 'Сервер' : 'Группа'}';
+
+  bool get _hasPermissionChanges {
+    if (_permissions.length != _initialPermissions.length) return true;
+    for (final entry in _permissions.entries) {
+      if (_initialPermissions[entry.key] != entry.value) return true;
+    }
+    return false;
+  }
 
   @override
   void initState() {
@@ -90,31 +101,70 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
       EntityType.fromString(_role.entityType),
       _role.permissions ?? {},
     );
-    _membersBloc = sl<MembersBloc>()
-      ..setupListeners()
-      ..add(
-        GetMembers(
-          entityId: _role.entityId ?? context.read<RoleMembersBloc>().entityId,
-          entityType: EntityType.fromString(_role.entityType),
-        ),
-      );
+    _initialPermissions = Map<String, bool>.from(_permissions);
+    if (_isEveryone) {
+      _tab = 1;
+    } else {
+      _membersBloc = sl<MembersBloc>()
+        ..setupListeners()
+        ..add(
+          GetMembers(
+            entityId:
+                _role.entityId ?? context.read<RoleMembersBloc>().entityId,
+            entityType: EntityType.fromString(_role.entityType),
+          ),
+        );
+    }
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _membersBloc.close();
+    _membersBloc?.close();
     super.dispose();
   }
 
   Future<void> _save() async {
-    final name = _nameController.text.trim();
     if (_saving) return;
+
+    if (_isEveryone) {
+      setState(() => _saving = true);
+      final result = await _rolesBloc.updateRole(
+        _role,
+        name: 'everyone',
+        emoji: null,
+        color: null,
+        gradientStart: null,
+        gradientEnd: null,
+        permissions: _permissions,
+      );
+      if (!mounted) return;
+      setState(() => _saving = false);
+      result.fold(
+        (failure) =>
+            CustomToast.open(context: context, message: failure.message),
+        (role) => setState(() {
+          _role = role;
+          _permissions = normalizeRolePermissions(
+            EntityType.fromString(role.entityType),
+            role.permissions ?? _permissions,
+          );
+          _initialPermissions = Map<String, bool>.from(_permissions);
+        }),
+      );
+      return;
+    }
+
+    final name = _nameController.text.trim();
     if (name.isEmpty && (_emoji?.isEmpty ?? true)) {
       CustomToast.open(
         context: context,
         message: 'У роли должно быть имя или эмодзи',
       );
+      return;
+    }
+    if (isReservedEveryoneName(name)) {
+      CustomToast.open(context: context, message: kReservedEveryoneRoleError);
       return;
     }
     final color = _colorMode == 1 ? _color.toHex() : null;
@@ -135,7 +185,10 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
     setState(() => _saving = false);
     result.fold(
       (failure) => CustomToast.open(context: context, message: failure.message),
-      (role) => setState(() => _role = role),
+      (role) => setState(() {
+        _role = role;
+        _initialPermissions = Map<String, bool>.from(_permissions);
+      }),
     );
   }
 
@@ -183,7 +236,7 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
       (failure) => CustomToast.open(context: context, message: failure.message),
       (success) {
         if (success) {
-          _membersBloc.add(
+          _membersBloc?.add(
             MemberUpdatedEvent(
               entityId: _rolesBloc.entityId,
               entityType: _rolesBloc.entityType,
@@ -195,15 +248,31 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
     );
   }
 
-  void _openAddMembers() => AddRoleMembersScreen.open(
-    context,
-    role: _role,
-    entityName: widget.entityName,
-    membersBloc: _membersBloc,
-  );
+  void _openAddMembers() {
+    final membersBloc = _membersBloc;
+    if (membersBloc == null) return;
+    AddRoleMembersScreen.open(
+      context,
+      role: _role,
+      entityName: widget.entityName,
+      membersBloc: membersBloc,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_isEveryone) {
+      return RoleScreenShell(
+        title: '@everyone · Права по умолчанию',
+        subtitle: _subtitle,
+        actionTitle: 'Сохранить',
+        onAction: _save,
+        actionEnabled: !_saving && _hasPermissionChanges,
+        actionLoading: _saving,
+        child: _permissionList(),
+      );
+    }
+
     final roleName = _nameController.text.trim();
     return RoleScreenShell(
       title: roleName,
@@ -591,7 +660,7 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
             if (state is MembersFailure) {
               return Center(
                 child: CupertinoButton(
-                  onPressed: () => _membersBloc.add(
+                  onPressed: () => _membersBloc?.add(
                     GetMembers(
                       entityId: _rolesBloc.entityId,
                       entityType: _rolesBloc.entityType,

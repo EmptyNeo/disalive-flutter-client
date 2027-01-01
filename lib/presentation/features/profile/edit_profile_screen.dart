@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:disalive/domain/models/upload_file.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -16,6 +17,7 @@ import 'package:disalive/domain/repositories/guild_tag_repository.dart';
 import 'package:disalive/domain/repositories/members_repository.dart';
 import 'package:disalive/domain/repositories/server_repository.dart';
 import 'package:disalive/domain/repositories/user_repository.dart';
+import 'package:disalive/domain/utils/reserved_names.dart';
 import 'package:disalive/presentation/features/guild_tag/guild_tag_picker_sheet.dart';
 import 'package:disalive/presentation/features/profile/bloc/avatar_decorations_bloc.dart';
 import 'package:disalive/presentation/features/profile/bloc/featured_server_bloc.dart';
@@ -66,8 +68,13 @@ class EditProfileScreen extends StatefulWidget {
   State<EditProfileScreen> createState() => _EditProfileScreenState();
 }
 
-class _EditProfileScreenState extends State<EditProfileScreen> {
+class _EditProfileScreenState extends State<EditProfileScreen>
+    with SingleTickerProviderStateMixin {
   bool _isSaving = false;
+  bool _allowPop = false;
+  bool _highlightSaveButton = false;
+  Timer? _highlightTimer;
+  late final AnimationController _shakeController;
   late StreamSubscription<Failure> _errorSubscription;
   late final FeaturedServerBloc _featuredServerBloc;
   AvatarDecorationsBloc? _avatarDecorationsBloc;
@@ -75,6 +82,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   int? _selectedFeaturedServerId;
   int? _selectedAvatarDecorationId;
   int? _initialGuildTagServerId;
+  GuildTag? _initialGuildTag;
   int? _selectedGuildTagServerId;
   GuildTag? _selectedGuildTag;
   List<GuildTag> _availableGuildTags = const [];
@@ -135,11 +143,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _shakeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 480),
+    );
     _selectedFeaturedServerId = widget.user.featuredServerId;
     _selectedAvatarDecorationId = widget.user.fkAvatarDecoration;
     _initialGuildTagServerId = widget.user.serverTag?.serverId;
+    _initialGuildTag = widget.user.serverTag;
     _selectedGuildTagServerId = _initialGuildTagServerId;
-    _selectedGuildTag = widget.user.serverTag;
+    _selectedGuildTag = _initialGuildTag;
     _loadAvailableGuildTags();
     if (widget.avatarDecorationsBloc != null) {
       _avatarDecorationsBloc = widget.avatarDecorationsBloc;
@@ -207,6 +220,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   void dispose() {
+    _highlightTimer?.cancel();
+    _shakeController.dispose();
     _errorSubscription.cancel();
     _featuredServerBloc.close();
     if (_ownsDecorationsBloc) {
@@ -276,6 +291,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           _availableGuildTags = data.availableTags;
           if (shouldSyncInitial) {
             _initialGuildTagServerId = data.activeServerId;
+            _initialGuildTag = data.activeTag;
             _selectedGuildTagServerId = data.activeServerId;
             _selectedGuildTag = data.activeTag;
           }
@@ -466,6 +482,47 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
+  void _triggerUnsavedExitAttempt() {
+    HapticFeedback.heavyImpact();
+    _highlightTimer?.cancel();
+    if (!_highlightSaveButton) {
+      setState(() => _highlightSaveButton = true);
+    }
+    _shakeController.forward(from: 0);
+    _highlightTimer = Timer(const Duration(milliseconds: 950), () {
+      if (!mounted) return;
+      setState(() => _highlightSaveButton = false);
+    });
+  }
+
+  void _resetChanges() {
+    if (_isSaving || !_hasChanges) return;
+    FocusScope.of(context).unfocus();
+    HapticFeedback.lightImpact();
+    _highlightTimer?.cancel();
+    setState(() {
+      _displayNameCtrl.text = widget.user.displayName ?? '';
+      _usernameCtrl.text = widget.user.username ?? '';
+      _aboutMeCtrl.text = widget.user.aboutMe ?? '';
+      _dateOfBirthCtrl.text = BirthDateInput.display(widget.user.dateOfBirth);
+      _myThinkCtrl.text = widget.user.myThink ?? '';
+      _newAvatarFile = null;
+      _isAvatarDeleted = false;
+      _newBannerFile = null;
+      _isBannerDeleted = false;
+      _bannerColor = _originalBannerColor;
+      _mainProfileColor = _originalMainProfileColor;
+      _additionalProfileColor = _originalAdditionalProfileColor;
+      _selectedFont = widget.user.fontUsername ?? '';
+      _selectedBadgeIndex = _originalBadgeIndex;
+      _selectedFeaturedServerId = widget.user.featuredServerId;
+      _selectedAvatarDecorationId = widget.user.fkAvatarDecoration;
+      _selectedGuildTagServerId = _initialGuildTagServerId;
+      _selectedGuildTag = _initialGuildTag;
+      _highlightSaveButton = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final aboutMeHeight = _calculateAboutMeHeight(context);
@@ -477,7 +534,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ? widget.user.badges![_selectedBadgeIndex].badge
         : null;
 
-    return CupertinoPageScaffold(
+    return PopScope(
+      canPop: _allowPop || (!_hasChanges && !_isSaving),
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_hasChanges && !_isSaving) {
+          _triggerUnsavedExitAttempt();
+        }
+      },
+      child: CupertinoPageScaffold(
       backgroundColor: CupertinoColors.transparent,
       child: SafeArea(
         child: GestureDetector(
@@ -779,7 +844,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       state is ProfileLoaded &&
                       state.saveSucceeded) {
                     if (!state.loadingFields.contains('save_profile')) {
-                      setState(() => _isSaving = false);
+                      setState(() {
+                        _isSaving = false;
+                        _allowPop = true;
+                      });
                       Navigator.of(context).pop();
                     }
                   }
@@ -787,38 +855,134 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 child: BlocBuilder<ProfileBloc, ProfileState>(
                   builder: (context, state) {
                     final isLoading =
-                        state is ProfileLoaded &&
-                        state.loadingFields.contains('save_profile');
+                        _isSaving ||
+                        (state is ProfileLoaded &&
+                            state.loadingFields.contains('save_profile'));
+                    final canInteract = _hasChanges && !isLoading;
 
                     return Positioned(
-                      left: 24,
-                      right: 24,
-                      bottom: 24,
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 200),
-                        opacity: (_hasChanges && !_isSaving) ? 1.0 : 0.5,
-                        child: CupertinoButton.filled(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          borderRadius: BorderRadius.circular(16),
-                          onPressed: (_hasChanges && !_isSaving)
-                              ? _saveProfile
-                              : null,
-                          child: isLoading
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CupertinoActivityIndicator(
-                                    color: CupertinoColors.white,
+                      left: 20,
+                      right: 20,
+                      bottom: 20,
+                      child: Row(
+                        children: [
+                          if (_hasChanges) ...[
+                            CupertinoButton(
+                              key: const ValueKey(
+                                'edit_profile_reset_button',
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 15,
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                              color: AppColors.actionGrey,
+                              onPressed: isLoading ? null : _resetChanges,
+                              child: Text(
+                                'Сбросить',
+                                style: TextStyle(
+                                  color: isLoading
+                                      ? AppColors.greyple
+                                      : AppColors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                          Expanded(
+                            child: AnimatedBuilder(
+                              animation: _shakeController,
+                              builder: (context, child) {
+                                final progress = _shakeController.value;
+                                final offsetX = progress == 0
+                                    ? 0.0
+                                    : math.sin(progress * math.pi * 6) *
+                                          (1 - progress) *
+                                          10.0;
+                                return Transform.translate(
+                                  offset: Offset(offsetX, 0),
+                                  child: child,
+                                );
+                              },
+                              child: AnimatedScale(
+                                duration: const Duration(milliseconds: 180),
+                                curve: Curves.easeOutBack,
+                                scale: _highlightSaveButton ? 1.035 : 1.0,
+                                child: AnimatedContainer(
+                                  key: const ValueKey(
+                                    'edit_profile_save_highlight',
                                   ),
-                                )
-                              : const Text(
-                                  'Сохранить изменения',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
+                                  duration: const Duration(milliseconds: 180),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: _highlightSaveButton
+                                          ? AppColors.white
+                                          : CupertinoColors.transparent,
+                                      width: 2,
+                                    ),
+                                    boxShadow: _highlightSaveButton
+                                        ? [
+                                            BoxShadow(
+                                              color: AppColors.blurple
+                                                  .withValues(alpha: 0.72),
+                                              blurRadius: 20,
+                                              spreadRadius: 2,
+                                            ),
+                                          ]
+                                        : _hasChanges
+                                        ? [
+                                            BoxShadow(
+                                              color: CupertinoColors.black
+                                                  .withValues(alpha: 0.25),
+                                              blurRadius: 12,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                          ]
+                                        : null,
+                                  ),
+                                  child: AnimatedOpacity(
+                                    duration: const Duration(milliseconds: 200),
+                                    opacity: canInteract || isLoading
+                                        ? 1.0
+                                        : 0.5,
+                                    child: CupertinoButton.filled(
+                                      key: const ValueKey(
+                                        'edit_profile_save_button',
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 15,
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                      onPressed: canInteract
+                                          ? _saveProfile
+                                          : null,
+                                      child: isLoading
+                                          ? const SizedBox(
+                                              height: 20,
+                                              width: 20,
+                                              child: CupertinoActivityIndicator(
+                                                color: CupertinoColors.white,
+                                              ),
+                                            )
+                                          : Text(
+                                              _hasChanges
+                                                  ? 'Сохранить'
+                                                  : 'Сохранить изменения',
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                    ),
                                   ),
                                 ),
-                        ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -828,11 +992,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 
   Future<void> _saveProfile() async {
     if (!_hasChanges || _isSaving) return;
+
+    if (isReservedEveryoneName(_usernameCtrl.text)) {
+      _showToast(kReservedEveryoneUsernameError);
+      return;
+    }
 
     String? dateOfBirth;
     try {
@@ -874,6 +1044,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       }
       context.read<ProfileBloc>().add(UpdateCurrentUser(updatedUser));
       if (mounted) {
+        setState(() => _allowPop = true);
         Navigator.of(context).pop();
       }
       return;

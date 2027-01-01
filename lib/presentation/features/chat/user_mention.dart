@@ -1,4 +1,5 @@
 import 'package:disalive/domain/models/user.dart';
+import 'package:disalive/domain/utils/reserved_names.dart';
 import 'package:flutter/services.dart';
 
 class UserMention {
@@ -15,7 +16,9 @@ class UserMention {
 
   static Iterable<UserMention> findAll(String text) sync* {
     for (final match in _pattern.allMatches(text)) {
-      yield UserMention(match.start, match.end, match.group(1)!);
+      final username = match.group(1)!;
+      if (isReservedEveryoneName(username)) continue;
+      yield UserMention(match.start, match.end, username);
     }
   }
 

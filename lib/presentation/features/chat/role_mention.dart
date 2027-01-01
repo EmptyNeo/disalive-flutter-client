@@ -11,11 +11,24 @@ class RoleMention {
   final int roleId;
 
   static final RegExp _pattern = RegExp(r'<@&(\d+)>');
+  static final RegExp _everyoneTextPattern = RegExp(
+    r'(?<![\p{L}\p{N}_@])@everyone(?![\p{L}\p{N}_])',
+    unicode: true,
+    caseSensitive: false,
+  );
 
   static Iterable<RoleMention> findAll(String text) sync* {
     for (final match in _pattern.allMatches(text)) {
       final id = int.tryParse(match.group(1)!);
       if (id != null && id > 0) yield RoleMention(match.start, match.end, id);
+    }
+  }
+
+  static Iterable<({int start, int end})> findEveryoneTextAll(
+    String text,
+  ) sync* {
+    for (final match in _everyoneTextPattern.allMatches(text)) {
+      yield (start: match.start, end: match.end);
     }
   }
 

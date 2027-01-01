@@ -26,6 +26,16 @@ class RoleMembersLoaded extends RoleMembersState {
   final bool isSavingOrder;
   final String? orderError;
 
+  RoleMember? get everyoneRole {
+    for (final role in roles) {
+      if (role.isEveryone) return role;
+    }
+    return null;
+  }
+
+  List<RoleMember> get customRoles =>
+      roles.where((role) => !role.isEveryone).toList();
+
   @override
   List<Object?> get props => [roles, isSavingOrder, orderError];
 }

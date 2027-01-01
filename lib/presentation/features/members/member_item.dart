@@ -64,8 +64,11 @@ class _MemberItemState extends State<MemberItem> {
       );
     }
 
-    final roleName = widget.member.role?.name?.trim() ?? '';
-    final roleEmoji = widget.member.role?.emoji?.trim() ?? '';
+    final displayRole = widget.member.role?.isEveryone == true
+        ? null
+        : widget.member.role;
+    final roleName = displayRole?.name?.trim() ?? '';
+    final roleEmoji = displayRole?.emoji?.trim() ?? '';
     final hasRole = roleName.isNotEmpty || roleEmoji.isNotEmpty;
     final badge = user.mainBadge;
     final nameStyle = TextStyle(

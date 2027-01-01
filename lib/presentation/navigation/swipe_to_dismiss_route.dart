@@ -34,15 +34,39 @@ class SwipeToDismissRoute<T> extends PageRoute<T> {
     );
   }
 
+  bool get isPopBlocked => popDisposition == RoutePopDisposition.doNotPop;
+
   // 🎯 Инкапсулированная логика работы с protected controller
   void updateDrag(double delta, double width) {
     if (controller != null) {
-      controller!.value -= delta / width;
+      if (isPopBlocked) {
+        controller!.value = (controller!.value - (delta / width) * 0.16).clamp(
+          0.93,
+          1.0,
+        );
+      } else {
+        controller!.value -= delta / width;
+      }
     }
   }
 
   void endDrag(double velocity, double width) {
     if (controller == null || navigator == null) return;
+
+    if (isPopBlocked) {
+      final attemptedExit = velocity > 0.25 || controller!.value <= 0.985;
+      controller!
+          .animateTo(
+            1,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+          )
+          .whenCompleteOrCancel(navigator!.didStopUserGesture);
+      if (attemptedExit && navigator!.mounted) {
+        navigator!.maybePop();
+      }
+      return;
+    }
 
     final passedThreshold = controller!.value <= (1 - dismissThreshold);
     final flingToDismiss = velocity > 0.7;
@@ -64,6 +88,21 @@ class SwipeToDismissRoute<T> extends PageRoute<T> {
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOut,
       ).whenCompleteOrCancel(navigator!.didStopUserGesture);
+    }
+  }
+
+  void cancelDrag() {
+    if (controller == null || navigator == null) return;
+    if (controller!.value < 1.0) {
+      controller!
+          .animateTo(
+            1,
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+          )
+          .whenCompleteOrCancel(navigator!.didStopUserGesture);
+    } else {
+      navigator!.didStopUserGesture();
     }
   }
 
@@ -206,7 +245,7 @@ class _SwipeToDismissGestureAreaState extends State<_SwipeToDismissGestureArea> 
     _dragActive = false;
     _isRightwardGesture = null;
     if (wasActive) {
-      widget.route.navigator?.didStopUserGesture();
+      widget.route.cancelDrag();
     }
   }
 

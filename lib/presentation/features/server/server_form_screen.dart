@@ -346,15 +346,18 @@ class _ServerFormScreenState extends State<ServerFormScreen> {
       (failure) async =>
           CustomToast.open(context: context, message: failure.message),
       (roles) async {
+        final selectableRoles = roles.where((r) => !r.isEveryone).toList();
         final selectedId = await ServerMainRoleSheet.show(
           context,
-          roles: roles,
+          roles: selectableRoles,
           selectedRoleId: _mainRoleId,
         );
         if (!mounted || selectedId == null) return;
         setState(() {
           _mainRoleId = selectedId == 0 ? null : selectedId;
-          _mainRole = roles.where((role) => role.id == _mainRoleId).firstOrNull;
+          _mainRole = selectableRoles
+              .where((role) => role.id == _mainRoleId)
+              .firstOrNull;
         });
       },
     );

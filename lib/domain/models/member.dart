@@ -41,10 +41,28 @@ class Member extends Equatable {
   });
 
   factory Member.fromMap(Map<String, dynamic> map) {
+    final parsedRole = map['role'] != null
+        ? RoleMember.fromMap(map['role'] as Map<String, dynamic>)
+        : null;
+    final visibleRole = parsedRole != null && !parsedRole.isEveryone
+        ? parsedRole
+        : null;
+    final parsedRoles = map['roles'] is List
+        ? (map['roles'] as List)
+              .whereType<Map>()
+              .map(
+                (value) => RoleMember.fromMap(Map<String, dynamic>.from(value)),
+              )
+              .where((role) => !role.isEveryone)
+              .toList()
+        : visibleRole != null
+        ? [visibleRole]
+        : const <RoleMember>[];
+
     return Member(
       id: map['id'],
       fkUser: _parseInt(map['fkUser'] ?? map['userId']),
-      fkRole: _parseInt(map['fkRole']),
+      fkRole: parsedRole?.isEveryone == true ? null : _parseInt(map['fkRole']),
       lastIdReadMessage: _parseInt(map['lastIdReadMessage']),
       muted: map['muted'],
       fixed: map['fixed'],
@@ -58,20 +76,8 @@ class Member extends Equatable {
       user: map['user'] != null
           ? UserModel.fromMap(map['user'] as Map<String, dynamic>)
           : null,
-      role: map['role'] != null
-          ? RoleMember.fromMap(map['role'] as Map<String, dynamic>)
-          : null,
-      roles: map['roles'] is List
-          ? (map['roles'] as List)
-                .whereType<Map>()
-                .map(
-                  (value) =>
-                      RoleMember.fromMap(Map<String, dynamic>.from(value)),
-                )
-                .toList()
-          : map['role'] is Map
-          ? [RoleMember.fromMap(Map<String, dynamic>.from(map['role'] as Map))]
-          : const [],
+      role: visibleRole,
+      roles: parsedRoles,
     );
   }
 
@@ -149,10 +155,13 @@ class Member extends Equatable {
       (roles.any((item) => item.id == roleId) ||
           (roles.isEmpty && fkRole == roleId));
 
-  Member withAssignedRole(RoleMember assignedRole) => _withRoles([
-    ..._assignedRoles.where((item) => item.id != assignedRole.id),
-    assignedRole,
-  ]);
+  Member withAssignedRole(RoleMember assignedRole) {
+    if (assignedRole.isEveryone) return this;
+    return _withRoles([
+      ..._assignedRoles.where((item) => item.id != assignedRole.id),
+      assignedRole,
+    ]);
+  }
 
   Member withoutRole(int roleId) =>
       _withRoles(_assignedRoles.where((item) => item.id != roleId).toList());

@@ -147,8 +147,8 @@ class MembersList extends StatelessWidget {
   List<Widget> _buildRoleGroupedSlivers(List<Member> members) {
     final groupsByKey = <String, _MemberRoleGroup>{};
     for (final member in members) {
-      final role = member.role;
-      final roleId = role?.id ?? member.fkRole;
+      final role = member.role?.isEveryone == true ? null : member.role;
+      final roleId = role?.id ?? (member.role?.isEveryone == true ? null : member.fkRole);
       final key = roleId == null ? 'unassigned' : 'role:$roleId';
       final group = groupsByKey.putIfAbsent(
         key,

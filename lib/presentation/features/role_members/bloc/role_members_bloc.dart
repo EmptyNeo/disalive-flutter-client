@@ -148,17 +148,23 @@ class RoleMembersBloc extends Bloc<RoleMembersEvent, RoleMembersState> {
   ) async {
     if (entityType != EntityType.server || _savingOrder) return;
     final current = List<RoleMember>.from(_repository.getCached(_key));
-    final currentIds = current.map((role) => role.id).whereType<int>().toSet();
-    if (event.roleIds.length != current.length ||
+    final customRoles = current.where((role) => !role.isEveryone).toList();
+    final everyoneRoles = current.where((role) => role.isEveryone).toList();
+    final currentIds = customRoles
+        .map((role) => role.id)
+        .whereType<int>()
+        .toSet();
+    if (event.roleIds.length != customRoles.length ||
         event.roleIds.toSet().length != event.roleIds.length ||
         event.roleIds.toSet().difference(currentIds).isNotEmpty ||
         currentIds.difference(event.roleIds.toSet()).isNotEmpty) {
       return;
     }
-    final byId = {for (final role in current) role.id!: role};
+    final byId = {for (final role in customRoles) role.id!: role};
     final optimistic = [
       for (var index = 0; index < event.roleIds.length; index++)
         byId[event.roleIds[index]]!.copyWith(sortOrder: index),
+      ...everyoneRoles,
     ];
     _savingOrder = true;
     _repository.updateCache(_key, optimistic);
@@ -182,7 +188,11 @@ class RoleMembersBloc extends Bloc<RoleMembersEvent, RoleMembersState> {
         );
       },
       (roles) {
-        final sorted = _sortRoles(roles);
+        final merged = List<RoleMember>.from(roles);
+        if (!merged.any((r) => r.isEveryone) && everyoneRoles.isNotEmpty) {
+          merged.addAll(everyoneRoles);
+        }
+        final sorted = _sortRoles(merged);
         _repository.updateCache(_key, sorted);
         emit(RoleMembersLoaded(List.unmodifiable(sorted)));
       },
@@ -191,6 +201,9 @@ class RoleMembersBloc extends Bloc<RoleMembersEvent, RoleMembersState> {
 
   List<RoleMember> _sortRoles(Iterable<RoleMember> roles) =>
       List<RoleMember>.from(roles)..sort((a, b) {
+        if (a.isEveryone != b.isEveryone) {
+          return a.isEveryone ? 1 : -1;
+        }
         final order = a.sortOrder.compareTo(b.sortOrder);
         if (order != 0) return order;
         return (a.id ?? 0).compareTo(b.id ?? 0);
